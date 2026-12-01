@@ -1,16 +1,18 @@
 {
   "name": "otzar-seforim-desktop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Otzar Seforim — standalone Windows PDF study reader",
+  "description": "Otzar Seforim — offline-first Windows PDF study reader",
   "main": "desktop/main.cjs",
   "scripts": {
-    "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "start": "npm run build:css && electron .",
+    "build:css": "tailwindcss -i desktop/tailwind.input.css -o desktop/vendor/tailwind.css --minify",
+    "dist:win": "npm run build:css && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "^34.3.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "tailwindcss": "3.4.17"
   },
   "build": {
     "appId": "com.dakulefsky.otzarseforim",
@@ -52,6 +54,18 @@
         "description": "Open PDF in Otzar Seforim",
         "role": "Viewer"
       }
-    ]
+    ],
+    "artifactName": "Otzar-Seforim-Setup-${version}.${ext}"
+  },
+  "dependencies": {
+    "@fontsource/frank-ruhl-libre": "^5.2.6",
+    "@fontsource/heebo": "^5.2.6",
+    "@fontsource/inter": "^5.2.6",
+    "@fontsource/newsreader": "^5.2.6",
+    "@phosphor-icons/web": "^2.1.1",
+    "@tesseract.js-data/heb": "1.0.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174",
+    "tesseract.js": "5.1.1"
   }
 }
