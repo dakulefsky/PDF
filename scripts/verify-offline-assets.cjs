@@ -6,7 +6,7 @@ const requiredFiles = [
   'desktop/vendor/tailwind.css',
   'desktop/vendor/tessdata/heb.traineddata',
   'desktop/vendor/tessdata/heb_rivok.traineddata',
-  'desktop/vendor/tessdata/heb_rashi.traineddata',
+  'desktop/vendor/tessdata/DictaRashi.traineddata',
   'node_modules/pdfjs-dist/legacy/build/pdf.min.js',
   'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js',
   'node_modules/pdf-lib/dist/pdf-lib.min.js',
@@ -40,7 +40,7 @@ async function main() {
   // Initialize each packaged language model from disk; no CDN fallback is permitted.
   const { createWorker } = require('tesseract.js');
   const tessdata = path.join(root, 'desktop', 'vendor', 'tessdata');
-  const models = ['heb', 'heb_rivok', 'heb_rashi', ['heb', 'heb_rashi']];
+  const models = ['heb', 'heb_rivok', 'DictaRashi', ['heb', 'DictaRashi']];
   for (const languages of models) {
     const worker = await createWorker(languages, 1, {
       langPath: tessdata,
