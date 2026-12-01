@@ -14,8 +14,9 @@
   },
   "devDependencies": {
     "electron": "45.5.0",
-    "electron-builder": "^26.0.12",
-    "tailwindcss": "3.4.17"
+    "electron-builder": "26.0.12",
+    "tailwindcss": "3.4.17",
+    "@tesseract.js-data/heb": "1.0.0"
   },
   "build": {
     "appId": "com.dakulefsky.otzarseforim",
@@ -61,12 +62,11 @@
     "artifactName": "Otzar-Seforim-Setup-${version}.${ext}"
   },
   "dependencies": {
-    "@fontsource/frank-ruhl-libre": "^5.2.6",
-    "@fontsource/heebo": "^5.2.6",
-    "@fontsource/inter": "^5.2.6",
-    "@fontsource/newsreader": "^5.2.6",
-    "@phosphor-icons/web": "^2.1.1",
-    "@tesseract.js-data/heb": "1.0.0",
+    "@fontsource/frank-ruhl-libre": "5.2.6",
+    "@fontsource/heebo": "5.2.6",
+    "@fontsource/inter": "5.2.6",
+    "@fontsource/newsreader": "5.2.6",
+    "@phosphor-icons/web": "2.1.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "3.11.174",
     "tesseract.js": "5.1.1"
