@@ -14,7 +14,7 @@ After installation, the desktop reader does not need an internet connection to l
 - Tailwind-generated interface CSS, Phosphor icons, and the Hebrew/UI fonts
 - Tesseract.js, its WebAssembly engine, and the Hebrew OCR language model
 
-Hebrew OCR's standard bundled model works offline. The optional Rashi-script model is not included in the installer; the desktop app hides that online-only choice. You can still load your own local `.traineddata` file. Windows' native OCR may also be used when the relevant Windows language capability is installed.
+Hebrew OCR's standard bundled model works offline. The optional Rashi-script model is not included in the installer; the desktop app hides that online-only choice. Windows' native OCR may also be used when the relevant Windows language capability is installed.
 
 The app uses a small loopback-only local asset server so Chromium can load PDF/OCR workers and WASM files from the installed application directory. It does not require a hosted website or remote CDN for its bundled functionality.
 
