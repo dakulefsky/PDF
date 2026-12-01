@@ -1,9 +1,10 @@
-const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, session } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
+const ASSET_SERVER_PORT = 49173;
 let mainWindow;
 let pendingPdfPath = null;
 let openingPdf = false;
@@ -11,6 +12,7 @@ let assetServer;
 let assetServerPort;
 const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
 const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest;
+const blockedExternalRequests = [];
 
 app.setAppUserModelId(APP_ID);
 app.setPath('userData', path.join(app.getPath('appData'), 'OtzarSeforim'));
@@ -36,6 +38,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     try {
+      installOfflineSmokeRequestGuard();
       await startAssetServer();
       createWindow();
       createMenu();
@@ -128,16 +131,37 @@ async function startAssetServer() {
 
   // A stable origin is essential: Chromium keys IndexedDB and localStorage by origin.
   // Keep this port dedicated to the desktop app so study data survives every launch.
-  const stablePort = 49173;
   await new Promise((resolve, reject) => {
     const onError = (error) => reject(error);
     assetServer.once('error', onError);
-    assetServer.listen(stablePort, '127.0.0.1', () => {
+    assetServer.listen(ASSET_SERVER_PORT, '127.0.0.1', () => {
       assetServer.removeListener('error', onError);
       resolve();
     });
   });
-  assetServerPort = stablePort;
+  assetServerPort = ASSET_SERVER_PORT;
+}
+
+function installOfflineSmokeRequestGuard() {
+  if (!smokeTest) return;
+  const localOrigin = `http://127.0.0.1:${ASSET_SERVER_PORT}/`;
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ['http://*/*', 'https://*/*'] },
+    (details, callback) => {
+      if (details.url.startsWith(localOrigin)) {
+        callback({});
+        return;
+      }
+      blockedExternalRequests.push(details.url);
+      callback({ cancel: true });
+    }
+  );
+}
+
+function assertNoExternalRequests() {
+  if (blockedExternalRequests.length) {
+    throw new Error('The desktop app attempted external web requests during its offline smoke test: ' + blockedExternalRequests.join(', '));
+  }
 }
 
 function createWindow() {
@@ -166,6 +190,7 @@ function createWindow() {
             `localStorage.getItem('otzar-desktop-persistence-smoke') === 'saved'`
           );
           if (!persisted) throw new Error('Study data storage did not persist across app launches');
+          assertNoExternalRequests();
           process.stdout.write('Desktop storage persistence smoke test passed.\\n');
           app.quit();
           return;
@@ -230,6 +255,7 @@ function createWindow() {
         await mainWindow.webContents.executeJavaScript(
           `localStorage.setItem('otzar-desktop-persistence-smoke', 'saved')`
         );
+        assertNoExternalRequests();
         process.stdout.write(`Desktop offline smoke test passed: PDF rendering, native file-open IPC, fonts and OCR models ${JSON.stringify(result.ocr)}\\n`);
         await new Promise((resolve) => setTimeout(resolve, 500));
         app.quit();

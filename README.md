@@ -32,7 +32,7 @@ Create the installer:
 npm run dist:win
 ```
 
-The build needs internet once to fetch the pinned OCR model files, then generates local Tailwind CSS, verifies the model checksums, initializes each model from disk, launches a hidden Chromium/Electron test to render a PDF and start the local OCR workers, and finally creates `dist/Otzar-Seforim-Setup-1.2.0.exe`. The installed app itself does not need internet.
+The build needs internet once to fetch the pinned OCR model files, then generates local Tailwind CSS, verifies the model checksums, initializes each model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and then repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.2.0.exe`. The installed app itself does not need internet.
 
 GitHub Actions also builds the installer on pushes to the `windows-desktop-app` branch. Download the installer from the workflow run's Artifacts section.
 

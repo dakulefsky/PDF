@@ -23,7 +23,7 @@ permissions:
 jobs:
   build-windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -45,6 +45,12 @@ jobs:
         timeout-minutes: 10
       - name: Run Electron desktop smoke tests
         run: npm run smoke:desktop
+        timeout-minutes: 15
+      - name: Build unpacked Windows application
+        run: npx electron-builder --win dir --publish never
+        timeout-minutes: 25
+      - name: Run packaged offline smoke tests
+        run: npm run smoke:packaged
         timeout-minutes: 15
       - name: Package Windows installer
         run: npx electron-builder --win nsis --publish never
