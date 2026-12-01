@@ -1,0 +1,61 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const requiredFiles = [
+  'desktop/vendor/tailwind.css',
+  'desktop/vendor/tessdata/heb.traineddata',
+  'desktop/vendor/tessdata/heb_rivok.traineddata',
+  'desktop/vendor/tessdata/heb_rashi.traineddata',
+  'node_modules/pdfjs-dist/legacy/build/pdf.min.js',
+  'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js',
+  'node_modules/pdf-lib/dist/pdf-lib.min.js',
+  'node_modules/tesseract.js/dist/tesseract.min.js',
+  'node_modules/tesseract.js/dist/worker.min.js',
+  'node_modules/@phosphor-icons/web/src/regular/style.css',
+  'node_modules/@fontsource/frank-ruhl-libre/400.css',
+  'node_modules/@fontsource/heebo/400.css',
+  'node_modules/@fontsource/inter/400.css',
+  'node_modules/@fontsource/newsreader/400.css'
+];
+
+async function assertFile(relativePath) {
+  const file = path.join(root, relativePath);
+  const stat = await fs.stat(file).catch(() => null);
+  if (!stat?.isFile() || stat.size === 0) throw new Error(`Required offline asset missing or empty: ${relativePath}`);
+}
+
+async function main() {
+  for (const file of requiredFiles) await assertFile(file);
+
+  const coreDir = path.join(root, 'node_modules', 'tesseract.js-core');
+  const coreFiles = await fs.readdir(coreDir);
+  if (!coreFiles.some((name) => /^tesseract-core.*\.wasm\.js$/.test(name))) {
+    throw new Error('Tesseract WebAssembly core JavaScript files are missing.');
+  }
+  if (!coreFiles.some((name) => /^tesseract-core.*\.wasm$/.test(name))) {
+    throw new Error('Tesseract WebAssembly binary files are missing.');
+  }
+
+  // Initialize each packaged language model from disk; no CDN fallback is permitted.
+  const { createWorker } = require('tesseract.js');
+  const tessdata = path.join(root, 'desktop', 'vendor', 'tessdata');
+  const models = ['heb', 'heb_rivok', 'heb_rashi', ['heb', 'heb_rashi']];
+  for (const languages of models) {
+    const worker = await createWorker(languages, 1, {
+      langPath: tessdata,
+      gzip: false,
+      cacheMethod: 'none',
+      corePath: coreDir
+    });
+    await worker.terminate();
+    process.stdout.write(`OCR model ready offline: ${Array.isArray(languages) ? languages.join('+') : languages}\n`);
+  }
+
+  process.stdout.write('Offline asset verification passed.\n');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
