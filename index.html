@@ -2588,13 +2588,13 @@
                 label: 'Rivok 2.0 — old Hebrew print'
             },
             heb_rashi: {
-                lang: 'heb_rashi',
+                lang: window.desktopAPI ? 'DictaRashi' : 'heb_rashi',
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
                 gzip: false,
-                label: 'Rashi & Tosafos script'
+                label: 'DictaRashi — Rashi & Tosafos script'
             },
             heb_combined: {
-                lang: ['heb', 'heb_rashi'],
+                lang: window.desktopAPI ? ['heb', 'DictaRashi'] : ['heb', 'heb_rashi'],
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
                 gzip: false,
                 label: 'Mixed Hebrew and Rashi'
