@@ -25,8 +25,19 @@ async function assertFile(relativePath) {
   if (!stat?.isFile() || stat.size === 0) throw new Error(`Required offline asset missing or empty: ${relativePath}`);
 }
 
+async function assertDirectory(relativePath) {
+  const directory = path.join(root, relativePath);
+  const entries = await fs.readdir(directory).catch(() => []);
+  if (entries.length === 0) throw new Error(`Required offline asset directory missing or empty: ${relativePath}`);
+}
+
 async function main() {
   for (const file of requiredFiles) await assertFile(file);
+  for (const directory of [
+    'node_modules/pdfjs-dist/cmaps',
+    'node_modules/pdfjs-dist/standard_fonts',
+    'node_modules/pdfjs-dist/wasm'
+  ]) await assertDirectory(directory);
 
   const coreDir = path.join(root, 'node_modules', 'tesseract.js-core');
   const coreFiles = await fs.readdir(coreDir);
