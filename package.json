@@ -1,13 +1,14 @@
 {
   "name": "otzar-seforim-desktop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "Otzar Seforim — offline-first Windows PDF study reader",
+  "description": "Otzar Seforim — fully offline Windows PDF study reader",
   "main": "desktop/main.cjs",
   "scripts": {
-    "start": "npm run build:css && electron .",
+    "start": "npm run build:css && npm run prepare:offline-assets && electron .",
     "build:css": "tailwindcss -c desktop/tailwind.config.cjs -i desktop/tailwind.input.css -o desktop/vendor/tailwind.css --minify",
-    "dist:win": "npm run build:css && electron-builder --win nsis --publish never"
+    "dist:win": "npm run build:css && npm run prepare:offline-assets && electron-builder --win nsis --publish never",
+    "prepare:offline-assets": "node scripts/prepare-offline-assets.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",
