@@ -54,7 +54,7 @@
                 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
                 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
             ];
-            scripts.forEach((src) => document.write('<script src="' + src + '"><\\/script>'));
+            scripts.forEach((src) => document.write('<script src="' + src + '"><\/script>'));
         })();
     </script>
 
@@ -3005,7 +3005,7 @@
             } catch (err) {
                 console.error('OCR Error:', err);
                 statusSub.textContent = 'OCR failed — check connection or load local .traineddata';
-                ocrTextarea.value = 'שגיאה בטעינת מנוע ה-OCR. ודא חיבור לאינטרנט בטעינה הראשונה או טען קובץ .traineddata מקומי.';
+                ocrTextarea.value = 'שגיאה בטעינת מנוע ה-OCR המקומי. בדוק את קובצי המנוע או טען קובץ .traineddata מקומי.';
                 progressWrap.classList.add('hidden');
                 return '';
             }
