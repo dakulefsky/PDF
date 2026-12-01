@@ -1726,12 +1726,15 @@
 
             const page = await state.pdfDoc.getPage(pageNum);
             // High-DPI supersampling (minimum 2.5x) so small Rashi & Gemara print renders razor-sharp
-            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
             const baseScale = (isTwoPage ? 0.92 : 1.15) * state.zoom;
             const viewport = page.getViewport({ scale: baseScale });
 
             const cssWidth = Math.floor(viewport.width);
             const cssHeight = Math.floor(viewport.height);
+            const requestedDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
+            const pixelBudgetDpr = Math.sqrt((48 * 1024 * 1024) / Math.max(1, viewport.width * viewport.height));
+            const dimensionBudgetDpr = 16000 / Math.max(viewport.width, viewport.height);
+            const dpr = Math.max(1, Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr));
 
             slotEl.style.width = `${cssWidth}px`;
             slotEl.style.height = `${cssHeight}px`;
@@ -1993,12 +1996,15 @@
             if (!canvas || !sheet) return;
 
             const page = await state.splitPdfDoc.getPage(state.splitCurrentPage);
-            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
             const scale = 0.92 * state.zoom;
             const viewport = page.getViewport({ scale });
 
             const cssW = Math.floor(viewport.width);
             const cssH = Math.floor(viewport.height);
+            const requestedDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
+            const pixelBudgetDpr = Math.sqrt((48 * 1024 * 1024) / Math.max(1, viewport.width * viewport.height));
+            const dimensionBudgetDpr = 16000 / Math.max(viewport.width, viewport.height);
+            const dpr = Math.max(1, Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr));
             sheet.style.width = `${cssW}px`;
             sheet.style.height = `${cssH}px`;
             canvas.width = Math.floor(viewport.width * dpr);
@@ -3321,7 +3327,7 @@
         async function renderAnnotatedPageCanvas(pageNum, opts = {}) {
             const includeHighlights = opts.includeHighlights !== undefined ? opts.includeHighlights : true;
             const includeNotes = opts.includeNotes !== undefined ? opts.includeNotes : true;
-            const renderScale = opts.scale || 2.1;
+            const renderScale = opts.scale || 3.0;
 
             const page = await state.pdfDoc.getPage(pageNum);
             const viewport = page.getViewport({ scale: renderScale });
@@ -4474,7 +4480,7 @@
                     const canvas = await renderAnnotatedPageCanvas(state.currentPage, {
                         includeHighlights: printIncludeHighlights,
                         includeNotes: printIncludeNotes,
-                        scale: 2.3
+                        scale: 3.2
                     });
                     canvas.toBlob((blob) => {
                         if (!blob) return;
@@ -4506,17 +4512,19 @@
                         const canvas = await renderAnnotatedPageCanvas(pNum, {
                             includeHighlights: printIncludeHighlights,
                             includeNotes: printIncludeNotes,
-                            scale: 2.0
+                            scale: 3.0
                         });
-                        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-                        const jpgBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0));
-                        const jpgImage = await outPdf.embedJpg(jpgBytes);
-                        const pdfPage = outPdf.addPage([canvas.width * 0.5, canvas.height * 0.5]);
-                        pdfPage.drawImage(jpgImage, {
+                        const dataUrl = canvas.toDataURL('image/png');
+                        const pngBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0));
+                        const pngImage = await outPdf.embedPng(pngBytes);
+                        const sourcePage = await state.pdfDoc.getPage(pNum);
+                        const pageSize = sourcePage.getViewport({ scale: 1 });
+                        const pdfPage = outPdf.addPage([pageSize.width, pageSize.height]);
+                        pdfPage.drawImage(pngImage, {
                             x: 0,
                             y: 0,
-                            width: canvas.width * 0.5,
-                            height: canvas.height * 0.5
+                            width: pageSize.width,
+                            height: pageSize.height
                         });
                     }
 
