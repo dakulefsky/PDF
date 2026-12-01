@@ -10,25 +10,54 @@
     <link rel="apple-touch-icon" href="./icons/otzar-icon-192.png">
     <title>Otzar Seforim — אוצר הספרים</title>
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <!-- Google Fonts: Frank Ruhl Libre & Heebo (Hebrew), Newsreader & Inter (UI) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
-
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-
-    <!-- PDF.js (Mozilla PDF Engine) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
-    <!-- PDF-Lib (For Built-In Sample Masechet Berachot Generator) -->
-    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-
-    <!-- Tesseract.js (Offline-Capable WASM Hebrew OCR Engine) -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Runtime assets: bundled locally in the Windows app; CDN-backed in the browser/PWA build. -->
+    <script>
+        (function () {
+            const desktop = !!window.desktopAPI;
+            const localStyles = [
+                './desktop/vendor/tailwind.css',
+                './node_modules/@fontsource/frank-ruhl-libre/400.css',
+                './node_modules/@fontsource/frank-ruhl-libre/500.css',
+                './node_modules/@fontsource/frank-ruhl-libre/600.css',
+                './node_modules/@fontsource/frank-ruhl-libre/700.css',
+                './node_modules/@fontsource/heebo/400.css',
+                './node_modules/@fontsource/heebo/500.css',
+                './node_modules/@fontsource/heebo/600.css',
+                './node_modules/@fontsource/inter/400.css',
+                './node_modules/@fontsource/inter/500.css',
+                './node_modules/@fontsource/inter/600.css',
+                './node_modules/@fontsource/newsreader/400.css',
+                './node_modules/@fontsource/newsreader/500.css',
+                './node_modules/@fontsource/newsreader/600.css',
+                './node_modules/@phosphor-icons/web/src/regular/style.css'
+            ];
+            if (desktop) {
+                localStyles.forEach((href) => {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = href;
+                    document.head.appendChild(link);
+                });
+            } else {
+                document.write('<script src="https://cdn.tailwindcss.com"><\\/script>');
+                document.write('<link rel="preconnect" href="https://fonts.googleapis.com">');
+                document.write('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+                document.write('<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">');
+            }
+            const scripts = desktop ? [
+                './node_modules/@phosphor-icons/web/src/regular/script.js',
+                './node_modules/pdfjs-dist/legacy/build/pdf.min.js',
+                './node_modules/pdf-lib/dist/pdf-lib.min.js',
+                './node_modules/tesseract.js/dist/tesseract.min.js'
+            ] : [
+                'https://unpkg.com/@phosphor-icons/web',
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+                'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+                'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+            ];
+            scripts.forEach((src) => document.write('<script src="' + src + '"><\\/script>'));
+        })();
+    </script>
 
     <style>
         :root {
@@ -1176,7 +1205,9 @@
     <script>
         // Configure PDF.js worker
         if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
+                ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js', location.href).href
+                : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         }
 
         // =========================================================================
@@ -2527,6 +2558,8 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+        if (window.desktopAPI && selectedOcrEngine === 'heb_rashi') selectedOcrEngine = 'otzaria_hybrid';
+        if (window.desktopAPI) document.querySelector('[data-engine="heb_rashi"]')?.classList.add('hidden');
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
@@ -2536,7 +2569,9 @@
         const OPEN_SOURCE_OCR_MODELS = {
             heb_best: {
                 lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
+                langPath: window.desktopAPI
+                    ? new URL('./node_modules/@tesseract.js-data/heb/4.0.0_best_int/', location.href).href
+                    : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
                 gzip: false,
                 label: 'Unquantized Classical Hebrew (tessdata_best)'
             },
@@ -2577,6 +2612,14 @@
                 try {
                     const rashiWorker = await Tesseract.createWorker('heb_rashi', 1, {
                         langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
+                        ...(window.desktopAPI ? {
+                            workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
+                            corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
+                        } : {}),
+                        ...(window.desktopAPI ? {
+                            workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
+                            corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
+                        } : {}),
                         gzip: false,
                         logger
                     });
@@ -2604,7 +2647,11 @@
             const cfg = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
             const worker = await Tesseract.createWorker(cfg.lang, 1, {
                 langPath: cfg.langPath,
-                gzip: cfg.gzip,
+                gzip: window.desktopAPI ? true : cfg.gzip,
+                ...(window.desktopAPI ? {
+                    workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
+                    corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
+                } : {}),
                 logger
             });
 
