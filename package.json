@@ -10,7 +10,7 @@
     "dist:win": "npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && npm run smoke:desktop && electron-builder --win nsis --publish never",
     "prepare:offline-assets": "node scripts/prepare-offline-assets.cjs",
     "verify:offline-assets": "node scripts/verify-offline-assets.cjs",
-    "smoke:desktop": "electron . --smoke-test"
+    "smoke:desktop": "electron . --smoke-test && electron . --smoke-test-persist"
   },
   "devDependencies": {
     "electron": "45.5.0",
