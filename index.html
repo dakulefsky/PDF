@@ -2566,8 +2566,7 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
-        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'custom_local'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
-        if (window.desktopAPI) document.querySelector('[data-engine="heb_rashi"]')?.classList.add('hidden');
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
@@ -4557,7 +4556,7 @@
                         const canvas = await renderAnnotatedPageCanvas(pNum, {
                             includeHighlights: printIncludeHighlights,
                             includeNotes: printIncludeNotes,
-                            scale: 2.0
+                            scale: 3.0
                         });
                         const pageWrap = document.createElement('div');
                         pageWrap.className = 'print-daf-page';
