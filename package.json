@@ -10,7 +10,7 @@
     "dist:win": "npm run build:css && electron-builder --win nsis --publish never"
   },
   "devDependencies": {
-    "electron": "^34.3.0",
+    "electron": "45.5.0",
     "electron-builder": "^26.0.12",
     "tailwindcss": "3.4.17"
   },
