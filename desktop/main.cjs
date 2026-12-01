@@ -9,6 +9,7 @@ let pendingPdfPath = null;
 let openingPdf = false;
 let assetServer;
 let assetServerPort;
+const smokeTest = process.argv.includes('--smoke-test');
 
 app.setAppUserModelId(APP_ID);
 app.setPath('userData', path.join(app.getPath('appData'), 'OtzarSeforim'));
@@ -129,7 +130,7 @@ function createWindow() {
     height: 960,
     minWidth: 980,
     minHeight: 680,
-    show: false,
+    show: !smokeTest,
     backgroundColor: '#f6f5f2',
     title: 'Otzar Seforim — אוצר הספרים',
     webPreferences: {
@@ -141,8 +142,54 @@ function createWindow() {
   });
 
   mainWindow.loadURL(`http://127.0.0.1:${assetServerPort}/index.html`);
+  if (smokeTest) {
+    mainWindow.webContents.once('did-finish-load', async () => {
+      try {
+        const result = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const failures = [];
+          if (!window.desktopAPI) failures.push('preload bridge');
+          if (!window.pdfjsLib) failures.push('PDF.js');
+          if (!window.PDFLib) failures.push('PDF-Lib');
+          if (!window.Tesseract) failures.push('Tesseract.js');
+          if (failures.length) throw new Error('Missing runtime globals: ' + failures.join(', '));
+
+          await document.fonts.load('12px Inter');
+          if (!document.fonts.check('12px Inter')) throw new Error('Local Inter font did not load');
+
+          const sourcePdf = await PDFLib.PDFDocument.create();
+          sourcePdf.addPage([160, 220]);
+          const sourceBytes = await sourcePdf.save();
+          const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(sourceBytes) }).promise;
+          const page = await pdf.getPage(1);
+          const viewport = page.getViewport({ scale: 1 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          if (canvas.width < 100 || canvas.height < 100) throw new Error('PDF.js rendered an invalid canvas');
+
+          const langPath = new URL('./desktop/vendor/tessdata/', location.href).href;
+          const workerPath = new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href;
+          const corePath = new URL('./node_modules/tesseract.js-core/', location.href).href;
+          for (const language of ['heb_rivok', 'DictaRashi']) {
+            const worker = await Tesseract.createWorker(language, 1, {
+              langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
+            });
+            await worker.terminate();
+          }
+          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'DictaRashi'] };
+        })()`);
+        if (!result?.ok) throw new Error('Desktop smoke test returned an invalid result');
+        process.stdout.write(`Desktop offline smoke test passed: ${JSON.stringify(result)}\\n`);
+        app.exit(0);
+      } catch (error) {
+        console.error('Desktop offline smoke test failed:', error);
+        app.exit(1);
+      }
+    });
+  }
   mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+    if (!smokeTest) mainWindow.show();
     if (pendingPdfPath) {
       const fileToOpen = pendingPdfPath;
       pendingPdfPath = null;
