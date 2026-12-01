@@ -9,7 +9,8 @@ let pendingPdfPath = null;
 let openingPdf = false;
 let assetServer;
 let assetServerPort;
-const smokeTest = process.argv.includes('--smoke-test');
+const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
+const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest;
 
 app.setAppUserModelId(APP_ID);
 app.setPath('userData', path.join(app.getPath('appData'), 'OtzarSeforim'));
@@ -43,7 +44,7 @@ if (!gotLock) {
     } catch (error) {
       dialog.showErrorBox(
         'Otzar Seforim could not start',
-        'The local application port is already in use. Close the other application using port 49173 and try again.\\n\\n' + error.message
+        'The local application port is already in use. Close the other application using port 49173 and try again.\n\n' + error.message
       );
       app.quit();
     }
@@ -160,6 +161,15 @@ function createWindow() {
   if (smokeTest) {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
+        if (persistenceSmokeTest) {
+          const persisted = await mainWindow.webContents.executeJavaScript(
+            `localStorage.getItem('otzar-desktop-persistence-smoke') === 'saved'`
+          );
+          if (!persisted) throw new Error('Study data storage did not persist across app launches');
+          process.stdout.write('Desktop storage persistence smoke test passed.\\n');
+          app.exit(0);
+          return;
+        }
         const result = await mainWindow.webContents.executeJavaScript(`(async () => {
           const failures = [];
           if (!window.desktopAPI) failures.push('preload bridge');
@@ -218,6 +228,9 @@ function createWindow() {
           check();
         })`);
         if (!opened) throw new Error('The native Open Sefer bridge did not render its test PDF');
+        await mainWindow.webContents.executeJavaScript(
+          `localStorage.setItem('otzar-desktop-persistence-smoke', 'saved')`
+        );
         process.stdout.write(`Desktop offline smoke test passed: PDF rendering, native file-open IPC, fonts and OCR models ${JSON.stringify(result.ocr)}\\n`);
         app.exit(0);
       } catch (error) {
