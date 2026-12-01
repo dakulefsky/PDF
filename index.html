@@ -3678,7 +3678,15 @@
         }
 
         function initNativeAppIntegration() {
-            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            const isDesktopApp = Boolean(window.desktopAPI);
+            if (isDesktopApp) {
+                document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
+                window.desktopAPI.onOpenPdf(({ name, bytes }) => {
+                    if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name);
+                });
+            }
+
+            if (!isDesktopApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
                 const serviceWorkerUrl = new URL('service-worker.js', appBaseUrl);
                 navigator.serviceWorker.register(serviceWorkerUrl, { scope: appBaseUrl.pathname })
                     .then(() => checkForAppUpdate())
