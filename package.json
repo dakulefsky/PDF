@@ -26,7 +26,7 @@
     ],
     "win": {
       "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "Otzar-Seforim-Setup-\${version}.\${ext}",
+      "artifactName": "Otzar-Seforim-Setup-${version}.${ext}",
       "fileAssociations": [{
         "ext": "pdf",
         "name": "PDF document",
