@@ -1,0 +1,46 @@
+{
+  "name": "otzar-seforim-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Otzar Seforim — standalone Windows PDF study reader",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^34.3.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.dakulefsky.otzarseforim",
+    "productName": "Otzar Seforim",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": [
+      "index.html",
+      "manifest.webmanifest",
+      "icons/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "Otzar-Seforim-Setup-\${version}.\${ext}",
+      "fileAssociations": [{
+        "ext": "pdf",
+        "name": "PDF document",
+        "description": "Open PDF in Otzar Seforim",
+        "role": "Viewer"
+      }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Otzar Seforim"
+    }
+  }
+}
