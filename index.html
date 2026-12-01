@@ -39,13 +39,12 @@
                     document.head.appendChild(link);
                 });
             } else {
-                document.write('<script src="https://cdn.tailwindcss.com"><\\/script>');
+                document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
                 document.write('<link rel="preconnect" href="https://fonts.googleapis.com">');
                 document.write('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
                 document.write('<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">');
             }
             const scripts = desktop ? [
-                './node_modules/@phosphor-icons/web/src/regular/script.js',
                 './node_modules/pdfjs-dist/legacy/build/pdf.min.js',
                 './node_modules/pdf-lib/dist/pdf-lib.min.js',
                 './node_modules/tesseract.js/dist/tesseract.min.js'
@@ -2572,8 +2571,8 @@
                 langPath: window.desktopAPI
                     ? new URL('./node_modules/@tesseract.js-data/heb/4.0.0_best_int/', location.href).href
                     : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
-                gzip: false,
-                label: 'Unquantized Classical Hebrew (tessdata_best)'
+                gzip: true,
+                label: 'Hebrew OCR (bundled offline model)'
             },
             heb_rivok: {
                 lang: 'heb',
@@ -2612,10 +2611,6 @@
                 try {
                     const rashiWorker = await Tesseract.createWorker('heb_rashi', 1, {
                         langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
-                        ...(window.desktopAPI ? {
-                            workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
-                            corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
-                        } : {}),
                         ...(window.desktopAPI ? {
                             workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
                             corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
