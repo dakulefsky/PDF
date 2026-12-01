@@ -159,7 +159,13 @@ function createWindow() {
           const sourcePdf = await PDFLib.PDFDocument.create();
           sourcePdf.addPage([160, 220]);
           const sourceBytes = await sourcePdf.save();
-          const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(sourceBytes) }).promise;
+          const pdf = await pdfjsLib.getDocument({
+            data: new Uint8Array(sourceBytes),
+            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapPacked: true,
+            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href,
+            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', location.href).href
+          }).promise;
           const page = await pdf.getPage(1);
           const viewport = page.getViewport({ scale: 1 });
           const canvas = document.createElement('canvas');
