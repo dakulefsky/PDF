@@ -222,6 +222,16 @@
             transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
             cursor: pointer;
         }
+        .ocr-engine-group {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            width: 100%;
+            gap: 3px;
+        }
+        .ocr-engine-group .ocr-engine-btn {
+            width: 100%;
+            text-align: center;
+        }
         .seg-pill-btn.active {
             background: #ffffff;
             color: #1c1917;
@@ -1031,20 +1041,26 @@
             </div>
 
             <!-- OCR engines: standard Hebrew, improved old-print model, and Rashi script -->
-            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex items-center justify-between gap-2">
-                <div class="seg-pill-group">
+            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
+                <div class="seg-pill-group ocr-engine-group">
                     <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
-                        כתב רגיל (Regular)
+                        כתב רגיל (Hybrid)
+                    </button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">
+                        עברית רגילה (Standard)
                     </button>
                     <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
-                        דפוס ישן (Old Print)
+                        דפוס ישן (Rivok)
                     </button>
                     <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
-                        כתב רש״י (Rashi)
+                        כתב רש״י (DictaRashi)
+                    </button>
+                    <button data-engine="heb_combined" class="ocr-engine-btn seg-pill-btn">
+                        מעורב (Hebrew + Rashi)
                     </button>
                 </div>
 
-                <button id="btnOcrFullPage" class="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
+                <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
                     סרוק עמוד שלם
                 </button>
 
@@ -3707,6 +3723,8 @@
                 window.desktopAPI.onOpenPdf(({ name, bytes }) => {
                     if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name);
                 });
+            } else {
+                document.querySelector('[data-engine="heb_combined"]')?.classList.add('hidden');
             }
 
             if (!isDesktopApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
