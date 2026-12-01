@@ -52,7 +52,7 @@ The browser version remains available at [dakulefsky.github.io/PDF](https://daku
 
 - Standard Hebrew model: `@tesseract.js-data/heb`
 - Rivok Hebrew OCR v2.0: [RivoksLab/tesseract-heb-rivok](https://github.com/RivoksLab/tesseract-heb-rivok), Apache-2.0
-- Rashi-script OCR: [DictaRashi](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr), CC BY-NC 4.0. The model is attributed and redistributed under its non-commercial terms; commercial use requires permission from the model authors.
+- Rashi-script OCR: **DictaRashi**, © Ometz Shmidman, Yonah Taurog, Aryeh Sanders, Shlomo Bluth, Moshe Koppel, Joshua Geudalia, and Avi Shmidman. The model is bundled unchanged from [Dicta-Israel-Center-for-Text-Analysis/dicta_ocr](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Commercial use requires permission from the model authors.
 
 ## Development
 
