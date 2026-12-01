@@ -1,52 +1,57 @@
 # Otzar Seforim (אוצר הספרים)
 
-A PDF study reader for Seforim, available as both a browser/PWA and a standalone Windows desktop application. The reader itself remains in [index.html](index.html); the Windows app wraps it in Electron with native file-opening support.
+A PDF study reader for Seforim, available as a browser/PWA and as a standalone Windows desktop application. The Windows edition is built as an offline-first desktop app: the reader, PDF engines, styling, fonts, icons, OCR runtime, and standard Hebrew OCR model are packaged with the installer.
 
 ## Windows desktop app
 
-The repository now includes an Electron desktop shell. It opens in its own Windows window, has a native **File → Open Sefer** command (Ctrl+O), accepts PDFs opened from Windows Explorer when associated with the app, and stores its IndexedDB/localStorage study data in the app's Windows user-data profile.
+The Windows app opens in its own window, has a native **File → Open Sefer** command (Ctrl+O), accepts PDFs opened from Windows Explorer, and stores notes, bookmarks, highlights, preferences, and reading data in the Windows user-data profile.
 
-To run from source on Windows:
+### Offline support
+
+After installation, the desktop reader does not need an internet connection to launch or use its core features. It bundles:
+- PDF.js and its local worker for viewing and rendering PDFs
+- PDF-Lib for PDF-related tools
+- Tailwind-generated interface CSS, Phosphor icons, and the Hebrew/UI fonts
+- Tesseract.js, its WebAssembly engine, and the Hebrew OCR language model
+
+Hebrew OCR's standard bundled model works offline. The optional Rashi-script model is not included in the installer; the desktop app hides that online-only choice. You can still load your own local `.traineddata` file. Windows' native OCR may also be used when the relevant Windows language capability is installed.
+
+The app uses a small loopback-only local asset server so Chromium can load PDF/OCR workers and WASM files from the installed application directory. It does not require a hosted website or remote CDN for its bundled functionality.
+
+### Run/build from source
+
+On Windows with Node.js installed:
 
 ```powershell
 npm install
 npm start
 ```
 
-To build the Windows installer:
+Build the installer:
 
 ```powershell
 npm run dist:win
 ```
 
-The installer is written to `dist/Otzar-Seforim-Setup-1.0.0.exe`. GitHub Actions also builds the installer on pushes to the `windows-desktop-app` branch; download it from that workflow's Artifacts section.
-
-The desktop shell is a real installed application, not a browser shortcut. The current reader still loads some UI libraries, fonts, and OCR language data from CDNs, so an internet connection is needed for those dependencies unless they have already been cached.
+The installer is written to `dist/Otzar-Seforim-Setup-1.1.0.exe`. GitHub Actions also builds the installer on pushes to the `windows-desktop-app` branch; download the Windows installer from that workflow run's Artifacts section.
 
 ## Browser/PWA version
 
-The live browser app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). Open it in a modern browser and choose **Open a Sefer (PDF)**. Use **Install App** in the toolbar, or the browser's Add to Home Screen command on mobile. The app can also accept multiple PDFs, but it opens the first selected file immediately and adds the others to Recents.
+The browser version remains available at [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). It continues to use its browser-hosted dependencies and therefore still needs internet access to load all external libraries and OCR data on a fresh device.
 
 ## Features
 
-- Daf navigation, one or two page spreads, zoom, and reading preferences
+- Daf navigation, one- or two-page spreads, zoom, and reading preferences
 - Bookmarks, highlights, and Ha'aros (study notes)
-- Hebrew OCR and an indexed text search for opened books
+- Hebrew OCR and indexed text search for opened books
 - Export and print annotated pages
-- Study data export/import for bookmarks, highlights, notes, and per book reading metadata
+- Study data export/import for bookmarks, highlights, notes, and per-book reading metadata
+- Native Windows PDF file association and Ctrl+O file opening
 
-## Storage and internet access
+## Storage and backups
 
-PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in browser storage for the site. They are not synchronized between browsers or computers. Clearing the browser's site data can remove them.
-
-The app downloads PDF.js, PDF-Lib, Tesseract.js, icons, and fonts from third party CDNs. Tesseract language data and some OCR engines are also fetched when needed. The app therefore needs an internet connection to load these dependencies or download OCR data. The service worker keeps an app shell available for offline launch, but opening PDFs and OCR still depends on the required libraries/models being available in the browser cache.
-
-## Updates
-
-GitHub Pages publishes the `main` branch. The Pages workflow builds each commit with its commit ID and deploys it automatically. An installed app checks for a newer published version on launch, when it returns to the foreground, and every five minutes while open. It shows a **Reload to update** button so a new version won't interrupt an active study session. Merge or push changes to `main` to publish them; edits on other branches do not change the live app.
-
-**Export Study Data** creates a JSON file containing study metadata. It does not include PDF files or the OCR search index. Keep the original PDFs separately and re-open/re-index them in the same browser after restoring study data.
+PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in the app's local storage profile. They are not synchronized between computers. Export Study Data creates a JSON backup of study metadata; it does not include the PDF files themselves. Keep original PDFs separately.
 
 ## Development
 
-Edit `index.html` and reload the served page. The application has no package manager or automated test setup at this time.
+The desktop build compiles Tailwind CSS locally before packaging. The browser/PWA build remains independent and is not converted into an Electron app.
