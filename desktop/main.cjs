@@ -177,10 +177,27 @@ function createWindow() {
             });
             await worker.terminate();
           }
-          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'DictaRashi'] };
+          const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
+          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'DictaRashi'], pdfBase64 };
         })()`);
-        if (!result?.ok) throw new Error('Desktop smoke test returned an invalid result');
-        process.stdout.write(`Desktop offline smoke test passed: ${JSON.stringify(result)}\\n`);
+        if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        mainWindow.webContents.send('desktop:open-pdf', {
+          name: 'Offline Smoke Test.pdf',
+          bytes: new Uint8Array(Buffer.from(result.pdfBase64, 'base64'))
+        });
+        const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+          const deadline = Date.now() + 10000;
+          const check = () => {
+            const canvas = document.getElementById('pdfCanvasA');
+            if (canvas && canvas.width > 0 && canvas.height > 0) return resolve(true);
+            if (Date.now() > deadline) return resolve(false);
+            setTimeout(check, 100);
+          };
+          check();
+        })`);
+        if (!opened) throw new Error('The native Open Sefer bridge did not render its test PDF');
+        process.stdout.write(`Desktop offline smoke test passed: PDF rendering, native file-open IPC, fonts and OCR models ${JSON.stringify(result.ocr)}\\n`);
         app.exit(0);
       } catch (error) {
         console.error('Desktop offline smoke test failed:', error);
