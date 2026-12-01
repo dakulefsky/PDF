@@ -1,11 +1,14 @@
 const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const http = require('node:http');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
 let mainWindow;
 let pendingPdfPath = null;
 let openingPdf = false;
+let assetServer;
+let assetServerPort;
 
 app.setAppUserModelId(APP_ID);
 app.setPath('userData', path.join(app.getPath('appData'), 'OtzarSeforim'));
@@ -29,7 +32,8 @@ if (!gotLock) {
     if (mainWindow && mainWindow.webContents.isLoading() === false) openPdfPath(filePath);
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    await startAssetServer();
     createWindow();
     createMenu();
     const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
@@ -40,9 +44,66 @@ if (!gotLock) {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 
+  app.on('before-quit', () => { if (assetServer) assetServer.close(); });
+
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+}
+
+
+async function startAssetServer() {
+  const root = path.resolve(app.getAppPath());
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.cjs': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.wasm': 'application/wasm',
+    '.gz': 'application/gzip'
+  };
+
+  assetServer = http.createServer(async (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end();
+      return;
+    }
+    try {
+      const requestUrl = new URL(req.url, 'http://127.0.0.1');
+      const relativePath = decodeURIComponent(requestUrl.pathname).replace(/^\\/+/, '');
+      const filePath = path.resolve(root, relativePath || 'index.html');
+      if (filePath !== root && !filePath.startsWith(root + path.sep)) {
+        res.writeHead(403).end();
+        return;
+      }
+      const data = await fs.readFile(filePath);
+      res.writeHead(200, {
+        'Content-Type': types[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+        'Content-Length': data.length,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store'
+      });
+      if (req.method === 'HEAD') res.end();
+      else res.end(data);
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+    }
+  });
+
+  await new Promise((resolve, reject) => {
+    assetServer.once('error', reject);
+    assetServer.listen(0, '127.0.0.1', resolve);
+  });
+  assetServerPort = assetServer.address().port;
 }
 
 function createWindow() {
@@ -62,7 +123,7 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'index.html'));
+  mainWindow.loadURL(`http://127.0.0.1:${assetServerPort}/index.html`);
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
     if (pendingPdfPath) {
