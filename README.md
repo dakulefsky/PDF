@@ -1,10 +1,31 @@
 # Otzar Seforim (אוצר הספרים)
 
-A PDF reader for studying Seforim that runs in a browser. The app is served from [`index.html`](index.html); the Pages workflow stamps each deployment with its commit ID and packages the static files.
+A PDF study reader for Seforim, available as both a browser/PWA and a standalone Windows desktop application. The reader itself remains in [index.html](index.html); the Windows app wraps it in Electron with native file-opening support.
 
-## Run it
+## Windows desktop app
 
-The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). Open it in a modern browser and choose **Open a Sefer (PDF)**. Use **Install App** in the toolbar, or the browser's Add to Home Screen command on mobile. The app can also accept multiple PDFs, but it opens the first selected file immediately and adds the others to Recents.
+The repository now includes an Electron desktop shell. It opens in its own Windows window, has a native **File → Open Sefer** command (Ctrl+O), accepts PDFs opened from Windows Explorer when associated with the app, and stores its IndexedDB/localStorage study data in the app's Windows user-data profile.
+
+To run from source on Windows:
+
+```powershell
+npm install
+npm start
+```
+
+To build the Windows installer:
+
+```powershell
+npm run dist:win
+```
+
+The installer is written to `dist/Otzar-Seforim-Setup-1.0.0.exe`. GitHub Actions also builds the installer on pushes to the `windows-desktop-app` branch; download it from that workflow's Artifacts section.
+
+The desktop shell is a real installed application, not a browser shortcut. The current reader still loads some UI libraries, fonts, and OCR language data from CDNs, so an internet connection is needed for those dependencies unless they have already been cached.
+
+## Browser/PWA version
+
+The live browser app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). Open it in a modern browser and choose **Open a Sefer (PDF)**. Use **Install App** in the toolbar, or the browser's Add to Home Screen command on mobile. The app can also accept multiple PDFs, but it opens the first selected file immediately and adds the others to Recents.
 
 ## Features
 
