@@ -152,6 +152,14 @@ function createMenu() {
       ]
     },
     {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' },
+        { role: 'selectAll' }
+      ]
+    },
+    {
       label: 'View',
       submenu: [
         { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' },
@@ -193,5 +201,10 @@ async function openPdfPath(filePath) {
     dialog.showErrorBox('Could not open PDF', error.message || String(error));
   } finally {
     openingPdf = false;
+    if (pendingPdfPath && mainWindow && !mainWindow.webContents.isLoading()) {
+      const nextPath = pendingPdfPath;
+      pendingPdfPath = null;
+      setImmediate(() => openPdfPath(nextPath));
+    }
   }
 }
