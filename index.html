@@ -2563,7 +2563,7 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
-        if (window.desktopAPI && selectedOcrEngine === 'heb_rashi') selectedOcrEngine = 'otzaria_hybrid';
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'custom_local'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         if (window.desktopAPI) document.querySelector('[data-engine="heb_rashi"]')?.classList.add('hidden');
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
@@ -2596,6 +2596,7 @@
         };
 
         async function getOrCreateSeforimTesseractWorker(modelKey) {
+            if (window.desktopAPI && modelKey !== 'heb_best') modelKey = 'heb_best';
             const statusSub = document.getElementById('ocrStatusSub');
             const progressBar = document.getElementById('ocrProgressBar');
 
