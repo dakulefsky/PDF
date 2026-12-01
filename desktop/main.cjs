@@ -90,7 +90,7 @@ async function startAssetServer() {
     }
     try {
       const requestUrl = new URL(req.url, 'http://127.0.0.1');
-      const relativePath = decodeURIComponent(requestUrl.pathname).replace(/^\\/+/, '');
+      const relativePath = decodeURIComponent(requestUrl.pathname).replace(/^\/+/, '');
       const filePath = path.resolve(root, relativePath || 'index.html');
       if (filePath !== root && !filePath.startsWith(root + path.sep)) {
         res.writeHead(403).end();
