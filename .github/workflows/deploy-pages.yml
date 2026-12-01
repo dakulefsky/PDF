@@ -1,0 +1,59 @@
+name: Publish Otzar Seforim
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare app files
+        env:
+          APP_BUILD_ID: ${{ github.sha }}
+        run: |
+          mkdir -p _site/icons
+          cp index.html manifest.webmanifest service-worker.js _site/
+          cp icons/otzar-icon.svg icons/otzar-icon-192.png icons/otzar-icon-512.png _site/icons/
+          touch _site/.nojekyll
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          build_id = os.environ["APP_BUILD_ID"]
+          for name in ("index.html", "service-worker.js"):
+              path = Path("_site") / name
+              path.write_text(path.read_text().replace("__APP_BUILD_ID__", build_id))
+          (Path("_site") / "app-version.json").write_text(
+              json.dumps({"version": build_id}) + "\n"
+          )
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
