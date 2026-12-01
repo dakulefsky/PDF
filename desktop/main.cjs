@@ -188,8 +188,7 @@ function createWindow() {
             data: new Uint8Array(sourceBytes),
             cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
             cMapPacked: true,
-            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href,
-            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', location.href).href
+            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href
           }).promise;
           const page = await pdf.getPage(1);
           const viewport = page.getViewport({ scale: 1 });
