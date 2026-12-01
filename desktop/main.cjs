@@ -109,7 +109,7 @@ async function choosePdf() {
   if (!mainWindow) return;
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open a Sefer',
-    properties: ['openFile', 'multiSelections'],
+    properties: ['openFile'],
     filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
   });
   if (result.canceled) return;
@@ -117,7 +117,7 @@ async function choosePdf() {
 }
 
 async function openPdfPath(filePath) {
-  if (!mainWindow || openingPdf) {
+  if (!mainWindow || openingPdf || mainWindow.webContents.isLoading()) {
     pendingPdfPath = filePath;
     return;
   }
