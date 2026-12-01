@@ -34,11 +34,19 @@ if (!gotLock) {
   });
 
   app.whenReady().then(async () => {
-    await startAssetServer();
-    createWindow();
-    createMenu();
-    const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
-    if (startupPdf) pendingPdfPath = startupPdf;
+    try {
+      await startAssetServer();
+      createWindow();
+      createMenu();
+      const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
+      if (startupPdf) pendingPdfPath = startupPdf;
+    } catch (error) {
+      dialog.showErrorBox(
+        'Otzar Seforim could not start',
+        'The local application port is already in use. Close the other application using port 49173 and try again.\\n\\n' + error.message
+      );
+      app.quit();
+    }
   });
 
   app.on('activate', () => {
@@ -117,11 +125,18 @@ async function startAssetServer() {
     }
   });
 
+  // A stable origin is essential: Chromium keys IndexedDB and localStorage by origin.
+  // Keep this port dedicated to the desktop app so study data survives every launch.
+  const stablePort = 49173;
   await new Promise((resolve, reject) => {
-    assetServer.once('error', reject);
-    assetServer.listen(0, '127.0.0.1', resolve);
+    const onError = (error) => reject(error);
+    assetServer.once('error', onError);
+    assetServer.listen(stablePort, '127.0.0.1', () => {
+      assetServer.removeListener('error', onError);
+      resolve();
+    });
   });
-  assetServerPort = assetServer.address().port;
+  assetServerPort = stablePort;
 }
 
 function createWindow() {
