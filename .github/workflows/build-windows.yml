@@ -9,6 +9,7 @@ on:
       - 'desktop/**'
       - 'index.html'
       - 'package.json'
+      - '.gitignore'
       - '.github/workflows/build-windows.yml'
 
 concurrency:
