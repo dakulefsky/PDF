@@ -1,57 +1,59 @@
 # Otzar Seforim (אוצר הספרים)
 
-A PDF study reader for Seforim, available as a browser/PWA and as a standalone Windows desktop application. The Windows edition is built as an offline-first desktop app: the reader, PDF engines, styling, fonts, icons, OCR runtime, and standard Hebrew OCR model are packaged with the installer.
+A PDF study reader for Seforim, available as a browser/PWA and as a standalone Windows desktop application.
 
 ## Windows desktop app
 
-The Windows app opens in its own window, has a native **File → Open Sefer** command (Ctrl+O), accepts PDFs opened from Windows Explorer, and stores notes, bookmarks, highlights, preferences, and reading data in the Windows user-data profile.
+The Windows edition is a self-contained desktop application. Once installed, its reader and built-in tools work without an internet connection. The installer includes the application runtime, PDF engines and workers, interface CSS, icons, fonts, OCR engine, WebAssembly binaries, and OCR language models.
 
-### Offline support
+### Fully offline features
 
-After installation, the desktop reader does not need an internet connection to launch or use its core features. It bundles:
-- PDF.js and its local worker for viewing and rendering PDFs
-- PDF-Lib for PDF-related tools
-- Tailwind-generated interface CSS, Phosphor icons, and the Hebrew/UI fonts
-- Tesseract.js, its WebAssembly engine, and the Hebrew OCR language model
+- PDF viewing, Daf navigation, one- and two-page spreads, zoom, pinch-to-zoom, and pan
+- Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
+- PDF text-layer extraction and local Hebrew OCR
+- Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
+- Annotated PNG and PDF export, printing, and study-data import/export
+- Native Windows File → Open Sefer (Ctrl+O), PDF file association, and opening PDFs from Windows Explorer
 
-Hebrew OCR's standard bundled model works offline. The optional Rashi-script model is not included in the installer; the desktop app hides that online-only choice. Windows' native OCR may also be used when the relevant Windows language capability is installed.
+The installer packages the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and the Rashi model used by the browser edition. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
 
-The app uses a small loopback-only local asset server so Chromium can load PDF/OCR workers and WASM files from the installed application directory. It does not require a hosted website or remote CDN for its bundled functionality.
+### Build on Windows
 
-### Run/build from source
-
-On Windows with Node.js installed:
+Install Node.js 24, then run:
 
 ```powershell
 npm install
 npm start
 ```
 
-Build the installer:
+Create the installer:
 
 ```powershell
 npm run dist:win
 ```
 
-The installer is written to `dist/Otzar-Seforim-Setup-1.1.0.exe`. GitHub Actions also builds the installer on pushes to the `windows-desktop-app` branch; download the Windows installer from that workflow run's Artifacts section.
+The build generates local Tailwind CSS, prepares the OCR models, initializes each OCR model as an offline smoke test, and then creates `dist/Otzar-Seforim-Setup-1.2.0.exe`.
+
+GitHub Actions also builds the installer on pushes to the `windows-desktop-app` branch. Download the installer from the workflow run's Artifacts section.
+
+### Display quality
+
+PDF pages are rendered to high-density canvases with an adaptive pixel budget to keep text and fine print sharp without allowing very large pages to exhaust memory. Annotated PDF export uses lossless PNG image data instead of JPEG compression. The source PDF's scan resolution still sets the ultimate detail available: software cannot restore detail that is absent from a low-resolution scan.
+
+### Data and backups
+
+PDFs, recent books, notes, bookmarks, highlights, preferences, and indexed text are stored in the Windows user-data profile. They are not synchronized between computers. Export Study Data creates a JSON backup of study metadata; it does not include the PDF files themselves. Keep original PDFs separately.
 
 ## Browser/PWA version
 
-The browser version remains available at [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). It continues to use its browser-hosted dependencies and therefore still needs internet access to load all external libraries and OCR data on a fresh device.
+The browser version remains available at [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). It remains a separate web/PWA build and continues to use its browser-hosted dependencies and online OCR model sources.
 
-## Features
+## OCR model credits
 
-- Daf navigation, one- or two-page spreads, zoom, and reading preferences
-- Bookmarks, highlights, and Ha'aros (study notes)
-- Hebrew OCR and indexed text search for opened books
-- Export and print annotated pages
-- Study data export/import for bookmarks, highlights, notes, and per-book reading metadata
-- Native Windows PDF file association and Ctrl+O file opening
-
-## Storage and backups
-
-PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in the app's local storage profile. They are not synchronized between computers. Export Study Data creates a JSON backup of study metadata; it does not include the PDF files themselves. Keep original PDFs separately.
+- Standard Hebrew model: `@tesseract.js-data/heb`
+- Rivok Hebrew OCR v2.0: [RivoksLab/tesseract-heb-rivok](https://github.com/RivoksLab/tesseract-heb-rivok), Apache-2.0
+- Rashi model: [AvtechScientific/Rashi-Script-Tesseract](https://github.com/AvtechScientific/Rashi-Script-Tesseract)
 
 ## Development
 
-The desktop build compiles Tailwind CSS locally before packaging. The browser/PWA build remains independent and is not converted into an Electron app.
+The desktop build compiles Tailwind CSS locally and prepares all OCR data before packaging. The browser/PWA deployment remains independent.
