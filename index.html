@@ -14,12 +14,6 @@
     <script>
         (function () {
             const desktop = !!window.desktopAPI;
-            if (desktop) {
-                const policy = document.createElement('meta');
-                policy.httpEquiv = 'Content-Security-Policy';
-                policy.content = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:49172; media-src 'self' blob:; object-src 'none'; base-uri 'self';";
-                document.head.appendChild(policy);
-            }
             const localStyles = [
                 './desktop/vendor/tailwind.css',
                 './node_modules/@fontsource/frank-ruhl-libre/400.css',
@@ -1036,11 +1030,14 @@
                 </button>
             </div>
 
-            <!-- Simple 2-Choice Bar: Regular Print vs Rashi Script -->
+            <!-- OCR engines: standard Hebrew, improved old-print model, and Rashi script -->
             <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex items-center justify-between gap-2">
                 <div class="seg-pill-group">
                     <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
                         כתב רגיל (Regular)
+                    </button>
+                    <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
+                        דפוס ישן (Old Print)
                     </button>
                     <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
                         כתב רש״י (Rashi)
@@ -2571,32 +2568,35 @@
         let lastOcrSelectionRect = null;
         let lastOcrPageNumber = null;
 
+        const desktopTessdataPath = new URL('./desktop/vendor/tessdata/', location.href).href;
         const OPEN_SOURCE_OCR_MODELS = {
             heb_best: {
                 lang: 'heb',
-                langPath: window.desktopAPI
-                    ? new URL('./node_modules/@tesseract.js-data/heb/4.0.0_best_int/', location.href).href
-                    : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
-                gzip: true,
-                label: 'Hebrew OCR (bundled offline model)'
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
+                gzip: !window.desktopAPI,
+                label: 'Standard Hebrew OCR'
             },
             heb_rivok: {
-                lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
-                directUrl: 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@main/heb_rivok.traineddata',
+                lang: 'heb_rivok',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@v2.0/tessdata',
                 gzip: false,
-                label: 'Rivok Classical Seforim Print (heb_rivok)'
+                label: 'Rivok 2.0 — old Hebrew print'
             },
             heb_rashi: {
                 lang: 'heb_rashi',
-                langPath: 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
                 gzip: false,
-                label: 'Open-Source Rashi & Tosafos Script (heb_rashi)'
+                label: 'Rashi & Tosafos script'
+            },
+            heb_combined: {
+                lang: ['heb', 'heb_rashi'],
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
+                gzip: false,
+                label: 'Mixed Hebrew and Rashi'
             }
         };
 
         async function getOrCreateSeforimTesseractWorker(modelKey) {
-            if (window.desktopAPI && modelKey !== 'heb_best') modelKey = 'heb_best';
             const statusSub = document.getElementById('ocrStatusSub');
             const progressBar = document.getElementById('ocrProgressBar');
 
@@ -2610,49 +2610,16 @@
                 }
             };
 
-            if (tesseractWorkers[modelKey]) {
-                return tesseractWorkers[modelKey];
-            }
-
-            if (modelKey === 'heb_rashi') {
-                try {
-                    const rashiWorker = await Tesseract.createWorker('heb_rashi', 1, {
-                        langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
-                        ...(window.desktopAPI ? {
-                            workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
-                            corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
-                        } : {}),
-                        gzip: false,
-                        logger
-                    });
-                    tesseractWorkers[modelKey] = rashiWorker;
-                    return rashiWorker;
-                } catch (err) {
-                    console.warn('Could not fetch remote heb_rashi model, falling back to heb_best:', err);
-                }
-            }
-
-            if (modelKey === 'heb_combined') {
-                try {
-                    const comboWorker = await Tesseract.createWorker(['heb', 'heb_rashi'], 1, {
-                        langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
-                        gzip: false,
-                        logger
-                    });
-                    tesseractWorkers[modelKey] = comboWorker;
-                    return comboWorker;
-                } catch (err) {
-                    console.warn('Combo worker fallback to heb_best:', err);
-                }
-            }
+            if (tesseractWorkers[modelKey]) return tesseractWorkers[modelKey];
 
             const cfg = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
             const worker = await Tesseract.createWorker(cfg.lang, 1, {
                 langPath: cfg.langPath,
-                gzip: window.desktopAPI ? true : cfg.gzip,
+                gzip: window.desktopAPI ? false : cfg.gzip,
                 ...(window.desktopAPI ? {
                     workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
-                    corePath: new URL('./node_modules/tesseract.js-core/', location.href).href
+                    corePath: new URL('./node_modules/tesseract.js-core/', location.href).href,
+                    cacheMethod: 'write'
                 } : {}),
                 logger
             });
@@ -2978,19 +2945,21 @@
                         return embeddedText;
                     }
 
-                    statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
-                    const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
-                    if (winNativeText && winNativeText.length >= 2) {
-                        const cleanedWin = cleanHebrewSeforimText(winNativeText);
-                        progressBar.style.width = '100%';
-                        statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
-                        ocrTextarea.value = cleanedWin;
-                        setTimeout(() => progressWrap.classList.add('hidden'), 350);
-                        return cleanedWin;
+                    if (!window.desktopAPI) {
+                        statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
+                        const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
+                        if (winNativeText && winNativeText.length >= 2) {
+                            const cleanedWin = cleanHebrewSeforimText(winNativeText);
+                            progressBar.style.width = '100%';
+                            statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
+                            ocrTextarea.value = cleanedWin;
+                            setTimeout(() => progressWrap.classList.add('hidden'), 350);
+                            return cleanedWin;
+                        }
                     }
                 }
 
-                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? 'heb_best' : selectedOcrEngine;
+                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? (window.desktopAPI ? 'heb_rivok' : 'heb_best') : selectedOcrEngine;
                 const modelMeta = OPEN_SOURCE_OCR_MODELS[modelToLoad] || OPEN_SOURCE_OCR_MODELS.heb_best;
                 statusSub.textContent = `Running ${modelMeta.label} at 300 DPI...`;
 
@@ -3011,8 +2980,8 @@
                 return cleaned;
             } catch (err) {
                 console.error('OCR Error:', err);
-                statusSub.textContent = 'OCR failed — check connection or load local .traineddata';
-                ocrTextarea.value = 'שגיאה בטעינת מנוע ה-OCR המקומי. בדוק את קובצי המנוע או טען קובץ .traineddata מקומי.';
+                statusSub.textContent = window.desktopAPI ? 'Offline OCR failed — check the bundled model files' : 'OCR failed — check connection or load local .traineddata';
+                ocrTextarea.value = window.desktopAPI ? 'שגיאה בטעינת מנוע OCR הכלול באפליקציה. נסה לבחור מנוע OCR אחר.' : 'שגיאה בטעינת מנוע ה-OCR. בדוק את החיבור או טען קובץ .traineddata מקומי.';
                 progressWrap.classList.add('hidden');
                 return '';
             }
