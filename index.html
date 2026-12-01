@@ -1227,6 +1227,12 @@
                 ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js', location.href).href
                 : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         }
+        const pdfResourceOptions = window.desktopAPI ? {
+            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapPacked: true,
+            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href,
+            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', location.href).href
+        } : {};
 
         // =========================================================================
         // 1. GLOBAL PREFERENCES & READER STATE
@@ -1573,7 +1579,7 @@
                 state.seferTitle = title.replace(/\.pdf$/i, '');
 
                 const workerCopy = safeCopy.slice(0);
-                const loadingTask = pdfjsLib.getDocument({ data: workerCopy });
+                const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions });
                 state.pdfDoc = await loadingTask.promise;
                 state.totalPages = state.pdfDoc.numPages;
 
