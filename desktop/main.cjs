@@ -167,7 +167,7 @@ function createWindow() {
           );
           if (!persisted) throw new Error('Study data storage did not persist across app launches');
           process.stdout.write('Desktop storage persistence smoke test passed.\\n');
-          app.exit(0);
+          app.quit();
           return;
         }
         const result = await mainWindow.webContents.executeJavaScript(`(async () => {
@@ -232,7 +232,8 @@ function createWindow() {
           `localStorage.setItem('otzar-desktop-persistence-smoke', 'saved')`
         );
         process.stdout.write(`Desktop offline smoke test passed: PDF rendering, native file-open IPC, fonts and OCR models ${JSON.stringify(result.ocr)}\\n`);
-        app.exit(0);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        app.quit();
       } catch (error) {
         console.error('Desktop offline smoke test failed:', error);
         app.exit(1);
