@@ -34,11 +34,12 @@ async function main() {
     { sha256: '09ef1830f3393c590791abf9c18deca14450c8e5d3b556249d63b0183cf7a426' }
   );
 
-  // The Rashi model is the fast model already used by the browser edition.
+  // DictaRashi is the current high-accuracy Rashi-script model (CC BY-NC 4.0).
+  // Pin the source commit and verify the model checksum from the upstream SHA256SUMS.
   await download(
-    'https://raw.githubusercontent.com/AvtechScientific/Rashi-Script-Tesseract/master/heb_rashi.traineddata',
-    path.join(tessdataDir, 'heb_rashi.traineddata'),
-    { minBytes: 2 * 1024 * 1024 }
+    'https://raw.githubusercontent.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr/fc3b92ca07a8703b2726a63600afc71d8ba2525d/models/DictaRashi.traineddata',
+    path.join(tessdataDir, 'DictaRashi.traineddata'),
+    { sha256: '2ae365e2e434fe91ec71180a13fa29cb2922abd01c651870afe704397eba5e7a' }
   );
 }
 
