@@ -16,7 +16,9 @@
     "appId": "com.dakulefsky.otzarseforim",
     "productName": "Otzar Seforim",
     "asar": true,
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "index.html",
       "manifest.webmanifest",
@@ -25,14 +27,15 @@
       "package.json"
     ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
-      "artifactName": "Otzar-Seforim-Setup-${version}.${ext}",
-      "fileAssociations": [{
-        "ext": "pdf",
-        "name": "PDF document",
-        "description": "Open PDF in Otzar Seforim",
-        "role": "Viewer"
-      }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Otzar-Seforim-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -41,6 +44,14 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Otzar Seforim"
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF document",
+        "description": "Open PDF in Otzar Seforim",
+        "role": "Viewer"
+      }
+    ]
   }
 }
