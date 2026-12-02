@@ -1,0 +1,101 @@
+(function (root) {
+  'use strict';
+  const VERSION = 1;
+  const HEBREW = /[\u0590-\u05ff]/;
+  const STRUCTURE = /^(?:פרק|פ[׳״']?\s*\S+|סימן|סי׳|חלק|שער|מאמר|הלכות?|הלכה|סעיף|אות|מבוא|הקדמה|פתח דבר|תוכן העניינים|נספח)\b?/i;
+  const NUMBERED = /^(?:(?:פרק|סימן|חלק|שער|מאמר|סעיף|הלכה)\s*)?(?:[א-ת]{1,5}[׳״']?\s*[.):-]?|\d{1,3}[.):-])\s*\S+/;
+  const ENGLISH = /^(?:chapter|part|book|section|appendix|introduction|foreword)\s+(?:[\divxlcm]+|[a-z]+)\b/i;
+  const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/[\s\u05f3\u05f4]+/g, ' ').trim();
+  function isCandidate(text) {
+    const t = normalize(text);
+    if (t.length < 3 || t.length > 100 || /[.!?]{2,}/.test(t)) return false;
+    return STRUCTURE.test(t) || NUMBERED.test(t) || ENGLISH.test(t);
+  }
+  function flattenOutline(items, pdfDoc) {
+    const out = [];
+    const walk = async (nodes, depth) => {
+      for (const item of nodes || []) {
+        let page = null;
+        try {
+          let dest = item.dest;
+          if (typeof dest === 'string') dest = await pdfDoc.getDestination(dest);
+          if (Array.isArray(dest) && dest[0]) page = (await pdfDoc.getPageIndex(dest[0])) + 1;
+        } catch (_) {}
+        if (page) out.push({ title: normalize(item.title), page, depth, source: 'pdf-outline', confidence: 1 });
+        if (item.items?.length) await walk(item.items, depth + 1);
+      }
+    };
+    return walk(items, 0).then(() => out);
+  }
+  async function build(pdfDoc, options = {}) {
+    const outline = await pdfDoc.getOutline().catch(() => null);
+    if (outline?.length) {
+      const entries = await flattenOutline(outline, pdfDoc);
+      if (entries.length) return { version: VERSION, source: 'pdf-outline', entries };
+    }
+    const pages = [];
+    const occurrences = new Map();
+    const total = pdfDoc.numPages;
+    const yieldUi = () => new Promise(resolve => setTimeout(resolve, 0));
+    for (let start = 1; start <= total; start += 12) {
+      const end = Math.min(total, start + 11);
+      const batch = await Promise.all(Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async pageNum => {
+        try {
+          const page = await pdfDoc.getPage(pageNum);
+          const content = await page.getTextContent();
+          const items = content.items.filter(x => x.str && x.str.trim() && x.transform);
+          if (!items.length) return { page: pageNum, lines: [] };
+          const heights = items.map(x => Math.abs(x.transform[3]) || x.height || 0).filter(x => x > 0).sort((a,b)=>a-b);
+          const median = heights[Math.floor(heights.length / 2)] || 10;
+          const buckets = new Map();
+          for (const item of items) {
+            const y = Math.round(item.transform[5] / 3) * 3;
+            if (!buckets.has(y)) buckets.set(y, []);
+            buckets.get(y).push(item);
+          }
+          const lines = [...buckets.entries()].map(([y, row]) => {
+            row.sort((a,b)=>a.transform[4]-b.transform[4]);
+            const text = normalize(row.map(x=>x.str).join(' '));
+            const size = row.reduce((m,x)=>Math.max(m,Math.abs(x.transform[3]) || x.height || 0),0);
+            return { text, y, size, median };
+          }).filter(x=>x.text);
+          return { page: pageNum, lines };
+        } catch (_) { return { page: pageNum, lines: [] }; }
+      }));
+      pages.push(...batch);
+      if (options.onProgress) options.onProgress(end, total);
+      await yieldUi();
+    }
+    for (const p of pages) for (const l of p.lines) {
+      const key = normalize(l.text).toLowerCase();
+      occurrences.set(key, (occurrences.get(key) || 0) + 1);
+    }
+    const candidates = [];
+    for (const p of pages) {
+      const eligible = p.lines.filter(l => {
+        const repeated = (occurrences.get(normalize(l.text).toLowerCase()) || 0) > Math.max(2, Math.ceil(total * 0.025));
+        return !repeated && isCandidate(l.text);
+      });
+      for (const line of eligible) {
+        const structural = STRUCTURE.test(line.text);
+        const numbered = NUMBERED.test(line.text);
+        const prominent = line.size >= line.median * 1.12;
+        const upper = line.y > 0; // PDF coordinate origin is bottom-left; heading may occur anywhere near top or after a page break.
+        let score = (structural ? 0.55 : 0) + (numbered ? 0.22 : 0) + (prominent ? 0.18 : 0) + (upper ? 0.05 : 0);
+        if (line.text.length > 72) score -= 0.12;
+        if (score >= 0.55) candidates.push({ title: line.text, page: p.page, depth: structural ? 0 : 1, source: 'detected-text', confidence: Math.min(0.98, score) });
+      }
+    }
+    const deduped = [];
+    const seen = new Set();
+    for (const item of candidates.sort((a,b)=>a.page-b.page)) {
+      const key = normalize(item.title).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(item);
+    }
+    return { version: VERSION, source: 'detected-text', entries: deduped, scannedPages: pages.filter(p=>!p.lines.length).length, totalPages: total };
+  }
+  root.ChapterIndexer = { version: VERSION, build, isCandidate, normalize };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.ChapterIndexer;
+})(typeof window !== 'undefined' ? window : globalThis);
