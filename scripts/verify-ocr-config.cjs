@@ -54,6 +54,11 @@ async function main() {
   assert.match(html, /id="continuousScrollContainer"/);
   assert.match(html, /function initContinuousPdfViewer/);
   assert.match(html, /function renderContinuousPageLayers/);
+  assert.match(html, /let ocrSelectionGlobalListenersAttached = false/);
+  assert.match(html, /if \(!ocrSelectionGlobalListenersAttached\)/);
+  assert.match(html, /window\.addEventListener\('mousemove'/);
+  assert.match(html, /window\.addEventListener\('mouseup'/);
+  assert.doesNotMatch(html, /ocrCanvas\.addEventListener\('mouseup'/);
   assert.match(html, /eventBus\.on\('pagechanging'/);
   assert.match(html, /eventBus\.on\('pagerendered'/);
   assert.match(html, /eventBus\.on\('textlayerrendered'/);
