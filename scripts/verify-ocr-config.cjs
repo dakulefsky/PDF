@@ -54,6 +54,8 @@ async function main() {
   assert.match(html, /eventBus\.on\('pagerendered'/);
   assert.match(html, /textLayerMode: 1/);
   assert.match(html, /state\.readingMode === 'scroll'/);
+  assert.match(main, /pendingPdfPath && path\.resolve\(pendingPdfPath\) === path\.resolve\(filePath\)/);
+  assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
 
   // Reader UX and source-text routing regressions.
   for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
@@ -69,19 +71,7 @@ async function main() {
   assert.match(html, /tryWindowsNativeMediaOcr\(hiDpiRawCanvas\)/);
   assert.match(html, /A saved reading zoom is intentional/);
 
-  // Reader UX and source-text routing regressions.
-  for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
-    assert.equal(html.includes(removed), false, 'removed reader feature must not return: ' + removed);
-  }
-  assert.match(html, /id="zoomSlider"[^>]*max="600"/);
-  assert.match(html, /Math\.min\(6, Math\.max\(0\.5/);
-  assert.match(html, /function isUsableEmbeddedPdfText/);
-  assert.match(html, /const maxToIndex = state\.totalPages/);
-  assert.match(html, /'no-usable-text-layer'/);
-  assert.match(html, /'pdf-text-layer'/);
-  assert.match(html, /savePageIndexRecord\(state\.seferId, state\.seferTitle, state\.currentPage, text, 'ocr'\)/);
-  assert.match(html, /tryWindowsNativeMediaOcr\(hiDpiRawCanvas\)/);
-  assert.match(html, /16000000/);
+    assert.match(html, /16000000/);
   assert.match(html, /hiDpiRawCanvas/);
   assert.match(html, /scoreHebrewOcrCandidate/);
   assert.match(html, /scoreNativeOcrCandidate/);
