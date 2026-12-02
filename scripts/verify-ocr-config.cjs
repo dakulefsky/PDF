@@ -114,6 +114,10 @@ async function main() {
   assert.match(html, /scoreNativeOcrCandidate/);
   assert.match(html, /detectPdfTypographyProfile/);
   assert.match(html, /fallbackModel = window\.desktopAPI \? 'heocr_phist' : 'heb_best'/);
+  assert.match(html, /const primaryLooksUncertain = best\.score < 88/);
+  assert.match(html, /primaryConfidence < 82/);
+  assert.match(html, /primaryModel === 'heocr_pointed'[\s\S]*?'heb_best'/);
+  assert.match(html, /\['heocr_phist', 'heb_best'\]\.includes\(primaryModel\)/);
   assert.match(html, /pdfDoc\.getMetadata\(\)/);
   assert.match(html, /const sampleCount = Math\.min\(5, totalPages\)/);
   assert.match(html, /index \* \(totalPages - 1\) \/ \(sampleCount - 1\)/);
