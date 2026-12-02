@@ -21,6 +21,12 @@ async function main() {
   }
   assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
   assert.match(html, /grid-cols-3 gap-1/);
+  const staticIds = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match => match[1]);
+  const idSet = new Set(staticIds);
+  assert.equal(idSet.size, staticIds.length, 'HTML element IDs must be unique');
+  for (const match of html.matchAll(/getElementById\\(['"]([^'"]+)['"]\\)/g)) {
+    assert.ok(idSet.has(match[1]), 'getElementById references missing HTML element: ' + match[1]);
+  }
   for (const stale of ['pref-tab-btn', 'pref-ocr-card', 'prefTabReading', 'prefTabOcr', 'prefTabDesktop']) {
     assert.equal(html.includes(stale), false, 'obsolete settings-panel wiring must stay removed: ' + stale);
   }
