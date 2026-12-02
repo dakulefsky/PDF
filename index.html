@@ -3578,7 +3578,7 @@
                                 statusSub.textContent = 'OneOCR — ' + region.label + '...';
                                 nativeParts.push(await recognizeWithWindows(cropOcrCanvas(hiDpiRawCanvas, region)));
                             }
-                            nativeText = nativeParts.filter(Boolean).join('\\n\\n');
+                            nativeText = nativeParts.filter(Boolean).join('\n\n');
                         } else {
                             nativeText = await recognizeWithWindows(hiDpiRawCanvas);
                         }
