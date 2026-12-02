@@ -11,7 +11,8 @@ let openingPdf = false;
 let assetServer;
 let assetServerPort;
 const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
-const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest;
+const fileOpenSmokeTest = process.argv.includes('--smoke-test-file-open');
+const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest || fileOpenSmokeTest;
 const blockedExternalRequests = [];
 let lastSmokeExport = null;
 const exportFileTypes = {
@@ -278,6 +279,23 @@ function createWindow() {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
         await readerReadyPromise;
+        if (fileOpenSmokeTest) {
+          const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+            const deadline = Date.now() + 20000;
+            const check = () => {
+              const canvas = document.getElementById('pdfCanvasA');
+              if (canvas && canvas.width > 0 && canvas.height > 0) return resolve(true);
+              if (Date.now() > deadline) return resolve(false);
+              setTimeout(check, 100);
+            };
+            check();
+          })`);
+          if (!opened) throw new Error('The PDF passed on the Windows command line was not opened and rendered.');
+          assertNoExternalRequests();
+          process.stdout.write('Windows PDF file-association launch smoke test passed.\\n');
+          app.quit();
+          return;
+        }
         if (persistenceSmokeTest) {
           const persisted = await mainWindow.webContents.executeJavaScript(
             `localStorage.getItem('otzar-desktop-persistence-smoke') === 'saved'`
