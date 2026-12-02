@@ -31,4 +31,23 @@ function runSmokeTest(label, args) {
 
 runSmokeTest('offline runtime', ['--smoke-test']);
 runSmokeTest('persistent storage', ['--smoke-test-persist']);
-process.stdout.write('Packaged Windows application smoke tests passed.\n');
+
+async function testPdfFileAssociation() {
+  const { PDFDocument } = require('pdf-lib');
+  const tempPdf = path.join(require('node:os').tmpdir(), `otzar-file-open-smoke-${process.pid}.pdf`);
+  try {
+    const document = await PDFDocument.create();
+    document.addPage([240, 320]);
+    await fs.promises.writeFile(tempPdf, await document.save());
+    runSmokeTest('PDF file-association launch', [tempPdf, '--smoke-test-file-open']);
+  } finally {
+    await fs.promises.rm(tempPdf, { force: true });
+  }
+}
+
+testPdfFileAssociation().then(() => {
+  process.stdout.write('Packaged Windows application smoke tests passed.\\n');
+}).catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
