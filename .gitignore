@@ -5,3 +5,8 @@ release/
 .DS_Store
 Thumbs.db
 
+
+# Native Windows OCR helper build output
+desktop/native-ocr/bin/
+desktop/native-ocr/obj/
+desktop/native-ocr/publish/
