@@ -1537,7 +1537,7 @@
                 if (savedMeta) {
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
                     state.spreadMode = savedMeta.spreadMode || state.spreadMode;
-                    state.readingMode = savedMeta.readingMode === 'scroll' ? 'scroll' : 'pages';
+                    if (savedMeta.readingMode === 'scroll' || savedMeta.readingMode === 'pages') state.readingMode = savedMeta.readingMode;
                     state.isRTL = savedMeta.isRTL !== undefined ? savedMeta.isRTL : state.isRTL;
                     state.zoom = Math.min(6, Math.max(0.5, Number(savedMeta.zoom) || 1.0));
                     state.bookmarks = savedMeta.bookmarks || [];
@@ -1638,7 +1638,7 @@
                 linkService: linkService,
                 textLayerMode: 1,
                 removePageBorders: false,
-                maxCanvasPixels: 48 * 1024 * 1024
+                maxCanvasPixels: 16 * 1024 * 1024
             });
             linkService.setViewer(continuousPdfViewer);
 
