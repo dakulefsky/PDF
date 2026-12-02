@@ -63,6 +63,9 @@ jobs:
       - name: Verify offline assets
         run: npm run verify:offline-assets
         timeout-minutes: 10
+      - name: Verify OCR pipeline safeguards
+        run: npm run verify:ocr-config
+        timeout-minutes: 2
       - name: Verify GitHub updater configuration
         run: npm run verify:updater
         timeout-minutes: 2
