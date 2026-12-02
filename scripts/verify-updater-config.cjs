@@ -20,6 +20,7 @@ async function main() {
   }
   assert.match(main, /Check for Updates/);
   assert.match(main, /autoUpdater\.checkForUpdates/);
+  assert.match(main, /error\?\.code === 'EADDRINUSE'/, 'startup errors must distinguish port conflicts from other failures');
   assert.match(main, /autoUpdater\.quitAndInstall/);
   assert.match(main, /update-downloaded/);
   assert.match(workflow, /publish_release/);
