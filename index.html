@@ -3948,11 +3948,6 @@
                 autoHideBtn.classList.toggle('active', state.autoHideSidebar);
                 autoHideBtn.setAttribute('aria-checked', String(state.autoHideSidebar));
             }
-            document.querySelectorAll('.pref-ocr-card').forEach(c => {
-                c.className = c.dataset.prefOcr === selectedOcrEngine
-                    ? 'pref-ocr-card p-3 rounded-xl border-2 border-stone-900 bg-white text-left transition cursor-pointer'
-                    : 'pref-ocr-card p-3 rounded-xl border border-stone-200 bg-white text-left transition cursor-pointer';
-            });
             document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                 b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
             });
@@ -4719,22 +4714,6 @@
                 }
             });
 
-            // 2026 Preferences & Studio Settings Wiring
-            document.querySelectorAll('.pref-tab-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const tab = btn.dataset.prefTab;
-                    document.querySelectorAll('.pref-tab-btn').forEach(b => {
-                        const active = b.dataset.prefTab === tab;
-                        b.className = active
-                            ? 'pref-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-stone-900 shadow-sm border border-stone-200/60 transition'
-                            : 'pref-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-500 hover:text-stone-900 transition';
-                    });
-                    document.getElementById('prefTabReading').classList.toggle('hidden', tab !== 'reading');
-                    document.getElementById('prefTabOcr').classList.toggle('hidden', tab !== 'ocr');
-                    document.getElementById('prefTabDesktop').classList.toggle('hidden', tab !== 'desktop');
-                });
-            });
-
             document.querySelectorAll('.paper-tone-card').forEach(btn => {
                 btn.addEventListener('click', () => applyPaperTone(btn.dataset.paperTone));
             });
@@ -4767,22 +4746,6 @@
                 e.currentTarget.classList.toggle('active', state.autoHideSidebar);
                 e.currentTarget.setAttribute('aria-checked', String(state.autoHideSidebar));
                 savePreferences();
-            });
-
-            document.querySelectorAll('.pref-ocr-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    const eng = card.dataset.prefOcr;
-                    selectedOcrEngine = eng;
-                    savePreferences();
-                    document.querySelectorAll('.pref-ocr-card').forEach(c => {
-                        c.className = c.dataset.prefOcr === eng
-                            ? 'pref-ocr-card p-3 rounded-xl border-2 border-stone-900 bg-white text-left transition cursor-pointer'
-                            : 'pref-ocr-card p-3 rounded-xl border border-stone-200 bg-white text-left transition cursor-pointer';
-                    });
-                    const matchingModalBtn = document.querySelector(`.ocr-engine-btn[data-engine="${eng}"]`);
-                    if (matchingModalBtn) matchingModalBtn.click();
-                    showToast('Default OCR Engine updated');
-                });
             });
 
             els.btnWindowsDefault?.addEventListener('click', () => {
