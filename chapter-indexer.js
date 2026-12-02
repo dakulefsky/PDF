@@ -43,6 +43,7 @@
         try {
           const page = await pdfDoc.getPage(pageNum);
           const content = await page.getTextContent();
+          const pageHeight = page.getViewport({ scale: 1 }).height || 800;
           const items = content.items.filter(x => x.str && x.str.trim() && x.transform);
           if (!items.length) return { page: pageNum, lines: [] };
           const heights = items.map(x => Math.abs(x.transform[3]) || x.height || 0).filter(x => x > 0).sort((a,b)=>a-b);
@@ -53,11 +54,22 @@
             if (!buckets.has(y)) buckets.set(y, []);
             buckets.get(y).push(item);
           }
-          const lines = [...buckets.entries()].map(([y, row]) => {
+          const lines = [...buckets.entries()].flatMap(([y, row]) => {
             row.sort((a,b)=>a.transform[4]-b.transform[4]);
-            const text = normalize(row.map(x=>x.str).join(' '));
-            const size = row.reduce((m,x)=>Math.max(m,Math.abs(x.transform[3]) || x.height || 0),0);
-            return { text, y, size, median };
+            const columns = [];
+            let group = [];
+            for (const item of row) {
+              const previous = group[group.length - 1];
+              const gap = previous ? item.transform[4] - (previous.transform[4] + (previous.width || 0)) : 0;
+              if (group.length && gap > 42) { columns.push(group); group = []; }
+              group.push(item);
+            }
+            if (group.length) columns.push(group);
+            return columns.map(column => {
+              const text = normalize(column.map(x=>x.str).join(' '));
+              const size = column.reduce((m,x)=>Math.max(m,Math.abs(x.transform[3]) || x.height || 0),0);
+              return { text, y, size, median, pageHeight };
+            });
           }).filter(x=>x.text);
           return { page: pageNum, lines };
         } catch (_) { return { page: pageNum, lines: [] }; }
@@ -80,7 +92,7 @@
         const structural = STRUCTURE.test(line.text);
         const numbered = NUMBERED.test(line.text);
         const prominent = line.size >= line.median * 1.12;
-        const upper = line.y > 0; // PDF coordinate origin is bottom-left; heading may occur anywhere near top or after a page break.
+        const upper = line.y > line.pageHeight * 0.52; // PDF coordinates start at the bottom; the upper half is a useful heading signal.
         let score = (structural ? 0.55 : 0) + (numbered ? 0.22 : 0) + (prominent ? 0.18 : 0) + (upper ? 0.05 : 0);
         if (line.text.length > 72) score -= 0.12;
         if (score >= 0.55) candidates.push({ title: line.text, page: p.page, depth: structural ? 0 : 1, source: 'detected-text', confidence: Math.min(0.98, score) });
@@ -89,7 +101,7 @@
     const deduped = [];
     const seen = new Set();
     for (const item of candidates.sort((a,b)=>a.page-b.page)) {
-      const key = normalize(item.title).toLowerCase();
+      const key = `${item.page}::${normalize(item.title).toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);
       deduped.push(item);
