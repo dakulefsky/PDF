@@ -2697,24 +2697,16 @@
         function scoreHebrewOcrCandidate(text, confidence = 0) {
             const value = String(text || '').trim();
             if (!value) return 0;
-            const compact = value.replace(/\\s/g, '');
-            const hebrew = (compact.match(/[\\u05D0-\\u05EA]/g) || []).length;
-            const marks = (compact.match(/[\\u0591-\\u05C7]/g) || []).length;
-            const lettersAndMarks = hebrew + marks;
-            const hebrewRatio = lettersAndMarks / Math.max(1, compact.length);
-            const words = value.split(/\\s+/).filter(Boolean);
-            const plausibleWords = words.filter(word => /[\\u05D0-\\u05EA]/.test(word) && word.length <= 18).length;
+            const compact = value.replace(/\s/g, '');
+            const hebrew = (compact.match(/[\u05D0-\u05EA]/g) || []).length;
+            const marks = (compact.match(/[\u0591-\u05C7]/g) || []).length;
+            const hebrewRatio = (hebrew + marks) / Math.max(1, compact.length);
+            const words = value.split(/\s+/).filter(Boolean);
+            const plausibleWords = words.filter(word => /[\u05D0-\u05EA]/.test(word) && word.length <= 18).length;
             const wordRatio = plausibleWords / Math.max(1, words.length);
             const punctuationNoise = (compact.match(/[A-Za-z@#$%^*_+=<>~]/g) || []).length;
             const noiseRatio = punctuationNoise / Math.max(1, compact.length);
-            // Tesseract confidence is only one signal; Hebrew density and plausible word shapes matter too.
-            return Math.max(0, Math.min(100,
-                Number(confidence || 0) * 0.62 +
-                hebrewRatio * 22 +
-                wordRatio * 16 -
-                noiseRatio * 35 +
-                Math.min(4, words.length / 20)
-            ));
+            return Math.max(0, Math.min(100, Number(confidence || 0) * 0.62 + hebrewRatio * 22 + wordRatio * 16 - noiseRatio * 35 + Math.min(4, words.length / 20)));
         }
 
         function isValidHebrewTextLayer(str) {
