@@ -82,3 +82,6 @@ npm run benchmark:ocr -- ./samples/page.png ./samples/page.txt --models=phist_v2
 ```
 
 For a first public installer, open Actions → Build Windows desktop app → Run workflow, select the windows-desktop-app branch, and enable Publish a versioned GitHub Release. A successful release build publishes the installer and latest.yml to GitHub Releases. In the installed app, use Help → Check for Updates; future releases can then be downloaded and installed in-app. Update checks require internet; reading and OCR remain offline.
+
+
+The OCR workflow now performs a conservative page-layout pass before recognition: when a clear central gutter and substantial text on both sides are detected, it recognizes the right column and then the left column separately, instead of asking Tesseract to interleave both columns. Selected-area OCR is not split. Ambiguous or single-column pages continue through the normal full-page layout mode. This follows the same layout-first principle used by the Otzaria PDF+OCR viewer, implemented independently in this app.
