@@ -342,6 +342,15 @@ function createWindow() {
     }
   });
 
+  // Flush file-open requests only after the renderer has registered its IPC listener.
+  ipcMain.on('desktop:reader-ready', (event) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || fileOpenSmokeTest) return;
+    if (!pendingPdfPath || openingPdf) return;
+    const fileToOpen = pendingPdfPath;
+    pendingPdfPath = null;
+    setImmediate(() => openPdfPath(fileToOpen));
+  });
+
   let readerReadyPromise = Promise.resolve();
   if (smokeTest) {
     const smokeDiagnostics = [];
@@ -655,6 +664,9 @@ async function choosePdf() {
 }
 
 async function openPdfPath(filePath) {
+  if (pendingPdfPath && path.resolve(pendingPdfPath) === path.resolve(filePath)) {
+    pendingPdfPath = null;
+  }
   if (!mainWindow || openingPdf || mainWindow.webContents.isLoading()) {
     pendingPdfPath = filePath;
     return;
