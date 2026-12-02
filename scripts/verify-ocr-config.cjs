@@ -166,7 +166,7 @@ async function main() {
   assert.match(main, /failOneOcrRequests\(new Error\('OneOCR helper restarted after a request timed out\.'\)\)/);
   assert.match(preload, /windowsOcr\(pngBytes\)/);
   assert.match(workflow, /prepare:native-ocr/);
-  assert.match(benchmark, /wordErrorRate/);
+  assert.match(benchmark, /wordDistance/);
   assert.match(benchmark, /--manifest=/);
   assert.match(benchmark, /aggregate error counts/);
   assert.match(benchmark, /sampleResults/);
