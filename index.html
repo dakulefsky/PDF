@@ -1688,7 +1688,7 @@
         // =========================================================================
         // 4. PDF LOADING & RENDERING ENGINE
         // =========================================================================
-        async function loadPdfFromBytes(uint8Array, title, customId = null) {
+        async function loadPdfFromBytes(uint8Array, title, customId = null, options = {}) {
             try {
                 const safeCopy = new Uint8Array(uint8Array.byteLength);
                 safeCopy.set(uint8Array);
@@ -1697,6 +1697,7 @@
                 const id = customId || `sefer_${title.replace(/\s+/g, '_')}_${safeCopy.byteLength}`;
                 state.seferId = id;
                 state.seferTitle = title.replace(/\.pdf$/i, '');
+                if (options.forcePageMode) state.readingMode = 'pages';
 
                 const workerCopy = safeCopy.slice(0);
                 const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions });
@@ -1712,7 +1713,7 @@
                 if (savedMeta) {
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
                     state.spreadMode = savedMeta.spreadMode || state.spreadMode;
-                    if (savedMeta.readingMode === 'scroll' || savedMeta.readingMode === 'pages') state.readingMode = savedMeta.readingMode;
+                    if (!options.forcePageMode && (savedMeta.readingMode === 'scroll' || savedMeta.readingMode === 'pages')) state.readingMode = savedMeta.readingMode;
                     state.isRTL = savedMeta.isRTL !== undefined ? savedMeta.isRTL : state.isRTL;
                     state.zoom = Math.min(6, Math.max(0.5, Number(savedMeta.zoom) || 1.0));
                     state.bookmarks = savedMeta.bookmarks || [];
@@ -4413,8 +4414,8 @@
             const isDesktopApp = Boolean(window.desktopAPI);
             if (isDesktopApp) {
                 document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
-                window.desktopAPI.onOpenPdf(({ name, bytes }) => {
-                    if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name);
+                window.desktopAPI.onOpenPdf(({ name, bytes, forcePageMode }) => {
+                    if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name, null, { forcePageMode: forcePageMode === true });
                 });
             } else {
                 document.querySelector('[data-engine="heb_combined"]')?.classList.add('hidden');
