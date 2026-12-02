@@ -351,7 +351,7 @@ function createWindow() {
     if (!pendingPdfPath || openingPdf) return;
     const fileToOpen = pendingPdfPath;
     pendingPdfPath = null;
-    setImmediate(() => openPdfPath(fileToOpen));
+    setImmediate(() => openPdfPath(fileToOpen, { force: true }));
   };
   ipcMain.on('desktop:reader-ready', readerReadyHandler);
 
@@ -420,7 +420,17 @@ function createWindow() {
             };
             check();
           })`);
-          if (!opened) throw new Error('The PDF passed on the Windows command line was not opened and rendered.');
+          if (!opened) {
+            const diagnostics = await mainWindow.webContents.executeJavaScript(`(() => ({
+              welcomeHidden: document.getElementById('welcomeScreen')?.classList.contains('hidden') || false,
+              title: document.getElementById('activeSeferTitle')?.textContent?.trim() || '',
+              canvasWidth: document.getElementById('pdfCanvasA')?.width || 0,
+              canvasHeight: document.getElementById('pdfCanvasA')?.height || 0,
+              pageNumber: document.getElementById('pageNumberInput')?.value || '',
+              toast: document.getElementById('toastContainer')?.textContent?.trim() || ''
+            }))()`);
+            throw new Error('The PDF passed on the Windows command line was not opened and rendered. Reader state: ' + JSON.stringify(diagnostics));
+          }
           assertNoExternalRequests();
           process.stdout.write('Windows PDF file-association launch smoke test passed.\\n');
           app.quit();
