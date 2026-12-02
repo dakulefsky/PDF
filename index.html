@@ -1657,6 +1657,15 @@
                     requestAnimationFrame(() => renderContinuousPageLayers(event.pageNumber));
                 }
             });
+            continuousPdfEventBus.on('textlayerrendered', event => {
+                if (state.readingMode !== 'scroll' || !continuousPdfViewer) return;
+                const pageView = continuousPdfViewer.getPageView(event.pageNumber - 1);
+                const pageDiv = pageView && pageView.div;
+                if (pageDiv && pageDiv.dataset.invalidEmbeddedText === 'true') {
+                    const textLayer = pageDiv.querySelector('.textLayer');
+                    if (textLayer) textLayer.style.display = 'none';
+                }
+            });
             return continuousPdfViewer;
         }
 
@@ -1696,6 +1705,7 @@
                 pageView.pdfPage.getTextContent().then(content => {
                     const rawText = (content.items || []).map(item => item.str || '').join(' ');
                     if (!isUsableEmbeddedPdfText(rawText)) {
+                        pageDiv.dataset.invalidEmbeddedText = 'true';
                         const textLayer = pageDiv.querySelector('.textLayer');
                         if (textLayer) textLayer.style.display = 'none';
                     }
