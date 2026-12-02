@@ -35,7 +35,8 @@
       "manifest.webmanifest",
       "icons/**/*",
       "desktop/**/*",
-      "package.json"
+      "package.json",
+      "!desktop/native-ocr/publish/**/*"
     ],
     "win": {
       "target": [
