@@ -10,13 +10,13 @@ The Windows edition is a self-contained desktop application. Once installed, its
 
 - PDF viewing, Daf navigation, one- and two-page spreads, zoom, pinch-to-zoom, and pan
 - Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
-- PDF text-layer extraction and local Hebrew OCR
+- PDF text-layer extraction and local Hebrew OCR, using the Windows Snipping Tool OneOCR engine when available and bundled Tesseract models as the offline fallback
 - Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
 - Annotated PNG and PDF export, printing, and study-data import/export
 - Native Windows File → Open Sefer (Ctrl+O), PDF file association, and opening PDFs from Windows Explorer
 - Annotated PNG/PDF, Ha'aros Markdown, study-data JSON, and standalone HTML exports use a native Windows Save As dialog
 
-The installer packages HeOCR P-hist v1.1 for historical unpointed Hebrew print and HeOCR Pointed v1.0 for vowelled print (both Apache-2.0, SHA-256 verified), the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and DictaRashi for Rashi script (CC BY-NC 4.0). The desktop Hybrid mode first uses a valid embedded PDF text layer, then runs HeOCR P-hist v1.1; Rivok and DictaRashi remain separately selectable. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
+The installer includes a small, self-contained OneOCR adapter. On Windows 11 it locates the existing Snipping Tool installation and copies the local OneOCR runtime files into the user's application-data folder; the OCR model and DLLs are not redistributed. If Snipping Tool's OneOCR runtime is unavailable or incompatible, the app falls back to its bundled Tesseract models. The installer also packages HeOCR P-hist v1.1 for historical unpointed Hebrew print and HeOCR Pointed v1.0 for vowelled print (both Apache-2.0, SHA-256 verified), the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and DictaRashi for Rashi script (CC BY-NC 4.0). The desktop Hybrid mode first tries OneOCR, then compares against HeOCR P-hist v1.1 and Rivok; DictaRashi remains separately selectable. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
 
 ### Build on Windows
 
@@ -33,7 +33,7 @@ Create the installer:
 npm run dist:win
 ```
 
-The build needs internet once to fetch the pinned OCR model files, then generates local Tailwind CSS, verifies the model checksums, initializes each model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and then repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.2.0.exe`. The installed app itself does not need internet.
+The build needs internet once to fetch the pinned OCR model files and restore the .NET helper build. It then generates local Tailwind CSS, verifies the model checksums, initializes each Tesseract model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.2.0.exe`. The installed app itself does not need internet.
 
 GitHub Actions builds a test installer on pushes to the `windows-desktop-app` branch. A version tag such as `v1.3.0` publishes a GitHub Release containing the installer and update metadata. In the installed app, choose **Help → Check for Updates**; it checks GitHub Releases, downloads a newer version, and offers to restart and install it. Update checks need internet, but the installed reader and OCR remain fully offline.
 
@@ -48,6 +48,8 @@ PDFs, recent books, notes, bookmarks, highlights, preferences, and indexed text 
 ## Browser/PWA version
 
 The browser version remains available at [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). It remains a separate web/PWA build and continues to use its browser-hosted dependencies and online OCR model sources.
+
+The OneOCR adapter is adapted from `bridge-min/Ocr.cs` in [YairDaniel11/otzaria-system-tools](https://github.com/YairDaniel11/otzaria-system-tools), under PolyForm Noncommercial 1.0.0. It uses the OneOCR runtime files already installed with Windows Snipping Tool; those proprietary runtime files are not bundled. See [third-party notices](THIRD-PARTY-NOTICES.md).
 
 ## OCR model credits
 
