@@ -1450,6 +1450,14 @@
             } catch (e) {}
         }
 
+        function waitForIndexedDbTransaction(tx) {
+            return new Promise((resolve, reject) => {
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed.'));
+                tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction was aborted.'));
+            });
+        }
+
         async function saveSeferMetadata() {
             if (!state.seferId) return;
             try {
@@ -1468,6 +1476,7 @@
                     dafStartOffset: state.dafStartOffset,
                     trimMargins: state.trimMargins
                 });
+                await waitForIndexedDbTransaction(tx);
             } catch (e) {}
         }
 
@@ -1498,6 +1507,7 @@
                     source,
                     indexedAt: Date.now()
                 });
+                await waitForIndexedDbTransaction(tx);
             } catch (e) {}
         }
 
