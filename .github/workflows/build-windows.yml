@@ -15,6 +15,7 @@ on:
       - 'desktop/**'
       - 'scripts/**'
       - 'index.html'
+      - 'chapter-indexer.js'
       - 'package.json'
       - 'README.md'
       - '.gitignore'
@@ -72,6 +73,9 @@ jobs:
         timeout-minutes: 10
       - name: Verify OCR pipeline safeguards
         run: npm run verify:ocr-config
+        timeout-minutes: 2
+      - name: Verify chapter indexing
+        run: npm run verify:chapters
         timeout-minutes: 2
       - name: Verify GitHub updater configuration
         run: npm run verify:updater
