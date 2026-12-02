@@ -230,10 +230,28 @@ function createWindow() {
     }
   });
 
+  let readerReadyPromise = Promise.resolve();
+  if (smokeTest) {
+    readerReadyPromise = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        ipcMain.removeListener('desktop:reader-ready', onReaderReady);
+        reject(new Error('The reader did not finish initializing its native file-open listener'));
+      }, 20_000);
+      const onReaderReady = (event) => {
+        if (event.sender !== mainWindow.webContents) return;
+        clearTimeout(timeout);
+        ipcMain.removeListener('desktop:reader-ready', onReaderReady);
+        resolve();
+      };
+      ipcMain.on('desktop:reader-ready', onReaderReady);
+    });
+  }
+
   mainWindow.loadURL(`http://127.0.0.1:${assetServerPort}/index.html`);
   if (smokeTest) {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
+        await readerReadyPromise;
         if (persistenceSmokeTest) {
           const persisted = await mainWindow.webContents.executeJavaScript(
             `localStorage.getItem('otzar-desktop-persistence-smoke') === 'saved'`
@@ -293,7 +311,6 @@ function createWindow() {
           return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'DictaRashi'], pdfBase64 };
         })()`);
         if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
-        await new Promise((resolve) => setTimeout(resolve, 350));
         mainWindow.webContents.send('desktop:open-pdf', {
           name: 'Offline Smoke Test.pdf',
           bytes: new Uint8Array(Buffer.from(result.pdfBase64, 'base64'))
