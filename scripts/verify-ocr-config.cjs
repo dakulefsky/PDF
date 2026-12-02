@@ -27,7 +27,7 @@ async function main() {
   for (const match of html.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) {
     assert.ok(idSet.has(match[1]), 'getElementById references missing HTML element: ' + match[1]);
   }
-  for (const match of html.matchAll(/\bels\.([A-Za-z_$][\\w$]*)/g)) {
+  for (const match of html.matchAll(/\bels\.([A-Za-z_$][\w$]*)/g)) {
     assert.ok(idSet.has(match[1]), 'els proxy references missing HTML element: ' + match[1]);
   }
   for (const stale of ['pref-tab-btn', 'pref-ocr-card', 'prefTabReading', 'prefTabOcr', 'prefTabDesktop']) {
