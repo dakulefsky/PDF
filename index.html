@@ -2732,7 +2732,7 @@
                     const baseViewport = pageAtOne.getViewport({ scale: 1 });
                     const pagePixelsAtOne = baseViewport.width * baseViewport.height;
                     // Target 300 DPI while keeping the full-page render below 16 megapixels.
-                    targetScale = Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, pagePixelsAtOne)));
+                    targetScale = cropRect ? (300 / 72) : Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, pagePixelsAtOne)));
                 } catch (error) {
                     console.warn('Could not inspect PDF page size for OCR:', error);
                 }
@@ -2745,33 +2745,29 @@
 
                     const normW = (logicalCanvas && logicalCanvas.width) ? logicalCanvas.width : fallbackCanvas.width;
                     const normH = (logicalCanvas && logicalCanvas.height) ? logicalCanvas.height : fallbackCanvas.height;
-
                     const normX = cropRect ? (cropRect.x / normW) : 0;
                     const normY = cropRect ? (cropRect.y / normH) : 0;
                     const normCropW = cropRect ? (cropRect.w / normW) : 1;
                     const normCropH = cropRect ? (cropRect.h / normH) : 1;
-
                     const sx = Math.max(0, Math.floor(normX * hiViewport.width));
                     const sy = Math.max(0, Math.floor(normY * hiViewport.height));
-                    const sw = Math.max(40, Math.floor(normCropW * hiViewport.width));
-                    const sh = Math.max(40, Math.floor(normCropH * hiViewport.height));
+                    const sw = Math.max(40, Math.min(Math.floor(hiViewport.width) - sx, Math.floor(normCropW * hiViewport.width)));
+                    const sh = Math.max(40, Math.min(Math.floor(hiViewport.height) - sy, Math.floor(normCropH * hiViewport.height)));
 
-                    const fullHiCanvas = document.createElement('canvas');
-                    fullHiCanvas.width = Math.floor(hiViewport.width);
-                    fullHiCanvas.height = Math.floor(hiViewport.height);
-                    const fullCtx = fullHiCanvas.getContext('2d');
-                    fullCtx.fillStyle = '#ffffff';
-                    fullCtx.fillRect(0, 0, fullHiCanvas.width, fullHiCanvas.height);
-
-                    await page.render({ canvasContext: fullCtx, viewport: hiViewport }).promise;
-
+                    // Render directly into the crop-sized canvas. A small selection still gets 300 DPI
+                    // without allocating a full-page 300-DPI bitmap first.
                     const outCanvas = document.createElement('canvas');
                     outCanvas.width = sw + pad * 2;
                     outCanvas.height = sh + pad * 2;
                     const outCtx = outCanvas.getContext('2d');
                     outCtx.fillStyle = '#ffffff';
                     outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-                    outCtx.drawImage(fullHiCanvas, sx, sy, sw, sh, pad, pad, sw, sh);
+                    const cropViewport = page.getViewport({
+                        scale: targetScale,
+                        offsetX: pad - sx,
+                        offsetY: pad - sy
+                    });
+                    await page.render({ canvasContext: outCtx, viewport: cropViewport }).promise;
                     return outCanvas;
                 } catch (e) {
                     console.warn('High-DPI direct PDF render fallback:', e);
