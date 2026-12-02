@@ -8,10 +8,10 @@
   const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/[\s\u05f3\u05f4]+/g, ' ').trim();
   function headingDepth(text) {
     const t = normalize(text);
-    if (/^(?:חלק|שער|ספר|חטיבה|part|book|appendix)\\b?/i.test(t)) return 0;
+    if (/^(?:חלק|שער|ספר|חטיבה|part|book|appendix)(?:\s|$)/i.test(t)) return 0;
     if (/^(?:פרק|מאמר|chapter|introduction|foreword)/i.test(t)) return 1;
     if (/^(?:סימן|הלכות?|הלכה|section|סעיף)/i.test(t)) return 2;
-    if (/^אות(?:\\s|$)/i.test(t)) return 3;
+    if (/^אות(?:\s|$)/i.test(t)) return 3;
     return 1;
   }
   function isCandidate(text) {
