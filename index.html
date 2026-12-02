@@ -1052,6 +1052,9 @@
                     <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
                         דפוס ישן (Rivok)
                     </button>
+                    <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">
+                        ספרים ישנים (HeOCR)
+                    </button>
                     <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
                         כתב רש״י (DictaRashi)
                     </button>
@@ -2604,6 +2607,12 @@
                 gzip: !window.desktopAPI,
                 label: 'Standard Hebrew OCR'
             },
+            heocr_phist: {
+                lang: 'phist_v2',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-p-hist-measured/resolve/v1.1',
+                gzip: false,
+                label: 'HeOCR P-hist v1.1 — historical Hebrew print'
+            },
             heb_rivok: {
                 lang: 'heb_rivok',
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@v2.0/tessdata',
@@ -2987,14 +2996,15 @@
                     }
                 }
 
-                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? (window.desktopAPI ? 'heb_rivok' : 'heb_best') : selectedOcrEngine;
+                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? (window.desktopAPI ? 'heocr_phist' : 'heb_best') : selectedOcrEngine;
                 const modelMeta = OPEN_SOURCE_OCR_MODELS[modelToLoad] || OPEN_SOURCE_OCR_MODELS.heb_best;
                 statusSub.textContent = `Running ${modelMeta.label} at 300 DPI...`;
 
                 const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
                 await worker.setParameters({
-                    tessedit_pageseg_mode: '6',
-                    preserve_interword_spaces: '1'
+                    tessedit_pageseg_mode: modelToLoad === 'heocr_phist' ? '3' : '6',
+                    preserve_interword_spaces: '1',
+                    user_defined_dpi: '300'
                 });
 
                 const { data } = await worker.recognize(processedCanvas);
