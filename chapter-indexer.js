@@ -55,7 +55,8 @@
             return { page: pageNum, lines, source: 'ocr' };
           }
           const heights = items.map(x => Math.abs(x.transform[3]) || x.height || 0).filter(x => x > 0).sort((a,b)=>a-b);
-          const median = heights[Math.floor(heights.length / 2)] || 10;
+          const middle = Math.floor(heights.length / 2);
+          const median = (heights.length % 2 ? heights[middle] : (heights[middle - 1] + heights[middle]) / 2) || 10;
           const buckets = new Map();
           for (const item of items) {
             const y = Math.round(item.transform[5] / 3) * 3;
