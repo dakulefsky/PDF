@@ -1508,17 +1508,27 @@
             try {
                 const db = await openDatabase();
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
-                tx.objectStore(STORE_INDEX).put({
+                const store = tx.objectStore(STORE_INDEX);
+                const recordFingerprint = fingerprint || (state.seferId === seferId && state.pdfDoc ? state.pdfDoc.fingerprints?.[0] || null : null);
+                const record = {
                     key: `${seferId}::${pageNum}`,
                     seferId,
                     seferTitle,
                     pageNum,
                     text,
                     source,
-                    documentFingerprint: fingerprint,
+                    documentFingerprint: recordFingerprint,
                     indexVersion: 2,
                     indexedAt: Date.now()
-                });
+                };
+                const request = store.get(record.key);
+                request.onsuccess = () => {
+                    const existing = request.result;
+                    const preserveOcr = source !== 'pdf-text-layer'
+                        && existing?.source === 'ocr'
+                        && existing.documentFingerprint === recordFingerprint;
+                    if (!preserveOcr) store.put(record);
+                };
                 await waitForIndexedDbTransaction(tx);
                 return true;
             } catch (e) {
@@ -1541,7 +1551,7 @@
             }
         }
 
-        async function clearPageIndexRecordsForSefer(seferId) {
+        async function clearPageIndexRecordsForSefer(seferId, preserveOcrFingerprint = null) {
             try {
                 const db = await openDatabase();
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
@@ -1550,7 +1560,11 @@
                 request.onsuccess = () => {
                     const cursor = request.result;
                     if (!cursor) return;
-                    cursor.delete();
+                    const record = cursor.value;
+                    const preserveOcr = preserveOcrFingerprint
+                        && record.source === 'ocr'
+                        && record.documentFingerprint === preserveOcrFingerprint;
+                    if (!preserveOcr) cursor.delete();
                     cursor.continue();
                 };
                 await waitForIndexedDbTransaction(tx);
@@ -2775,7 +2789,7 @@
                 }
             }
 
-            const cleared = await clearPageIndexRecordsForSefer(targetSeferId);
+            const cleared = await clearPageIndexRecordsForSefer(targetSeferId, targetFingerprint);
             if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
             if (!cleared) {
                 els.indexStatusLabel.textContent = 'Could not refresh the full-book search index.';
