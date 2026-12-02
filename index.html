@@ -2992,10 +2992,8 @@
 
             try {
                 const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
-                const processedCanvas = preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
-
                 if (previewBox && previewImg) {
-                    previewImg.src = processedCanvas.toDataURL('image/png');
+                    previewImg.src = hiDpiRawCanvas.toDataURL('image/png');
                     previewBox.classList.remove('hidden');
                 }
 
@@ -3052,7 +3050,7 @@
 
                 const primaryInput = ['heocr_phist', 'heocr_pointed'].includes(primaryModel)
                     ? hiDpiRawCanvas
-                    : preprocessSeforimCanvas(hiDpiRawCanvas, 'soft');
+                    : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
                 let best = await runModel(primaryModel, primaryInput);
 
                 // Hybrid mode only spends time on a second engine when the first result looks weak.
