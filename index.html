@@ -3652,9 +3652,16 @@
                 if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
                 let best = await runPageModel(primaryModel, primaryInput);
 
-                if (isHybrid && window.desktopAPI && best.score < 78) {
-                    statusSub.textContent = 'First OCR pass looks uncertain; checking Rivok as a fallback...';
-                    const rival = await runPageModel('heb_rivok', preprocessSeforimCanvas(hiDpiRawCanvas, 'soft'));
+                const fallbackModel = primaryModel === 'heocr_pointed'
+                    ? 'heb_best'
+                    : ['heocr_phist', 'heb_best'].includes(primaryModel) ? 'heb_rivok' : null;
+                const primaryConfidence = Number(best.data?.confidence);
+                const primaryLooksUncertain = best.score < 88
+                    || (Number.isFinite(primaryConfidence) && primaryConfidence < 82);
+                if (isHybrid && window.desktopAPI && fallbackModel && primaryLooksUncertain) {
+                    statusSub.textContent = 'First OCR pass looks uncertain; checking ' +
+                        (OPEN_SOURCE_OCR_MODELS[fallbackModel]?.label || fallbackModel) + ' as a fallback...';
+                    const rival = await runPageModel(fallbackModel, preprocessSeforimCanvas(hiDpiRawCanvas, 'soft'));
                     if (rival.score > best.score) best = rival;
                 }
                 if (windowsCandidate && windowsCandidate.score > best.score) best = windowsCandidate;
