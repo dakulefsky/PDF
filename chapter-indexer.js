@@ -6,6 +6,14 @@
   const NUMBERED = /^(?:(?:פרק|סימן|חלק|שער|מאמר|סעיף|הלכה)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
   const ENGLISH = /^(?:chapter|part|book|section|appendix|introduction|foreword)\s+(?:[\divxlcm]+|[a-z]+)\b/i;
   const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/[\s\u05f3\u05f4]+/g, ' ').trim();
+  function headingDepth(text) {
+    const t = normalize(text);
+    if (/^(?:חלק|שער|ספר|חטיבה|part|book|appendix)\\b?/i.test(t)) return 0;
+    if (/^(?:פרק|מאמר|chapter|introduction|foreword)/i.test(t)) return 1;
+    if (/^(?:סימן|הלכות?|הלכה|section|סעיף)/i.test(t)) return 2;
+    if (/^אות(?:\\s|$)/i.test(t)) return 3;
+    return 1;
+  }
   function isCandidate(text) {
     const t = normalize(text);
     if (t.length < 3 || t.length > 100 || /[.!?]{2,}/.test(t)) return false;
@@ -107,7 +115,7 @@
         const upper = line.y > line.pageHeight * 0.52; // PDF coordinates start at the bottom; the upper half is a useful heading signal.
         let score = (structural ? 0.50 : 0) + (numbered ? 0.20 : 0) + (prominent ? 0.22 : 0) + (upper ? 0.08 : 0);
         if (line.text.length > 72) score -= 0.12;
-        if (score >= 0.48) candidates.push({ title: line.text, page: p.page, depth: structural ? 0 : 1, source: 'detected-text', confidence: Math.min(0.98, score) });
+        if (score >= 0.48) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
       }
     }
     const deduped = [];
@@ -120,6 +128,6 @@
     }
     return { version: VERSION, source: 'detected-text', entries: deduped, scannedPages: pages.filter(p=>!p.lines.length).length, ocrPages: pages.filter(p=>p.source === 'ocr').length, totalPages: total };
   }
-  root.ChapterIndexer = { version: VERSION, build, isCandidate, normalize };
+  root.ChapterIndexer = { version: VERSION, build, isCandidate, normalize, headingDepth };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.ChapterIndexer;
 })(typeof window !== 'undefined' ? window : globalThis);
