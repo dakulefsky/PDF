@@ -61,6 +61,7 @@ async function main() {
       langPath: tessdata,
       gzip: false,
       cacheMethod: 'none',
+      corePath: path.join(root, 'node_modules', 'tesseract.js-core'),
       logger: (message) => {
         if (message.status === 'recognizing text') {
           process.stdout.write('\r' + model + ': ' + Math.round((message.progress || 0) * 100) + '%');
