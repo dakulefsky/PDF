@@ -2972,7 +2972,7 @@
 
                     if (!window.desktopAPI) {
                         statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
-                        const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
+                        const winNativeText = await tryWindowsNativeMediaOcr(hiDpiRawCanvas);
                         if (winNativeText && winNativeText.length >= 2) {
                             const cleanedWin = cleanHebrewSeforimText(winNativeText);
                             progressBar.style.width = '100%';
