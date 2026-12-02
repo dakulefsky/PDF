@@ -1055,6 +1055,9 @@
                     <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">
                         ספרים ישנים (HeOCR)
                     </button>
+                    <button data-engine="heocr_pointed" class="ocr-engine-btn seg-pill-btn">
+                        טקסט מנוקד (HeOCR)
+                    </button>
                     <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
                         כתב רש״י (DictaRashi)
                     </button>
@@ -2592,7 +2595,7 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
-        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_phist', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
@@ -2612,6 +2615,12 @@
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-p-hist-measured/resolve/v1.1',
                 gzip: false,
                 label: 'HeOCR P-hist v1.1 — historical Hebrew print'
+            },
+            heocr_pointed: {
+                lang: 'heocr_pointed',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-pointed-measured/resolve/v1.0',
+                gzip: false,
+                label: 'HeOCR pointed v1.0 — vowelled Hebrew print'
             },
             heb_rivok: {
                 lang: 'heb_rivok',
@@ -3002,12 +3011,13 @@
 
                 const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
                 await worker.setParameters({
-                    tessedit_pageseg_mode: modelToLoad === 'heocr_phist' ? '3' : '6',
+                    tessedit_pageseg_mode: ['heocr_phist', 'heocr_pointed'].includes(modelToLoad) ? '3' : '6',
                     preserve_interword_spaces: '1',
                     user_defined_dpi: '300'
                 });
 
-                const { data } = await worker.recognize(processedCanvas);
+                const ocrInput = ['heocr_phist', 'heocr_pointed'].includes(modelToLoad) ? hiDpiRawCanvas : processedCanvas;
+                const { data } = await worker.recognize(ocrInput);
                 const cleaned = cleanHebrewSeforimText(data.text || '');
 
                 progressBar.style.width = '100%';
