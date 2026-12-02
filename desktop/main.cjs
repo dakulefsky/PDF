@@ -437,6 +437,7 @@ function createWindow() {
           if (typeof window.desktopAPI?.windowsOcr !== 'function') failures.push('native OneOCR bridge');
           if (typeof window.desktopAPI?.saveFile !== 'function') failures.push('native export bridge');
           if (!window.pdfjsLib) failures.push('PDF.js');
+          if (!window.pdfjsViewer?.PDFViewer) failures.push('PDF.js continuous viewer');
           if (!window.PDFLib) failures.push('PDF-Lib');
           if (!window.Tesseract) failures.push('Tesseract.js');
           if (failures.length) throw new Error('Missing runtime globals: ' + failures.join(', '));
@@ -445,7 +446,8 @@ function createWindow() {
           if (!document.fonts.check('12px Inter')) throw new Error('Local Inter font did not load');
 
           const sourcePdf = await PDFLib.PDFDocument.create();
-          sourcePdf.addPage([160, 220]);
+          const sourcePage = sourcePdf.addPage([240, 320]);
+          sourcePage.drawText('Selectable PDF text test', { x: 24, y: 280, size: 12 });
           const sourceBytes = await sourcePdf.save();
           const exportResult = await window.desktopAPI.saveFile(
             'Offline Smoke Test.json',
@@ -498,6 +500,25 @@ function createWindow() {
           check();
         })`);
         if (!opened) throw new Error('The native Open Sefer bridge did not render its test PDF');
+
+        const continuousOpened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+          const button = document.getElementById('btnToggleScroll');
+          if (!button) return resolve(false);
+          button.click();
+          const deadline = Date.now() + 15000;
+          const check = () => {
+            const container = document.getElementById('continuousScrollContainer');
+            const canvas = container?.querySelector('.page canvas');
+            const textLayer = container?.querySelector('.textLayer');
+            const hasSelectableText = textLayer?.textContent?.includes('Selectable PDF text test');
+            if (container && !container.classList.contains('hidden') && canvas?.width > 300 && canvas?.height > 300 && hasSelectableText) return resolve(true);
+            if (Date.now() > deadline) return resolve(false);
+            setTimeout(check, 100);
+          };
+          check();
+        })`);
+        if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
+        await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
 
         // Exercise the actual reader export button, not just the low-level preload bridge.
         lastSmokeExport = null;
