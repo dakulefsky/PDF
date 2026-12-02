@@ -1035,6 +1035,9 @@
                     <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
                         דפוס ישן (Rivok)
                     </button>
+                    <button data-engine="heocr_literature" class="ocr-engine-btn seg-pill-btn">
+                        ספרים מודרניים (HeOCR)
+                    </button>
                     <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">
                         ספרים ישנים (HeOCR)
                     </button>
@@ -1589,7 +1592,7 @@
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
-            const fallbackModel = window.desktopAPI ? 'heocr_phist' : 'heb_best';
+            const fallbackModel = window.desktopAPI ? 'heocr_literature' : 'heb_best';
             const fallback = {
                 modelKey: fallbackModel,
                 reason: 'No reliable embedded typography metadata; use the platform default Hebrew model',
@@ -2964,7 +2967,7 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
-        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
@@ -2978,6 +2981,12 @@
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
                 gzip: !window.desktopAPI,
                 label: 'Standard Hebrew OCR'
+            },
+            heocr_literature: {
+                lang: 'heocr_literature',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-literature-measured/resolve/v1.0',
+                gzip: false,
+                label: 'HeOCR Literature v1.0 — modern Hebrew book print'
             },
             heocr_phist: {
                 lang: 'phist_v2',
@@ -3566,7 +3575,7 @@
                     state.pdfOcrProfile = detectedTypography;
                 }
                 const primaryModel = isHybrid
-                    ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_phist' : 'heb_best'))
+                    ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_literature' : 'heb_best'))
                     : selectedOcrEngine;
                 let windowsCandidate = null;
                 if (isHybrid && window.desktopAPI && typeof window.desktopAPI.windowsOcr === 'function') {
@@ -3646,7 +3655,7 @@
                     };
                 };
 
-                const primaryInput = ['heocr_phist', 'heocr_pointed'].includes(primaryModel)
+                const primaryInput = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(primaryModel)
                     ? hiDpiRawCanvas
                     : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
                 if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
@@ -3654,7 +3663,9 @@
 
                 const fallbackModel = primaryModel === 'heocr_pointed'
                     ? 'heb_best'
-                    : ['heocr_phist', 'heb_best'].includes(primaryModel) ? 'heb_rivok' : null;
+                    : primaryModel === 'heocr_literature'
+                        ? 'heocr_phist'
+                        : ['heocr_phist', 'heb_best'].includes(primaryModel) ? 'heb_rivok' : null;
                 const primaryConfidence = Number(best.data?.confidence);
                 const primaryLooksUncertain = best.score < 88
                     || (Number.isFinite(primaryConfidence) && primaryConfidence < 82);
