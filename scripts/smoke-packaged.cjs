@@ -39,7 +39,7 @@ async function testPdfFileAssociation() {
     const document = await PDFDocument.create();
     document.addPage([240, 320]);
     await fs.promises.writeFile(tempPdf, await document.save());
-    runSmokeTest('PDF file-association launch', [tempPdf, '--smoke-test-file-open']);
+    runSmokeTest('PDF file-association launch', ['--smoke-test-file-open', tempPdf]);
   } finally {
     await fs.promises.rm(tempPdf, { force: true });
   }
