@@ -72,6 +72,15 @@
         "repo": "PDF",
         "releaseType": "release"
       }
+    ],
+    "extraResources": [
+      {
+        "from": "desktop/native-ocr/publish",
+        "to": "native-ocr",
+        "filter": [
+          "OtzarWindowsOcr.exe"
+        ]
+      }
     ]
   },
   "dependencies": {
