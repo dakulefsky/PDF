@@ -521,6 +521,31 @@ function createWindow() {
         if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
 
+        const columnLayoutWorks = await mainWindow.webContents.executeJavaScript(`(() => {
+          if (typeof detectHebrewOcrColumns !== 'function') return false;
+          const makePage = (singleColumn) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200; canvas.height = 1200;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1200, 1200);
+            ctx.fillStyle = '#111';
+            for (let row = 0; row < 30; row++) {
+              const y = 60 + row * 35;
+              if (singleColumn) {
+                ctx.fillRect(80, y, 1040, 12);
+              } else {
+                for (let x = 80; x < 540; x += 22) ctx.fillRect(x, y, 18, 12);
+                for (let x = 660; x < 1120; x += 22) ctx.fillRect(x, y, 18, 12);
+              }
+            }
+            return canvas;
+          };
+          const two = detectHebrewOcrColumns(makePage(false));
+          const one = detectHebrewOcrColumns(makePage(true));
+          return Array.isArray(two) && two.length === 2 && one === null;
+        })()`);
+        if (!columnLayoutWorks) throw new Error('OCR layout detection failed its two-column versus single-column regression test.');
+
         // Exercise the actual reader export button, not just the low-level preload bridge.
         lastSmokeExport = null;
         const expectedBackupName = `OtzarSeforim_Study_Data_${new Date().toISOString().slice(0, 10)}.json`;
