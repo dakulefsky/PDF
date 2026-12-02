@@ -115,6 +115,9 @@ async function main() {
   assert.match(html, /detectPdfTypographyProfile/);
   assert.match(html, /fallbackModel = window\.desktopAPI \? 'heocr_phist' : 'heb_best'/);
   assert.match(html, /pdfDoc\.getMetadata\(\)/);
+  assert.match(html, /const sampleCount = Math\.min\(5, totalPages\)/);
+  assert.match(html, /index \* \(totalPages - 1\) \/ \(sampleCount - 1\)/);
+  assert.match(html, /for \(const pageNumber of samplePageNumbers\)/);
   assert.match(html, /page\.commonObjs\.get/);
   assert.match(html, /modelKey: mixedScript \? 'heb_combined' : 'heb_rashi'/);
   assert.match(html, /modelKey: 'heocr_pointed'/);
