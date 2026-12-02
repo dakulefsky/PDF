@@ -1788,6 +1788,8 @@
             els.continuousScrollContainer.classList.toggle('hidden', !scrollMode);
             els.btnToggleScroll.classList.toggle('active', scrollMode);
             els.btnToggleScroll.setAttribute('aria-pressed', String(scrollMode));
+            els.chavrusaSplitPane.classList.toggle('hidden', scrollMode || !state.splitViewActive);
+            els.chavrusaSplitPane.classList.toggle('flex', !scrollMode && state.splitViewActive);
             if (!scrollMode) {
                 if (continuousPdfViewer && continuousPdfDocument) {
                     continuousPdfViewer.setDocument(null);
@@ -2107,6 +2109,12 @@
 
         async function toggleChavrusaSplitView(forceState = null) {
             const nextState = forceState !== null ? forceState : !state.splitViewActive;
+            if (nextState && state.readingMode === 'scroll') {
+                state.readingMode = 'pages';
+                updateReadingModeUI();
+                savePreferences();
+                saveSeferMetadata();
+            }
             const splitPane = document.getElementById('chavrusaSplitPane');
             const splitBtn = document.getElementById('btnToggleSplitChavrusa');
             if (!splitPane) return;
@@ -3556,7 +3564,7 @@
             if (immediateRender) {
                 updateSpreadTransform(1);
                 renderSpread();
-                if (state.splitViewActive) {
+                if (state.splitViewActive && state.readingMode !== 'scroll') {
                     renderCompanionSplitPage();
                 }
             }
@@ -3576,7 +3584,7 @@
                 }
                 updateSpreadTransform(1);
                 renderSpread();
-                if (state.splitViewActive) {
+                if (state.splitViewActive && state.readingMode !== 'scroll') {
                     renderCompanionSplitPage();
                 }
             }, 140);
