@@ -27,10 +27,11 @@ async function main() {
       getViewport: () => ({ height: 800 })
     })
   };
-  const result = await build(pdf);
+  const result = await build(pdf, { ocrTexts: { 3: 'שער א\\nפתיחה' } });
   assert.equal(result.source, 'detected-text');
-  assert.deepEqual(result.entries.map(x => [x.title, x.page]), [['פרק ראשון', 1], ['סימן ב', 2], ['א. יסודות', 4]]);
-  assert.equal(result.scannedPages, 1);
+  assert.deepEqual(result.entries.map(x => [x.title, x.page]), [['פרק ראשון', 1], ['סימן ב', 2], ['שער א', 3], ['א. יסודות', 4]]);
+  assert.equal(result.scannedPages, 0);
+  assert.equal(result.ocrPages, 1);
 
   const outlined = {
     numPages: 3,
