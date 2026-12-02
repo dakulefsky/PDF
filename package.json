@@ -76,6 +76,10 @@
     ],
     "extraResources": [
       {
+        "from": "desktop/app-update.yml",
+        "to": "app-update.yml"
+      },
+      {
         "from": "desktop/native-ocr/publish",
         "to": "native-ocr",
         "filter": [
