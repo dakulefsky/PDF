@@ -1620,9 +1620,159 @@
 
         let pendingSpreadTurnDirection = undefined;
         const activePdfRenderTasks = { A: null, B: null };
+        let continuousPdfViewer = null;
+        let continuousPdfEventBus = null;
+        let continuousPdfDocument = null;
+
+        function initContinuousPdfViewer() {
+            if (continuousPdfViewer) return continuousPdfViewer;
+            if (!window.pdfjsViewer || !window.pdfjsViewer.PDFViewer || !window.pdfjsViewer.EventBus) {
+                throw new Error('The bundled PDF.js continuous viewer did not load.');
+            }
+            continuousPdfEventBus = new window.pdfjsViewer.EventBus();
+            const linkService = new window.pdfjsViewer.PDFLinkService({ eventBus: continuousPdfEventBus });
+            continuousPdfViewer = new window.pdfjsViewer.PDFViewer({
+                container: els.continuousScrollContainer,
+                viewer: els.continuousPdfViewer,
+                eventBus: continuousPdfEventBus,
+                linkService: linkService,
+                textLayerMode: 1,
+                removePageBorders: false,
+                maxCanvasPixels: 48 * 1024 * 1024
+            });
+            linkService.setViewer(continuousPdfViewer);
+
+            continuousPdfEventBus.on('pagesinit', () => {
+                if (state.readingMode !== 'scroll' || !state.pdfDoc) return;
+                continuousPdfViewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                continuousPdfViewer.currentPageNumber = state.currentPage;
+            });
+            continuousPdfEventBus.on('pagechanging', event => {
+                if (state.readingMode === 'scroll' && state.pdfDoc && Number.isFinite(event.pageNumber)) {
+                    updateCurrentPageChrome(event.pageNumber);
+                }
+            });
+            continuousPdfEventBus.on('pagerendered', event => {
+                if (state.readingMode === 'scroll' && state.pdfDoc) {
+                    requestAnimationFrame(() => renderContinuousPageLayers(event.pageNumber));
+                }
+            });
+            return continuousPdfViewer;
+        }
+
+        function updateCurrentPageChrome(pageNumber) {
+            const target = Math.min(state.totalPages, Math.max(1, Math.floor(pageNumber)));
+            if (target === state.currentPage) return;
+            state.currentPage = target;
+            els.pageNumberInput.value = target;
+            els.pageScrubber.value = target;
+            const dafText = pageToDafLabel(target);
+            els.dafBadgeHebrew.textContent = dafText;
+            els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
+            const progress = document.getElementById('readingProgressBar');
+            if (progress) progress.style.width = (state.totalPages > 1 ? Math.round(target / state.totalPages * 100) : 100) + '%';
+            const isBookmarked = state.bookmarks.some(bookmark => bookmark.page === target);
+            els.bookmarkIcon.className = isBookmarked
+                ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
+                : 'ph ph-bookmark-simple text-base';
+            const activeTab = state.openTabs.find(tab => tab.id === state.seferId);
+            if (activeTab) {
+                activeTab.currentPage = target;
+                renderOpenSeforimTabs();
+            }
+            renderHaarosList();
+            saveSeferMetadata();
+        }
+
+        function renderContinuousPageLayers(pageNumber) {
+            if (!continuousPdfViewer) return;
+            const pageView = continuousPdfViewer.getPageView(pageNumber - 1);
+            const pageDiv = pageView && pageView.div;
+            const pdfCanvas = pageDiv && pageDiv.querySelector('canvas');
+            if (!pageDiv || !pdfCanvas || !pdfCanvas.width || !pdfCanvas.height) return;
+
+            pageDiv.classList.add('otzar-scroll-page');
+            pageDiv.style.position = 'relative';
+            let layers = pageDiv.querySelector('.otzar-scroll-annotation-layers');
+            if (!layers) {
+                layers = document.createElement('div');
+                layers.className = 'otzar-scroll-annotation-layers';
+                Object.assign(layers.style, { position: 'absolute', inset: '0', zIndex: '20' });
+
+                const highlightCanvas = document.createElement('canvas');
+                highlightCanvas.className = 'otzar-scroll-highlight-layer';
+                const ocrCanvas = document.createElement('canvas');
+                ocrCanvas.className = 'otzar-scroll-ocr-layer';
+                const pinsLayer = document.createElement('div');
+                pinsLayer.className = 'otzar-scroll-pins-layer';
+                layers.append(highlightCanvas, ocrCanvas, pinsLayer);
+                pageDiv.appendChild(layers);
+
+                attachHighlighterEvents(highlightCanvas);
+                attachOcrSelectionEvents(ocrCanvas, null);
+                attachPinPlacementEvents(pageDiv, highlightCanvas);
+            }
+
+            const highlightCanvas = layers.querySelector('.otzar-scroll-highlight-layer');
+            const ocrCanvas = layers.querySelector('.otzar-scroll-ocr-layer');
+            const pinsLayer = layers.querySelector('.otzar-scroll-pins-layer');
+            for (const canvas of [highlightCanvas, ocrCanvas]) {
+                canvas.width = pdfCanvas.width;
+                canvas.height = pdfCanvas.height;
+                canvas.style.width = '100%';
+                canvas.style.height = '100%';
+                canvas.dataset.pageNumber = String(pageNumber);
+            }
+            drawHighlightsForSlot(pageNumber, highlightCanvas);
+            renderPinsForSlot(pageNumber, pinsLayer);
+            const highlightActive = state.activeTool === 'highlight';
+            highlightCanvas.style.pointerEvents = highlightActive ? 'auto' : 'none';
+            highlightCanvas.style.cursor = highlightActive ? 'crosshair' : 'default';
+            const ocrActive = state.activeTool === 'ocr';
+            ocrCanvas.style.pointerEvents = ocrActive ? 'auto' : 'none';
+            ocrCanvas.style.cursor = ocrActive ? 'crosshair' : 'default';
+            pageDiv.style.cursor = state.activeTool === 'note' ? 'copy' : 'default';
+        }
+
+        function updateReadingModeUI() {
+            const scrollMode = state.readingMode === 'scroll';
+            els.seferSpreadContainer.classList.toggle('hidden', scrollMode);
+            els.continuousScrollContainer.classList.toggle('hidden', !scrollMode);
+            els.btnToggleScroll.classList.toggle('active', scrollMode);
+            els.btnToggleScroll.setAttribute('aria-pressed', String(scrollMode));
+            if (scrollMode && state.pdfDoc) {
+                const viewer = initContinuousPdfViewer();
+                if (continuousPdfDocument !== state.pdfDoc) {
+                    continuousPdfDocument = state.pdfDoc;
+                    viewer.setDocument(state.pdfDoc);
+                } else {
+                    viewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                    viewer.currentPageNumber = state.currentPage;
+                }
+                els.edgeFlipLeft.classList.add('hidden');
+                els.edgeFlipRight.classList.add('hidden');
+            } else {
+                if (continuousPdfViewer && continuousPdfDocument) {
+                    continuousPdfViewer.setDocument(null);
+                    continuousPdfDocument = null;
+                }
+                els.edgeFlipLeft.classList.remove('hidden');
+                els.edgeFlipRight.classList.remove('hidden');
+            }
+        }
 
         async function renderSpread(turnDirection = null) {
             if (!state.pdfDoc) return;
+            if (state.readingMode === 'scroll') {
+                updateZoomControls();
+                if (continuousPdfViewer && continuousPdfDocument === state.pdfDoc) {
+                    continuousPdfViewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                    if (continuousPdfViewer.currentPageNumber !== state.currentPage) {
+                        continuousPdfViewer.currentPageNumber = state.currentPage;
+                    }
+                }
+                return;
+            }
             if (state.isRendering) {
                 pendingSpreadTurnDirection = turnDirection;
                 return;
