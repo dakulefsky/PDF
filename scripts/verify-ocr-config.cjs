@@ -1,0 +1,33 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const root = path.resolve(__dirname, '..');
+
+async function main() {
+  const html = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+  const prepare = await fs.readFile(path.join(root, 'scripts', 'prepare-offline-assets.cjs'), 'utf8');
+  const verify = await fs.readFile(path.join(root, 'scripts', 'verify-offline-assets.cjs'), 'utf8');
+  const benchmark = await fs.readFile(path.join(root, 'scripts', 'benchmark-ocr.cjs'), 'utf8');
+
+  for (const model of ['phist_v2', 'heocr_pointed', 'heb_rivok', 'DictaRashi']) {
+    assert.ok(prepare.includes(model + '.traineddata') || prepare.includes(model), 'model must be prepared: ' + model);
+    assert.ok(verify.includes(model), 'model must be initialized by offline verification: ' + model);
+  }
+  assert.match(html, /300\s*\/\s*72/);
+  assert.match(html, /16000000/);
+  assert.match(html, /hiDpiRawCanvas/);
+  assert.match(html, /scoreHebrewOcrCandidate/);
+  assert.match(html, /rival\.score > best\.score/);
+  assert.doesNotMatch(html, /\[\u05DA\u05DD\u05DF\u05E3\u05E5\]\(\[א-ת\]\).*ו/);
+  assert.doesNotMatch(html, /textord_heavy_nr:\s*['"]1['"]/);
+  assert.match(benchmark, /wordErrorRate/);
+  assert.match(benchmark, /corePath/);
+
+  console.log('OCR pipeline configuration checks passed.');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
