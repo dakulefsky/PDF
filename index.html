@@ -2678,13 +2678,12 @@
             if (!rawText) return '';
             let text = rawText;
 
-            const shouldClean = document.getElementById('chkCleanRosheiTeivos')?.checked ?? true;
+            // Never rewrite recognized Hebrew letters automatically: earlier heuristics
+            // converted final letters and Latin lookalikes into ו, corrupting valid words.
+            const shouldClean = document.getElementById('chkCleanRosheiTeivos')?.checked ?? false;
             if (shouldClean) {
                 text = text.replace(/([א-ת])(?:''|""|"|״)([א-ת])/g, '$1״$2');
                 text = text.replace(/([א-ת])'(?=\s|$|[.,:;])/g, '$1׳');
-                text = text.replace(/([א-ת])[|lI1]([א-ת])/g, '$1ו$2');
-                text = text.replace(/([א-ת])[ךםןףץ]([א-ת])/g, (m, a, b) => `${a}ו${b}`);
-                text = text.replace(/(?<=^|\s)[|lI](?=[א-ת])/g, 'ו');
             }
 
             return text
@@ -2725,12 +2724,19 @@
 
         async function renderHighDpiPdfCrop(pageNumber, cropRect, fallbackCanvas, logicalCanvas) {
             const pad = 24;
-            const pageAtOne = state.pdfDoc && pageNumber ? await state.pdfDoc.getPage(pageNumber) : null;
-            const baseViewport = pageAtOne ? pageAtOne.getViewport({ scale: 1 }) : null;
-            const pagePixelsAtOne = baseViewport ? baseViewport.width * baseViewport.height : 0;
-            const targetScale = baseViewport
-                ? Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, pagePixelsAtOne)))
-                : 300 / 72;
+            let pageAtOne = null;
+            let targetScale = 300 / 72;
+            if (state.pdfDoc && pageNumber) {
+                try {
+                    pageAtOne = await state.pdfDoc.getPage(pageNumber);
+                    const baseViewport = pageAtOne.getViewport({ scale: 1 });
+                    const pagePixelsAtOne = baseViewport.width * baseViewport.height;
+                    // Target 300 DPI while keeping the full-page render below 16 megapixels.
+                    targetScale = Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, pagePixelsAtOne)));
+                } catch (error) {
+                    console.warn('Could not inspect PDF page size for OCR:', error);
+                }
+            }
 
             if (state.pdfDoc && pageNumber) {
                 try {
