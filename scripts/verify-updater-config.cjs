@@ -10,9 +10,9 @@ async function main() {
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
 
   assert.ok(pkg.dependencies && pkg.dependencies['electron-updater'], 'electron-updater must be a production dependency');
-  assert.equal(pkg.publish?.[0]?.provider, 'github', 'electron-builder must publish to GitHub Releases');
-  assert.equal(pkg.publish?.[0]?.owner, 'dakulefsky');
-  assert.equal(pkg.publish?.[0]?.repo, 'PDF');
+  assert.equal(pkg.build?.publish?.[0]?.provider, 'github', 'electron-builder must publish to GitHub Releases');
+  assert.equal(pkg.build?.publish?.[0]?.owner, 'dakulefsky');
+  assert.equal(pkg.build?.publish?.[0]?.repo, 'PDF');
   assert.match(main, /Check for Updates/);
   assert.match(main, /autoUpdater\.checkForUpdates/);
   assert.match(main, /autoUpdater\.quitAndInstall/);
