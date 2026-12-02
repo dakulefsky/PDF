@@ -7,10 +7,23 @@ if (process.platform !== 'win32') {
 }
 
 const root = path.resolve(__dirname, '..');
-const executable = path.join(root, 'dist', 'win-unpacked', 'Otzar Seforim.exe');
+const unpackedDir = path.join(root, 'dist', 'win-unpacked');
+const executable = path.join(unpackedDir, 'Otzar Seforim.exe');
 if (!fs.existsSync(executable)) {
   throw new Error(`Packaged application not found: ${executable}`);
 }
+
+const updaterConfigPath = path.join(unpackedDir, 'resources', 'app-update.yml');
+if (!fs.existsSync(updaterConfigPath)) {
+  throw new Error('electron-builder did not generate resources/app-update.yml; in-app GitHub updates would not work.');
+}
+const updaterConfig = fs.readFileSync(updaterConfigPath, 'utf8');
+for (const expected of ['provider: github', 'owner: dakulefsky', 'repo: PDF']) {
+  if (!updaterConfig.includes(expected)) {
+    throw new Error('Packaged updater metadata is missing ' + expected + '.');
+  }
+}
+process.stdout.write('Packaged GitHub updater metadata verified.\\n');
 
 function runSmokeTest(label, args) {
   process.stdout.write(`Running packaged ${label}...\n`);
