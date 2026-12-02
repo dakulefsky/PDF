@@ -19,7 +19,8 @@ async function main() {
   assert.match(html, /hiDpiRawCanvas/);
   assert.match(html, /scoreHebrewOcrCandidate/);
   assert.match(html, /rival\.score > best\.score/);
-  assert.doesNotMatch(html, /\[\u05DA\u05DD\u05DF\u05E3\u05E5\]\(\[א-ת\]\).*ו/);
+  assert.equal(html.includes("text.replace(/([א-ת])[ךםןףץ]([א-ת])/g"), false, 'do not replace final letters with ו');
+  assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
   assert.doesNotMatch(html, /textord_heavy_nr:\s*['"]1['"]/);
   assert.match(benchmark, /wordErrorRate/);
   assert.match(benchmark, /corePath/);
