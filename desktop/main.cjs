@@ -405,7 +405,8 @@ function createWindow() {
           const startupPdf = process.argv.find((arg) => /\.pdf$/i.test(arg));
           if (!startupPdf) throw new Error('The packaged PDF launch test did not receive a PDF path.');
           // Wait until the renderer has registered its native file-open listener before sending the PDF.
-          await openPdfPath(path.resolve(startupPdf));
+          const openResult = await openPdfPath(path.resolve(startupPdf), { force: true });
+          if (!openResult?.sent) throw new Error('The packaged file-open request was not dispatched: ' + JSON.stringify(openResult));
           const expectedTitle = path.basename(startupPdf).replace(/\.pdf$/i, '');
           const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
             const deadline = Date.now() + 20000;
@@ -713,15 +714,16 @@ async function choosePdf() {
   for (const filePath of result.filePaths) await openPdfPath(filePath);
 }
 
-async function openPdfPath(filePath) {
+async function openPdfPath(filePath, options = {}) {
+  const force = options.force === true;
   const normalizedPath = path.resolve(filePath);
   if (pendingPdfPath && path.resolve(pendingPdfPath) === normalizedPath) {
     pendingPdfPath = null;
   }
-  if (openingPdfPath === normalizedPath) return;
-  if (!mainWindow || openingPdf || mainWindow.webContents.isLoading()) {
+  if (openingPdfPath === normalizedPath) return { duplicate: true };
+  if (!mainWindow || openingPdf || (!force && mainWindow.webContents.isLoading())) {
     pendingPdfPath = filePath;
-    return;
+    return { queued: true, loading: Boolean(mainWindow?.webContents.isLoading()), openingPdf };
   }
   openingPdf = true;
   openingPdfPath = normalizedPath;
@@ -731,8 +733,10 @@ async function openPdfPath(filePath) {
       name: path.basename(filePath),
       bytes: new Uint8Array(data)
     });
+    return { sent: true, path: normalizedPath };
   } catch (error) {
-    dialog.showErrorBox('Could not open PDF', error.message || String(error));
+    if (!smokeTest) dialog.showErrorBox('Could not open PDF', error.message || String(error));
+    return { error: error.message || String(error) };
   } finally {
     openingPdf = false;
     openingPdfPath = null;
