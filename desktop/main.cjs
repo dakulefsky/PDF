@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require('e
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
+const { autoUpdater } = require('electron-updater');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
 const ASSET_SERVER_PORT = 49173;
@@ -52,6 +53,7 @@ if (!gotLock) {
       await startAssetServer();
       createWindow();
       createMenu();
+      configureAutoUpdates();
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -436,6 +438,66 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
+
+let updateCheckRunning = false;
+
+function configureAutoUpdates() {
+  if (!app.isPackaged || smokeTest) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (info) => {
+    if (mainWindow) dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Otzar Seforim update',
+      message: `Version ${info.version} is available. It is downloading in the background.`
+    });
+  });
+  autoUpdater.on('update-not-available', () => {
+    if (mainWindow) dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'No updates available',
+      message: `You are using the latest version (${app.getVersion()}).`
+    });
+  });
+  autoUpdater.on('error', (error) => {
+    if (mainWindow) dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Could not check for updates',
+      message: 'GitHub could not be reached or the update could not be verified.',
+      detail: error.message || String(error)
+    });
+  });
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (!mainWindow) return;
+    const choice = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Update ready',
+      message: `Otzar Seforim ${info.version} has been downloaded.`,
+      detail: 'Restart the app now to install the update. Your study data and PDFs will be kept.',
+      buttons: ['Restart and Install', 'Later'],
+      defaultId: 0,
+      cancelId: 1
+    });
+    if (choice.response === 0) autoUpdater.quitAndInstall();
+  });
+}
+
+async function checkForAppUpdates() {
+  if (!app.isPackaged) {
+    if (mainWindow) dialog.showMessageBox(mainWindow, { message: 'Updates are available in the installed Windows version.' });
+    return;
+  }
+  if (updateCheckRunning) return;
+  updateCheckRunning = true;
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    if (mainWindow) dialog.showErrorBox('Update check failed', error.message || String(error));
+  } finally {
+    updateCheckRunning = false;
+  }
+}
+
 function createMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {
@@ -464,7 +526,11 @@ function createMenu() {
     },
     {
       label: 'Help',
-      submenu: [{ label: 'Open project on GitHub', click: () => shell.openExternal('https://github.com/dakulefsky/PDF') }]
+      submenu: [
+        { label: 'Check for Updates…', click: checkForAppUpdates },
+        { type: 'separator' },
+        { label: 'Open project on GitHub', click: () => shell.openExternal('https://github.com/dakulefsky/PDF') }
+      ]
     }
   ]));
 }
