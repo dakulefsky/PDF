@@ -65,6 +65,7 @@ async function main() {
   assert.match(nativeProgram, /OneOcrApi\.Recognize/);
   assert.match(main, /desktop:windows-ocr/);
   assert.match(main, /OtzarWindowsOcr\.exe/);
+  assert.match(main, /failOneOcrRequests\(new Error\('OneOCR helper restarted after a request timed out\.'\)\)/);
   assert.match(preload, /windowsOcr\(pngBytes\)/);
   assert.match(workflow, /prepare:native-ocr/);
   assert.match(benchmark, /wordErrorRate/);
