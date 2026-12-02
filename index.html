@@ -4715,8 +4715,8 @@
                 renderSpread();
             });
 
-            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.10));
-            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.10));
+            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.05));
+            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.05));
             els.zoomSlider?.addEventListener('input', (e) => {
                 schedulePinchSettleRender(Number(e.target.value) / 100);
             });
@@ -5493,10 +5493,10 @@
                     els.btnFitPage.click();
                 } else if (e.key === '=' || e.key === '+') {
                     e.preventDefault();
-                    setZoom(state.zoom + 0.10);
+                    setZoom(state.zoom + 0.05);
                 } else if (e.key === '-') {
                     e.preventDefault();
-                    setZoom(state.zoom - 0.10);
+                    setZoom(state.zoom - 0.05);
                 } else if (e.key === 'Escape') {
                     setTool('read');
                     els.pinNoteModal.classList.add('hidden');
