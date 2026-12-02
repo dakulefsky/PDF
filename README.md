@@ -16,7 +16,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 - Native Windows File → Open Sefer (Ctrl+O), PDF file association, and opening PDFs from Windows Explorer
 - Annotated PNG/PDF, Ha'aros Markdown, study-data JSON, and standalone HTML exports use a native Windows Save As dialog
 
-The installer packages HeOCR P-hist v1.1 for historical unpointed Hebrew print (Apache-2.0, SHA-256 verified), the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and DictaRashi for Rashi script (CC BY-NC 4.0). The desktop Hybrid mode first uses a valid embedded PDF text layer, then runs HeOCR P-hist v1.1; Rivok and DictaRashi remain separately selectable. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
+The installer packages HeOCR P-hist v1.1 for historical unpointed Hebrew print and HeOCR Pointed v1.0 for vowelled print (both Apache-2.0, SHA-256 verified), the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and DictaRashi for Rashi script (CC BY-NC 4.0). The desktop Hybrid mode first uses a valid embedded PDF text layer, then runs HeOCR P-hist v1.1; Rivok and DictaRashi remain separately selectable. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
 
 ### Build on Windows
 
@@ -52,6 +52,7 @@ The browser version remains available at [dakulefsky.github.io/PDF](https://daku
 ## OCR model credits
 
 - HeOCR P-hist v1.1 historical Hebrew print model: [HeOCR/heocr-p-hist-measured](https://huggingface.co/HeOCR/heocr-p-hist-measured), Apache-2.0
+- HeOCR Pointed v1.0 vowelled Hebrew print model: [HeOCR/heocr-pointed-measured](https://huggingface.co/HeOCR/heocr-pointed-measured), Apache-2.0
 - Standard Hebrew model: `@tesseract.js-data/heb`
 - Rivok Hebrew OCR v2.0: [RivoksLab/tesseract-heb-rivok](https://github.com/RivoksLab/tesseract-heb-rivok), Apache-2.0
 - Rashi-script OCR: **DictaRashi**, © Ometz Shmidman, Yonah Taurog, Aryeh Sanders, Shlomo Bluth, Moshe Koppel, Joshua Geudalia, and Avi Shmidman. The model is bundled unchanged from [Dicta-Israel-Center-for-Text-Analysis/dicta_ocr](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Commercial use requires permission from the model authors.
