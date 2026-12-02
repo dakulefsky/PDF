@@ -1245,6 +1245,8 @@
             seferTitle: '',
             textIndexFingerprint: null,
             textIndexVersion: 0,
+            pdfOcrProfile: null,
+            pdfOcrProfilePromise: null,
             totalPages: 1,
             currentPage: 1,
             previousJumpPage: null,
@@ -1586,6 +1588,92 @@
             }
         }
 
+        async function detectPdfTypographyProfile(pdfDoc) {
+            const fallback = {
+                modelKey: 'heocr_phist',
+                reason: 'No reliable embedded typography metadata; use the historical Hebrew model',
+                confidence: 'fallback',
+                fontNames: []
+            };
+            if (!pdfDoc) return fallback;
+
+            try {
+                const metadata = await pdfDoc.getMetadata().catch(() => null);
+                const info = metadata?.info || {};
+                const xmp = metadata?.metadata;
+                const xmpValues = xmp && typeof xmp.getAll === 'function' ? xmp.getAll() : {};
+                const metadataText = [
+                    info.Title, info.Subject, info.Author, info.Creator, info.Producer, info.Keywords,
+                    ...Object.values(xmpValues || {}).flat(Infinity)
+                ].filter(value => typeof value === 'string').join(' ').toLowerCase();
+
+                const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(metadataText);
+                const explicitPointed = /pointed|vowelled|vocalized|nikud|ניקוד|מנוקד/.test(metadataText);
+                const fontHebrewCounts = new Map();
+                let sampleHebrew = 0;
+                let sampleMarks = 0;
+
+                // Inspect a few real PDF text runs. PDF.js exposes the actual embedded font
+                // objects here; this is stronger evidence than a filename or guessed book title.
+                const samplePages = Math.min(4, Number(pdfDoc.numPages) || 0);
+                for (let pageNumber = 1; pageNumber <= samplePages; pageNumber++) {
+                    const page = await pdfDoc.getPage(pageNumber);
+                    const content = await page.getTextContent();
+                    for (const item of content.items || []) {
+                        const value = String(item.str || '');
+                        const hebrewCount = (value.match(/[\u05D0-\u05EA]/g) || []).length;
+                        if (!hebrewCount) continue;
+                        sampleHebrew += hebrewCount;
+                        sampleMarks += (value.match(/[\u0591-\u05C7]/g) || []).length;
+
+                        let fontLabel = String(item.fontName || '');
+                        try {
+                            const font = item.fontName && page.commonObjs ? page.commonObjs.get(item.fontName) : null;
+                            fontLabel += ' ' + String(font?.name || '') + ' ' + String(font?.fontFamily || '') + ' ' + String(font?.loadedName || '');
+                        } catch (error) {
+                            // A font may not be available in the shared object cache yet.
+                        }
+                        const normalizedFont = fontLabel.replace(/^[^\s]+\s*/, '').toLowerCase();
+                        const previous = fontHebrewCounts.get(normalizedFont) || 0;
+                        fontHebrewCounts.set(normalizedFont, previous + hebrewCount);
+                    }
+                }
+
+                const fontNames = [...fontHebrewCounts.entries()]
+                    .filter(([, count]) => count >= 4)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([name]) => name)
+                    .filter(Boolean);
+                const fontText = fontNames.join(' ');
+                const rashiFont = /rashi|rashiscript|כתב.?רש/.test(fontText);
+                const rashiSignal = explicitRashi || rashiFont;
+
+                if (rashiSignal) {
+                    return {
+                        modelKey: 'heb_rashi',
+                        reason: explicitRashi ? 'PDF document metadata identifies Rashi script' : 'Embedded PDF font identifies Rashi script',
+                        confidence: 'high',
+                        fontNames
+                    };
+                }
+
+                const pointedRatio = sampleHebrew ? sampleMarks / sampleHebrew : 0;
+                if (explicitPointed || (sampleHebrew >= 40 && pointedRatio >= 0.035)) {
+                    return {
+                        modelKey: 'heocr_pointed',
+                        reason: explicitPointed ? 'PDF metadata identifies pointed Hebrew' : 'Embedded text contains substantial Hebrew vowel marks',
+                        confidence: explicitPointed ? 'high' : 'medium',
+                        fontNames
+                    };
+                }
+
+                return { ...fallback, fontNames };
+            } catch (error) {
+                console.info('Could not inspect PDF typography metadata; using the default Hebrew OCR model.', error);
+                return fallback;
+            }
+        }
+
         // =========================================================================
         // 4. PDF LOADING & RENDERING ENGINE
         // =========================================================================
@@ -1603,6 +1691,8 @@
                 const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions });
                 state.pdfDoc = await loadingTask.promise;
                 state.totalPages = state.pdfDoc.numPages;
+                state.pdfOcrProfile = null;
+                state.pdfOcrProfilePromise = detectPdfTypographyProfile(state.pdfDoc);
                 const currentTextIndexFingerprint = state.pdfDoc.fingerprints?.[0] || null;
                 state.textIndexFingerprint = null;
                 state.textIndexVersion = 0;
@@ -3449,7 +3539,15 @@
                 }
 
                 const isHybrid = selectedOcrEngine === 'otzaria_hybrid';
-                const primaryModel = isHybrid ? (window.desktopAPI ? 'heocr_phist' : 'heb_best') : selectedOcrEngine;
+                let detectedTypography = state.pdfOcrProfile;
+                if (isHybrid && state.pdfOcrProfilePromise) {
+                    statusSub.textContent = 'Checking embedded PDF font and document metadata...';
+                    detectedTypography = await state.pdfOcrProfilePromise;
+                    state.pdfOcrProfile = detectedTypography;
+                }
+                const primaryModel = isHybrid
+                    ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_phist' : 'heb_best'))
+                    : selectedOcrEngine;
                 let windowsCandidate = null;
                 if (isHybrid && window.desktopAPI && typeof window.desktopAPI.windowsOcr === 'function') {
                     try {
@@ -3531,6 +3629,7 @@
                 const primaryInput = ['heocr_phist', 'heocr_pointed'].includes(primaryModel)
                     ? hiDpiRawCanvas
                     : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
+                if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
                 let best = await runPageModel(primaryModel, primaryInput);
 
                 if (isHybrid && window.desktopAPI && best.score < 78) {
