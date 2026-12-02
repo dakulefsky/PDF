@@ -12,7 +12,8 @@
     "verify:offline-assets": "node scripts/verify-offline-assets.cjs",
     "smoke:desktop": "electron . --smoke-test && electron . --smoke-test-persist",
     "smoke:packaged": "node scripts/smoke-packaged.cjs",
-    "benchmark:ocr": "node scripts/benchmark-ocr.cjs"
+    "benchmark:ocr": "node scripts/benchmark-ocr.cjs",
+    "verify:updater": "node scripts/verify-updater-config.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",
