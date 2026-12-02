@@ -3440,7 +3440,7 @@
             if (!state.pdfDoc) return;
             try {
                 const page = await state.pdfDoc.getPage(state.currentPage);
-                const baseScale = state.spreadMode === 2 ? 0.85 : 1.05;
+                const baseScale = state.readingMode === 'scroll' ? 1.15 : (state.spreadMode === 2 ? 0.85 : 1.05);
                 const unscaledViewport = page.getViewport({ scale: baseScale });
                 const availableHeight = Math.max(400, els.bookViewport.clientHeight - 48);
                 const idealZoom = availableHeight / unscaledViewport.height;
@@ -3454,9 +3454,9 @@
             if (!state.pdfDoc) return;
             try {
                 const page = await state.pdfDoc.getPage(state.currentPage);
-                const baseScale = state.spreadMode === 2 ? 0.85 : 1.05;
+                const baseScale = state.readingMode === 'scroll' ? 1.15 : (state.spreadMode === 2 ? 0.85 : 1.05);
                 const unscaledViewport = page.getViewport({ scale: baseScale });
-                const spreadFactor = state.spreadMode === 2 ? 2.04 : 1.0;
+                const spreadFactor = state.readingMode === 'scroll' ? 1.0 : (state.spreadMode === 2 ? 2.04 : 1.0);
                 const availableWidth = Math.max(360, els.bookViewport.clientWidth - 64);
                 const idealZoom = availableWidth / (unscaledViewport.width * spreadFactor);
                 setZoom(idealZoom);
