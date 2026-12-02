@@ -3171,7 +3171,8 @@
                 const longRule = (componentHeight > height * 0.25 && componentWidth <= Math.max(6, width * 0.01))
                     || componentHeight > height * 0.6;
                 const speck = componentWidth * componentHeight <= 4 && pixels <= 2;
-                if (longRule || speck || componentHeight < 3) continue;
+                const largeBlob = pixels > total * 0.001;
+                if (longRule || speck || largeBlob || componentHeight < 3) continue;
 
                 componentHeights.push(componentHeight);
                 if ((minX + maxX) / 2 < gutterX) leftComponents++;
