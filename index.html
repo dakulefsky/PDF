@@ -2592,7 +2592,7 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
-        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_phist', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
