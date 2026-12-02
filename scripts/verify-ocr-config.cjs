@@ -15,6 +15,13 @@ async function main() {
   const preload = await fs.readFile(path.join(root, 'desktop', 'preload.cjs'), 'utf8');
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
 
+  // The old roshei teivos / Aramaic lexicon feature is intentionally removed.
+  for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'ראשי תיבות', 'Roshei Teivos']) {
+    assert.equal(html.includes(removed), false, 'removed roshei teivos feature must not return: ' + removed);
+  }
+  assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
+  assert.match(html, /grid-cols-3 gap-1/);
+
   for (const model of ['phist_v2', 'heocr_pointed', 'heb_rivok', 'DictaRashi']) {
     assert.ok(prepare.includes(model + '.traineddata') || prepare.includes(model), 'model must be prepared: ' + model);
     assert.ok(verify.includes(model), 'model must be initialized by offline verification: ' + model);
