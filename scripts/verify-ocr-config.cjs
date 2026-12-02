@@ -18,6 +18,11 @@ async function main() {
   assert.match(html, /16000000/);
   assert.match(html, /hiDpiRawCanvas/);
   assert.match(html, /scoreHebrewOcrCandidate/);
+  assert.match(html, /detectHebrewOcrColumns/);
+  assert.match(html, /right column/);
+  assert.match(html, /left column/);
+  assert.match(html, /runPageModel/);
+  assert.match(html, /Reading .*column/);
   assert.match(html, /rival\.score > best\.score/);
   assert.equal(html.includes("text.replace(/([א-ת])[ךםןףץ]([א-ת])/g"), false, 'do not replace final letters with ו');
   assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
