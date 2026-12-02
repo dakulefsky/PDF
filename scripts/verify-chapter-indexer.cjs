@@ -8,6 +8,7 @@ async function main() {
   assert.equal(isCandidate('פרק ראשון'), true);
   assert.equal(isCandidate('סימן א׳'), true);
   assert.equal(isCandidate('Chapter IV'), true);
+  assert.equal(isCandidate('א. יסודות'), true);
   assert.equal(isCandidate('בפרק זה נבאר את הדברים'), false);
   assert.equal(normalize('  פֶּרֶק   א׳  '), 'פרק א');
 
@@ -15,10 +16,11 @@ async function main() {
     1: [item('ספר לדוגמה', 30, 760, 9), item('פרק ראשון', 170, 690, 20), item('כאן בפרק זה נבאר', 40, 600, 10)],
     2: [item('ספר לדוגמה', 30, 760, 9), item('סימן ב', 180, 680, 18)],
     3: [],
-    4: [item('ספר לדוגמה', 30, 760, 9), item('הערות', 100, 500, 10)]
+    4: [item('ספר לדוגמה', 30, 760, 9), item('א. יסודות', 180, 690, 18)],
+    5: [item('ספר לדוגמה', 30, 760, 9), item('הערות', 100, 500, 10)]
   };
   const pdf = {
-    numPages: 4,
+    numPages: 5,
     getOutline: async () => null,
     getPage: async n => ({
       getTextContent: async () => ({ items: pages[n] }),
@@ -27,7 +29,7 @@ async function main() {
   };
   const result = await build(pdf);
   assert.equal(result.source, 'detected-text');
-  assert.deepEqual(result.entries.map(x => [x.title, x.page]), [['פרק ראשון', 1], ['סימן ב', 2]]);
+  assert.deepEqual(result.entries.map(x => [x.title, x.page]), [['פרק ראשון', 1], ['סימן ב', 2], ['א. יסודות', 4]]);
   assert.equal(result.scannedPages, 1);
 
   const outlined = {
