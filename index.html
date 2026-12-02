@@ -1029,7 +1029,6 @@
 
                 <!-- Hidden advanced controls -->
                 <div class="hidden">
-                    <input id="chkCleanRosheiTeivos" type="checkbox" checked />
                     <input id="customTrainedDataInput" type="file" accept=".traineddata" />
                     <button id="btnRerunOcr"></button>
                     <div id="ocrCropPreviewBox"><img id="ocrCropPreviewImg" alt="" /></div>
@@ -1461,7 +1460,7 @@
             }
         }
 
-        async function savePageIndexRecord(seferId, seferTitle, pageNum, text) {
+        async function savePageIndexRecord(seferId, seferTitle, pageNum, text, source = 'pdf-text-layer') {
             try {
                 const db = await openDatabase();
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
@@ -1470,7 +1469,9 @@
                     seferId,
                     seferTitle,
                     pageNum,
-                    text
+                    text,
+                    source,
+                    indexedAt: Date.now()
                 });
             } catch (e) {}
         }
@@ -2430,7 +2431,8 @@
             });
         }
 
-        // Background Full-Text Sefer Indexer
+        // Background full-document indexer: prefer real, selectable PDF text.
+        // Scanned pages are recorded as empty instead of indexing corrupt hidden OCR layers.
         let currentIndexingJobId = 0;
 
         async function indexActiveSeferInBackground() {
@@ -2439,29 +2441,43 @@
             const targetSeferId = state.seferId;
             const targetSeferTitle = state.seferTitle;
             const targetPdfDoc = state.pdfDoc;
+            const maxToIndex = state.totalPages;
+            let pagesWithText = 0;
 
             els.indexProgressWrapper.classList.remove('hidden');
-            const maxToIndex = Math.min(state.totalPages, 150);
-
             for (let p = 1; p <= maxToIndex; p++) {
                 if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                let pageText = '';
                 try {
                     const page = await targetPdfDoc.getPage(p);
                     const content = await page.getTextContent();
-                    const pageText = content.items.map(it => it.str).join(' ');
+                    const rawText = content.items.map(it => it.str || '').join(' ');
+                    if (isUsableEmbeddedPdfText(rawText)) {
+                        pageText = cleanHebrewSeforimText(rawText);
+                        pagesWithText++;
+                    }
+                    if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                    await savePageIndexRecord(
+                        targetSeferId,
+                        targetSeferTitle,
+                        p,
+                        pageText,
+                        pageText ? 'pdf-text-layer' : 'no-usable-text-layer'
+                    );
+                } catch (error) {
+                    if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error');
+                }
 
-                    if (jobId !== currentIndexingJobId) return;
-                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, pageText);
-
-                    const pct = Math.round((p / maxToIndex) * 100);
-                    els.indexProgressBar.style.width = `${pct}%`;
-                    els.indexStatusLabel.textContent = `Indexing ${p}/${maxToIndex}...`;
-                } catch (e) {}
+                const pct = Math.round((p / maxToIndex) * 100);
+                els.indexProgressBar.style.width = `${pct}%`;
+                els.indexStatusLabel.textContent = `Reading embedded text ${p}/${maxToIndex}...`;
+                if (p % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
             }
 
             if (jobId === currentIndexingJobId) {
-                els.indexStatusLabel.textContent = `Indexed (${maxToIndex} p.)`;
-                setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 1000);
+                els.indexStatusLabel.textContent = `${pagesWithText}/${maxToIndex} pages have selectable PDF text; scanned pages use OCR when needed.`;
+                setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 2600);
             }
         }
 
@@ -2552,16 +2568,9 @@
 
         function cleanHebrewSeforimText(rawText) {
             if (!rawText) return '';
-            let text = rawText;
+            const text = String(rawText);
 
-            // Never rewrite recognized Hebrew letters automatically: earlier heuristics
-            // converted final letters and Latin lookalikes into ו, corrupting valid words.
-            const shouldClean = document.getElementById('chkCleanRosheiTeivos')?.checked ?? false;
-            if (shouldClean) {
-                text = text.replace(/([א-ת])(?:''|""|"|״)([א-ת])/g, '$1״$2');
-                text = text.replace(/([א-ת])'(?=\s|$|[.,:;])/g, '$1׳');
-            }
-
+            // Preserve the recognized source text; only normalize whitespace.
             return text
                 .split('\n')
                 .map(line => line.replace(/\s+/g, ' ').trim())
@@ -2599,11 +2608,26 @@
         }
 
         function isValidHebrewTextLayer(str) {
-            if (!str || str.trim().length < 2) return false;
-            const hebrewMatches = str.match(/[\u0590-\u05FF]/g) || [];
-            const nonSpace = str.replace(/\s+/g, '');
-            if (hebrewMatches.length === 0) return false;
-            return (hebrewMatches.length / Math.max(1, nonSpace.length)) >= 0.35;
+            if (!str) return false;
+            const compact = String(str).replace(/\s+/g, '');
+            if (compact.length < 4) return false;
+            const hebrewMatches = compact.match(/[\u0590-\u05FF]/g) || [];
+            const replacementChars = (compact.match(/\uFFFD/g) || []).length;
+            return hebrewMatches.length >= 2
+                && (hebrewMatches.length / compact.length) >= 0.35
+                && (replacementChars / compact.length) < 0.01;
+        }
+
+        function isUsableEmbeddedPdfText(str) {
+            const value = String(str || '').trim();
+            const compact = value.replace(/\s+/g, '');
+            if (compact.length < 12) return false;
+            const words = value.split(/\s+/).filter(Boolean);
+            const letters = compact.match(/[A-Za-z\u0590-\u05FF]/g) || [];
+            const replacementChars = (compact.match(/\uFFFD/g) || []).length;
+            return words.length >= 3
+                && (letters.length / compact.length) >= 0.55
+                && (replacementChars / compact.length) < 0.01;
         }
 
         function reverseVisualHebrewLine(str) {
@@ -4373,7 +4397,7 @@
                 if (!state.pdfDoc) return;
                 const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
                 if (text && state.seferId) {
-                    await savePageIndexRecord(state.seferId, state.seferTitle, state.currentPage, text);
+                    await savePageIndexRecord(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
                     showToast(`Indexed ${pageToDafLabel(state.currentPage)} via Hebrew OCR`);
                 }
             });
