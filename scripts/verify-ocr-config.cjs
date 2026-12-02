@@ -133,6 +133,8 @@ async function main() {
   assert.match(html, /continuousPdfViewer\.currentScale = Math\.max/);
   assert.match(html, /continuousPageSaveTimer/);
   assert.match(html, /detectHebrewOcrColumns/);
+  assert.ok(html.includes("nativeParts.filter(Boolean).join('\\n\\n')"), 'OneOCR column results must be separated by real line breaks');
+  assert.equal(html.includes("nativeParts.filter(Boolean).join('\\\\n\\\\n')"), false, 'OneOCR columns must not contain literal backslash-n text');
   assert.match(html, /function hasReliableTwoColumnComponents/);
   assert.match(html, /hasReliableTwoColumnComponents\(gray, width, height, threshold, cut\)/);
   assert.match(html, /right column/);
