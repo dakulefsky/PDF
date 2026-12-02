@@ -88,6 +88,7 @@ async function main() {
   assert.match(html, /const preserveOcr = source !== 'pdf-text-layer' && source !== 'ocr'/);
   assert.match(html, /preserveOcrFingerprint/);
   assert.match(html, /clearPageIndexRecordsForSefer\(targetSeferId, targetFingerprint\)/);
+  assert.match(html, /savePageIndexRecord\(state\.seferId, state\.seferTitle, targetPage, txt, 'ocr'\)/);
   assert.match(html, /indexVersion: 2/);
   assert.match(html, /const maxToIndex = state\.totalPages/);
   assert.match(html, /'no-usable-text-layer'/);
