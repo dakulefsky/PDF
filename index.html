@@ -1040,11 +1040,11 @@
                 </button>
             </div>
 
-            <!-- OCR engines: standard Hebrew, improved old-print model, and Rashi script -->
+            <!-- OCR engines: automatic old-print recognition, pointed print, Rivok, and Rashi script -->
             <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
                 <div class="seg-pill-group ocr-engine-group">
                     <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
-                        כתב רגיל (Hybrid)
+                        אוטומטי (HeOCR + בדיקת איכות)
                     </button>
                     <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">
                         עברית רגילה (Standard)
@@ -2694,6 +2694,29 @@
                 .join('\n');
         }
 
+        function scoreHebrewOcrCandidate(text, confidence = 0) {
+            const value = String(text || '').trim();
+            if (!value) return 0;
+            const compact = value.replace(/\\s/g, '');
+            const hebrew = (compact.match(/[\\u05D0-\\u05EA]/g) || []).length;
+            const marks = (compact.match(/[\\u0591-\\u05C7]/g) || []).length;
+            const lettersAndMarks = hebrew + marks;
+            const hebrewRatio = lettersAndMarks / Math.max(1, compact.length);
+            const words = value.split(/\\s+/).filter(Boolean);
+            const plausibleWords = words.filter(word => /[\\u05D0-\\u05EA]/.test(word) && word.length <= 18).length;
+            const wordRatio = plausibleWords / Math.max(1, words.length);
+            const punctuationNoise = (compact.match(/[A-Za-z@#$%^*_+=<>~]/g) || []).length;
+            const noiseRatio = punctuationNoise / Math.max(1, compact.length);
+            // Tesseract confidence is only one signal; Hebrew density and plausible word shapes matter too.
+            return Math.max(0, Math.min(100,
+                Number(confidence || 0) * 0.62 +
+                hebrewRatio * 22 +
+                wordRatio * 16 -
+                noiseRatio * 35 +
+                Math.min(4, words.length / 20)
+            ));
+        }
+
         function isValidHebrewTextLayer(str) {
             if (!str || str.trim().length < 2) return false;
             const hebrewMatches = str.match(/[\u0590-\u05FF]/g) || [];
@@ -2709,12 +2732,17 @@
         }
 
         async function renderHighDpiPdfCrop(pageNumber, cropRect, fallbackCanvas, logicalCanvas) {
-            const targetScale = 3.2;
             const pad = 24;
+            const pageAtOne = state.pdfDoc && pageNumber ? await state.pdfDoc.getPage(pageNumber) : null;
+            const baseViewport = pageAtOne ? pageAtOne.getViewport({ scale: 1 }) : null;
+            const pagePixelsAtOne = baseViewport ? baseViewport.width * baseViewport.height : 0;
+            const targetScale = baseViewport
+                ? Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, pagePixelsAtOne)))
+                : 300 / 72;
 
             if (state.pdfDoc && pageNumber) {
                 try {
-                    const page = await state.pdfDoc.getPage(pageNumber);
+                    const page = pageAtOne || await state.pdfDoc.getPage(pageNumber);
                     const hiViewport = page.getViewport({ scale: targetScale });
 
                     const normW = (logicalCanvas && logicalCanvas.width) ? logicalCanvas.width : fallbackCanvas.width;
@@ -3005,27 +3033,47 @@
                     }
                 }
 
-                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? (window.desktopAPI ? 'heocr_phist' : 'heb_best') : selectedOcrEngine;
-                const modelMeta = OPEN_SOURCE_OCR_MODELS[modelToLoad] || OPEN_SOURCE_OCR_MODELS.heb_best;
-                statusSub.textContent = `Running ${modelMeta.label} at 300 DPI...`;
+                const isHybrid = selectedOcrEngine === 'otzaria_hybrid';
+                const primaryModel = isHybrid ? (window.desktopAPI ? 'heocr_phist' : 'heb_best') : selectedOcrEngine;
+                const runModel = async (modelKey, inputCanvas) => {
+                    const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
+                    statusSub.textContent = `Running ${meta.label} — high-resolution scan...`;
+                    const worker = await getOrCreateSeforimTesseractWorker(modelKey);
+                    await worker.setParameters({
+                        // Full page layout analysis for a whole page; a single text block for a selected region.
+                        tessedit_pageseg_mode: cropRect ? '6' : '3',
+                        preserve_interword_spaces: '1',
+                        user_defined_dpi: '300',
+                        textord_heavy_nr: '1',
+                        classify_enable_learning: '0'
+                    });
+                    const result = await worker.recognize(inputCanvas);
+                    const text = cleanHebrewSeforimText(result.data.text || '');
+                    return { modelKey, meta, data: result.data, text, score: scoreHebrewOcrCandidate(text, result.data.confidence) };
+                };
 
-                const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
-                await worker.setParameters({
-                    tessedit_pageseg_mode: ['heocr_phist', 'heocr_pointed'].includes(modelToLoad) ? '3' : '6',
-                    preserve_interword_spaces: '1',
-                    user_defined_dpi: '300'
-                });
+                const primaryInput = ['heocr_phist', 'heocr_pointed'].includes(primaryModel)
+                    ? hiDpiRawCanvas
+                    : preprocessSeforimCanvas(hiDpiRawCanvas, 'soft');
+                let best = await runModel(primaryModel, primaryInput);
 
-                const ocrInput = ['heocr_phist', 'heocr_pointed'].includes(modelToLoad) ? hiDpiRawCanvas : processedCanvas;
-                const { data } = await worker.recognize(ocrInput);
-                const cleaned = cleanHebrewSeforimText(data.text || '');
+                // Hybrid mode only spends time on a second engine when the first result looks weak.
+                // This gives difficult/dirty scans a genuine alternative without doubling every OCR run.
+                if (isHybrid && window.desktopAPI && best.score < 78) {
+                    statusSub.textContent = 'Checking a second OCR engine because the first result is uncertain...';
+                    const rival = await runModel('heb_rivok', preprocessSeforimCanvas(hiDpiRawCanvas, 'soft'));
+                    if (rival.score > best.score) best = rival;
+                }
 
                 progressBar.style.width = '100%';
-                const conf = data.confidence ? ` (${Math.round(data.confidence)}% conf)` : '';
-                statusSub.textContent = `Completed — ${modelMeta.label}${conf}`;
-                ocrTextarea.value = cleaned || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף פילטר.';
+                const conf = Number.isFinite(best.data.confidence) ? ` (${Math.round(best.data.confidence)}% engine confidence)` : '';
+                const qualityNote = best.score < 62
+                    ? ' — low-confidence scan; try a tighter crop or another model'
+                    : best.score < 78 ? ' — review the result carefully' : '';
+                statusSub.textContent = `Completed — ${best.meta.label}${conf}${qualityNote}`;
+                ocrTextarea.value = best.text || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף מנוע.';
                 setTimeout(() => progressWrap.classList.add('hidden'), 500);
-                return cleaned;
+                return best.text;
             } catch (err) {
                 console.error('OCR Error:', err);
                 statusSub.textContent = window.desktopAPI ? 'Offline OCR failed — check the bundled model files' : 'OCR failed — check connection or load local .traineddata';
