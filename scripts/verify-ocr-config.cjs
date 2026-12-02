@@ -115,7 +115,7 @@ async function main() {
   assert.match(html, /detectPdfTypographyProfile/);
   assert.match(html, /pdfDoc\.getMetadata\(\)/);
   assert.match(html, /page\.commonObjs\.get/);
-  assert.match(html, /modelKey: 'heb_rashi'/);
+  assert.match(html, /modelKey: mixedScript \? 'heb_combined' : 'heb_rashi'/);
   assert.match(html, /modelKey: 'heocr_pointed'/);
   assert.match(html, /Embedded PDF font identifies Rashi script/);
   assert.match(html, /Embedded PDF fonts identify both Rashi and standard Hebrew/);
