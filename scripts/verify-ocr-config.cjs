@@ -40,6 +40,8 @@ async function main() {
   assert.equal(html.includes("text.replace(/([א-ת])[ךםןףץ]([א-ת])/g"), false, 'do not replace final letters with ו');
   assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
   assert.doesNotMatch(html, /textord_heavy_nr:\s*['"]1['"]/);
+  assert.match(nativeOcr, /MaxPixels = 16_000_000/);
+  assert.ok(nativeOcr.includes('(long)w * h > MaxPixels'), 'native OCR must cap decoded pixel count');
   assert.match(nativeOcr, /oneocr\.dll/);
   assert.match(nativeOcr, /oneocr\.onemodel/);
   assert.match(nativeOcr, /RunOcrPipeline/);
