@@ -72,6 +72,8 @@ async function main() {
   assert.match(html, /id="zoomSlider"[^>]*max="600"/);
   assert.match(html, /Math\.min\(6, Math\.max\(0\.5/);
   assert.match(html, /function isUsableEmbeddedPdfText/);
+  assert.match(html, /function waitForIndexedDbTransaction/);
+  assert.match(html, /await waitForIndexedDbTransaction\(tx\)/);
   assert.match(html, /const maxToIndex = state\.totalPages/);
   assert.match(html, /'no-usable-text-layer'/);
   assert.match(html, /'pdf-text-layer'/);
