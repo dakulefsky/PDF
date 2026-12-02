@@ -1627,7 +1627,7 @@
                         const hebrewCount = (value.match(/[\u05D0-\u05EA]/g) || []).length;
                         if (!hebrewCount) continue;
                         sampleHebrew += hebrewCount;
-                        sampleMarks += (value.match(/[\u0591-\u05C7]/g) || []).length;
+                        sampleMarks += (value.match(/[\u0591-\u05AF\u05B0-\u05BC\u05C7]/g) || []).length;
 
                         let fontLabel = String(item.fontName || '');
                         try {
