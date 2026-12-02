@@ -2806,6 +2806,7 @@
                     if (!saved) saveFailed = true;
                 } catch (error) {
                     if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                    saveFailed = true;
                     const saved = await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error', targetFingerprint);
                     if (!saved) saveFailed = true;
                 }
