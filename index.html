@@ -3096,6 +3096,45 @@
 
                 const isHybrid = selectedOcrEngine === 'otzaria_hybrid';
                 const primaryModel = isHybrid ? (window.desktopAPI ? 'heocr_phist' : 'heb_best') : selectedOcrEngine;
+                let windowsCandidate = null;
+                if (isHybrid && window.desktopAPI && typeof window.desktopAPI.windowsOcr === 'function') {
+                    try {
+                        const recognizeWithWindows = async (canvas) => {
+                            const blob = await new Promise((resolve, reject) => canvas.toBlob(
+                                value => value ? resolve(value) : reject(new Error('Could not encode the OCR image')),
+                                'image/png'
+                            ));
+                            return window.desktopAPI.windowsOcr(new Uint8Array(await blob.arrayBuffer()));
+                        };
+                        statusSub.textContent = 'Trying Windows native Hebrew OCR...';
+                        const nativeRegions = cropRect ? null : detectHebrewOcrColumns(hiDpiRawCanvas);
+                        let nativeText = '';
+                        if (nativeRegions) {
+                            const nativeParts = [];
+                            for (const region of nativeRegions) {
+                                statusSub.textContent = 'Windows OCR — ' + region.label + '...';
+                                nativeParts.push(await recognizeWithWindows(cropOcrCanvas(hiDpiRawCanvas, region)));
+                            }
+                            nativeText = nativeParts.filter(Boolean).join('\\n\\n');
+                        } else {
+                            nativeText = await recognizeWithWindows(hiDpiRawCanvas);
+                        }
+                        nativeText = cleanHebrewSeforimText(nativeText);
+                        if (nativeText) {
+                            windowsCandidate = {
+                                modelKey: 'windows_native',
+                                meta: { label: 'Windows native OCR (Hebrew)' },
+                                data: { confidence: NaN },
+                                text: nativeText,
+                                score: scoreHebrewOcrCandidate(nativeText, 70),
+                                splitColumns: !!nativeRegions
+                            };
+                            statusSub.textContent = 'Checking Windows OCR result against the bundled offline models...';
+                        }
+                    } catch (nativeError) {
+                        console.info('Windows native OCR unavailable; using bundled offline OCR:', nativeError.message || nativeError);
+                    }
+                }
                 const runModel = async (modelKey, inputCanvas, pageSegMode) => {
                     const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
                     statusSub.textContent = 'Running ' + meta.label + ' — high-resolution scan...';
@@ -3145,6 +3184,7 @@
                     const rival = await runPageModel('heb_rivok', preprocessSeforimCanvas(hiDpiRawCanvas, 'soft'));
                     if (rival.score > best.score) best = rival;
                 }
+                if (windowsCandidate && windowsCandidate.score > best.score) best = windowsCandidate;
 
                 progressBar.style.width = '100%';
                 const conf = Number.isFinite(best.data.confidence) ? ` (${Math.round(best.data.confidence)}% engine confidence)` : '';
