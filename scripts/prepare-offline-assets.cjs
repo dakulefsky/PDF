@@ -34,6 +34,14 @@ async function main() {
     { sha256: '09ef1830f3393c590791abf9c18deca14450c8e5d3b556249d63b0183cf7a426' }
   );
 
+  // HeOCR P-hist v1.1: measured Tesseract 5 fine-tune for historical unpointed Hebrew print.
+  // Apache-2.0; SHA-256 published by HeOCR.
+  await download(
+    'https://huggingface.co/HeOCR/heocr-p-hist-measured/resolve/v1.1/phist_v2.traineddata',
+    path.join(tessdataDir, 'phist_v2.traineddata'),
+    { sha256: 'd30f49a830390e90177240b55515c3ba4cd2646250dc34799bc2b4963f3fddd8', minBytes: 1024 * 1024 }
+  );
+
   // DictaRashi is the current high-accuracy Rashi-script model (CC BY-NC 4.0).
   // Pin the source commit and verify the model checksum from the upstream SHA256SUMS.
   await download(
