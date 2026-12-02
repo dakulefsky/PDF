@@ -167,6 +167,10 @@ async function main() {
   assert.match(preload, /windowsOcr\(pngBytes\)/);
   assert.match(workflow, /prepare:native-ocr/);
   assert.match(benchmark, /wordErrorRate/);
+  assert.match(benchmark, /--manifest=/);
+  assert.match(benchmark, /aggregate error counts/);
+  assert.match(benchmark, /sampleResults/);
+  assert.match(benchmark, /for \(const sample of samples\)/);
   assert.match(benchmark, /corePath/);
 
   console.log('OCR pipeline configuration checks passed.');
