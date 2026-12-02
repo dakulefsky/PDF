@@ -3556,24 +3556,23 @@
             }
         }
 
-        function attachOcrSelectionEvents(ocrCanvas, pdfCanvas) {
-            let isSelecting = false;
-            let startPt = null;
-            let currentRect = null;
+        let activeOcrSelection = null;
+        let ocrSelectionGlobalListenersAttached = false;
 
-            const getCanvasPt = (e) => {
-                const rect = ocrCanvas.getBoundingClientRect();
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        function attachOcrSelectionEvents(ocrCanvas, pdfCanvas) {
+            const getCanvasPt = (e, canvas) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.clientX;
+                const clientY = e.clientY;
                 return {
-                    x: ((clientX - rect.left) / rect.width) * ocrCanvas.width,
-                    y: ((clientY - rect.top) / rect.height) * ocrCanvas.height
+                    x: Math.max(0, Math.min(canvas.width, ((clientX - rect.left) / Math.max(1, rect.width)) * canvas.width)),
+                    y: Math.max(0, Math.min(canvas.height, ((clientY - rect.top) / Math.max(1, rect.height)) * canvas.height))
                 };
             };
 
-            const drawSelectionBox = (rect) => {
-                const ctx = ocrCanvas.getContext('2d');
-                ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+            const drawSelectionBox = (selection, rect) => {
+                const ctx = selection.ocrCanvas.getContext('2d');
+                ctx.clearRect(0, 0, selection.ocrCanvas.width, selection.ocrCanvas.height);
                 if (!rect) return;
                 ctx.save();
                 ctx.fillStyle = 'rgba(180, 83, 9, 0.12)';
@@ -3588,41 +3587,53 @@
             ocrCanvas.addEventListener('mousedown', (e) => {
                 if (state.activeTool !== 'ocr') return;
                 e.preventDefault();
-                isSelecting = true;
-                startPt = getCanvasPt(e);
-                currentRect = null;
-            });
-
-            ocrCanvas.addEventListener('mousemove', (e) => {
-                if (!isSelecting || !startPt) return;
-                const pt = getCanvasPt(e);
-                currentRect = {
-                    x: Math.min(startPt.x, pt.x),
-                    y: Math.min(startPt.y, pt.y),
-                    w: Math.abs(pt.x - startPt.x),
-                    h: Math.abs(pt.y - startPt.y)
+                activeOcrSelection = {
+                    ocrCanvas,
+                    pdfCanvas,
+                    startPt: getCanvasPt(e, ocrCanvas),
+                    currentRect: null
                 };
-                drawSelectionBox(currentRect);
             });
 
-            window.addEventListener('mouseup', async () => {
-                if (!isSelecting) return;
-                isSelecting = false;
-                const ctx = ocrCanvas.getContext('2d');
-                ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+            // One global mouse listener pair serves every page. Do not attach a window
+            // listener per virtualized PDF page or scrolling through a long sefer leaks listeners.
+            if (!ocrSelectionGlobalListenersAttached) {
+                window.addEventListener('mousemove', (e) => {
+                    const selection = activeOcrSelection;
+                    if (!selection || !selection.startPt) return;
+                    const pt = getCanvasPt(e, selection.ocrCanvas);
+                    selection.currentRect = {
+                        x: Math.min(selection.startPt.x, pt.x),
+                        y: Math.min(selection.startPt.y, pt.y),
+                        w: Math.abs(pt.x - selection.startPt.x),
+                        h: Math.abs(pt.y - selection.startPt.y)
+                    };
+                    drawSelectionBox(selection, selection.currentRect);
+                });
 
-                const slotPage = parseInt(ocrCanvas.dataset.pageNumber || state.currentPage, 10);
-                const pageView = !pdfCanvas && continuousPdfViewer ? continuousPdfViewer.getPageView(slotPage - 1) : null;
-                const sourceCanvas = pdfCanvas || (pageView && pageView.div && pageView.div.querySelector('canvas'));
-                if (!sourceCanvas) { startPt = null; currentRect = null; return; }
-                if (currentRect && currentRect.w > 12 && currentRect.h > 12) {
-                    await runHebrewOcrOnCanvasRegion(sourceCanvas, currentRect, slotPage, ocrCanvas);
-                } else if (startPt) {
-                    await runHebrewOcrOnCanvasRegion(sourceCanvas, null, slotPage, ocrCanvas);
-                }
-                startPt = null;
-                currentRect = null;
-            });
+                window.addEventListener('mouseup', async () => {
+                    const selection = activeOcrSelection;
+                    if (!selection) return;
+                    activeOcrSelection = null;
+                    const ocrCanvas = selection.ocrCanvas;
+                    const ctx = ocrCanvas.getContext('2d');
+                    ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+
+                    const slotPage = parseInt(ocrCanvas.dataset.pageNumber || state.currentPage, 10);
+                    const pageView = !selection.pdfCanvas && continuousPdfViewer
+                        ? continuousPdfViewer.getPageView(slotPage - 1)
+                        : null;
+                    const sourceCanvas = selection.pdfCanvas || (pageView && pageView.div && pageView.div.querySelector('canvas'));
+                    if (!sourceCanvas) return;
+
+                    if (selection.currentRect && selection.currentRect.w > 12 && selection.currentRect.h > 12) {
+                        await runHebrewOcrOnCanvasRegion(sourceCanvas, selection.currentRect, slotPage, ocrCanvas);
+                    } else if (selection.startPt) {
+                        await runHebrewOcrOnCanvasRegion(sourceCanvas, null, slotPage, ocrCanvas);
+                    }
+                });
+                ocrSelectionGlobalListenersAttached = true;
+            }
         }
 
         // =========================================================================
