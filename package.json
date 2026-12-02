@@ -15,7 +15,8 @@
     "benchmark:ocr": "node scripts/benchmark-ocr.cjs",
     "verify:updater": "node scripts/verify-updater-config.cjs",
     "verify:ocr-config": "node scripts/verify-ocr-config.cjs",
-    "prepare:native-ocr": "dotnet publish desktop/native-ocr/OtzarWindowsOcr.csproj --configuration Release --runtime win-x64 --self-contained true --output desktop/native-ocr/publish"
+    "prepare:native-ocr": "dotnet publish desktop/native-ocr/OtzarWindowsOcr.csproj --configuration Release --runtime win-x64 --self-contained true --output desktop/native-ocr/publish",
+    "verify:chapters": "node scripts/verify-chapter-indexer.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",
@@ -32,6 +33,7 @@
     },
     "files": [
       "index.html",
+      "chapter-indexer.js",
       "manifest.webmanifest",
       "icons/**/*",
       "desktop/**/*",
