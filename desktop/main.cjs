@@ -280,7 +280,11 @@ function createWindow() {
       try {
         await readerReadyPromise;
         if (fileOpenSmokeTest) {
-          const expectedTitle = path.basename(process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg)) || '').replace(/\.pdf$/i, '');
+          const startupPdf = process.argv.find((arg) => /\.pdf$/i.test(arg));
+          if (!startupPdf) throw new Error('The packaged PDF launch test did not receive a PDF path.');
+          // Wait until the renderer has registered its native file-open listener before sending the PDF.
+          await openPdfPath(path.resolve(startupPdf));
+          const expectedTitle = path.basename(startupPdf).replace(/\.pdf$/i, '');
           const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
             const deadline = Date.now() + 20000;
             const check = () => {
@@ -410,7 +414,7 @@ function createWindow() {
   }
   mainWindow.once('ready-to-show', () => {
     if (!smokeTest) mainWindow.show();
-    if (pendingPdfPath) {
+    if (pendingPdfPath && !fileOpenSmokeTest) {
       const fileToOpen = pendingPdfPath;
       pendingPdfPath = null;
       openPdfPath(fileToOpen);
