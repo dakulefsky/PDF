@@ -13,6 +13,7 @@ let assetServerPort;
 const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
 const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest;
 const blockedExternalRequests = [];
+let lastSmokeExport = null;
 const exportFileTypes = {
   '.html': { name: 'HTML document', extensions: ['html', 'htm'] },
   '.json': { name: 'JSON file', extensions: ['json'] },
@@ -98,6 +99,7 @@ function registerExportHandler() {
       } finally {
         await fs.rm(smokePath, { force: true });
       }
+      lastSmokeExport = { filename, byteLength: expected.length };
       return { canceled: false, filename };
     }
 
@@ -326,6 +328,26 @@ function createWindow() {
           check();
         })`);
         if (!opened) throw new Error('The native Open Sefer bridge did not render its test PDF');
+
+        // Exercise the actual reader export button, not just the low-level preload bridge.
+        lastSmokeExport = null;
+        const expectedBackupName = `OtzarSeforim_Study_Data_${new Date().toISOString().slice(0, 10)}.json`;
+        await mainWindow.webContents.executeJavaScript(
+          `document.getElementById('btnExportBackupJson')?.click()`
+        );
+        const readerExport = await new Promise((resolve) => {
+          const deadline = Date.now() + 10000;
+          const check = () => {
+            if (lastSmokeExport?.filename === expectedBackupName) return resolve(lastSmokeExport);
+            if (Date.now() > deadline) return resolve(null);
+            setTimeout(check, 50);
+          };
+          check();
+        });
+        if (!readerExport || readerExport.byteLength === 0) {
+          throw new Error('The reader Study Data export did not reach the native Save As bridge');
+        }
+
         await mainWindow.webContents.executeJavaScript(
           `localStorage.setItem('otzar-desktop-persistence-smoke', 'saved')`
         );
