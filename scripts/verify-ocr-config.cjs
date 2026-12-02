@@ -152,6 +152,11 @@ async function main() {
   assert.match(nativeProgram, /--server/);
   assert.match(nativeProgram, /OneOcrApi\.Recognize/);
   assert.match(main, /desktop:windows-ocr/);
+  assert.match(main, /OtzarSeforim-SmokeTests/);
+  assert.match(main, /forcePageMode: true/);
+  assert.match(main, /Snapshot: /);
+  assert.match(html, /options\.forcePageMode/);
+  assert.match(html, /forcePageMode: forcePageMode === true/);
   assert.match(main, /OtzarWindowsOcr\.exe/);
   assert.match(main, /failOneOcrRequests\(new Error\('OneOCR helper restarted after a request timed out\.'\)\)/);
   assert.match(preload, /windowsOcr\(pngBytes\)/);
