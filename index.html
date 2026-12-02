@@ -1513,7 +1513,7 @@
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
                     state.spreadMode = savedMeta.spreadMode || state.spreadMode;
                     state.isRTL = savedMeta.isRTL !== undefined ? savedMeta.isRTL : state.isRTL;
-                    state.zoom = savedMeta.zoom || 1.0;
+                    state.zoom = Math.min(6, Math.max(0.5, Number(savedMeta.zoom) || 1.0));
                     state.bookmarks = savedMeta.bookmarks || [];
                     state.haaros = savedMeta.haaros || [];
                     state.highlights = savedMeta.highlights || {};
@@ -1562,7 +1562,13 @@
                     els.leftSidebar.classList.add('collapsed');
                 }
 
-                await autoFitPageHeight();
+                if (savedMeta && Number.isFinite(Number(savedMeta.zoom)) && Number(savedMeta.zoom) > 0) {
+                    // A saved reading zoom is intentional; don't overwrite it with Fit Page on reopen.
+                    updateZoomControls();
+                    resetPanOffset();
+                } else {
+                    await autoFitPageHeight();
+                }
 
                 els.activeSeferTitle.textContent = state.seferTitle;
                 els.totalPagesLabel.textContent = state.totalPages;
