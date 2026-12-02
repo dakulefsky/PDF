@@ -3039,9 +3039,7 @@
                         // Full page layout analysis for a whole page; a single text block for a selected region.
                         tessedit_pageseg_mode: cropRect ? '6' : '3',
                         preserve_interword_spaces: '1',
-                        user_defined_dpi: '300',
-                        textord_heavy_nr: '1',
-                        classify_enable_learning: '0'
+                        user_defined_dpi: '300'
                     });
                     const result = await worker.recognize(inputCanvas);
                     const text = cleanHebrewSeforimText(result.data.text || '');
