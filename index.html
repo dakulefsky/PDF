@@ -1734,29 +1734,37 @@
         }
 
         function updateReadingModeUI() {
-            const scrollMode = state.readingMode === 'scroll';
+            let scrollMode = state.readingMode === 'scroll';
+            if (scrollMode && state.pdfDoc) {
+                try {
+                    const viewer = initContinuousPdfViewer();
+                    if (continuousPdfDocument !== state.pdfDoc) {
+                        viewer.setDocument(state.pdfDoc);
+                        continuousPdfDocument = state.pdfDoc;
+                    } else {
+                        viewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                        viewer.currentPageNumber = state.currentPage;
+                    }
+                } catch (error) {
+                    state.readingMode = 'pages';
+                    scrollMode = false;
+                    showToast('Continuous scrolling could not load. The normal page reader is still available.');
+                }
+            }
             els.seferSpreadContainer.classList.toggle('hidden', scrollMode);
             els.continuousScrollContainer.classList.toggle('hidden', !scrollMode);
             els.btnToggleScroll.classList.toggle('active', scrollMode);
             els.btnToggleScroll.setAttribute('aria-pressed', String(scrollMode));
-            if (scrollMode && state.pdfDoc) {
-                const viewer = initContinuousPdfViewer();
-                if (continuousPdfDocument !== state.pdfDoc) {
-                    continuousPdfDocument = state.pdfDoc;
-                    viewer.setDocument(state.pdfDoc);
-                } else {
-                    viewer.currentScale = Math.max(0.5, state.zoom * 1.15);
-                    viewer.currentPageNumber = state.currentPage;
-                }
-                els.edgeFlipLeft.classList.add('hidden');
-                els.edgeFlipRight.classList.add('hidden');
-            } else {
+            if (!scrollMode) {
                 if (continuousPdfViewer && continuousPdfDocument) {
                     continuousPdfViewer.setDocument(null);
                     continuousPdfDocument = null;
                 }
                 els.edgeFlipLeft.classList.remove('hidden');
                 els.edgeFlipRight.classList.remove('hidden');
+            } else {
+                els.edgeFlipLeft.classList.add('hidden');
+                els.edgeFlipRight.classList.add('hidden');
             }
         }
 
