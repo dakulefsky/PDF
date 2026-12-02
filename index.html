@@ -1465,8 +1465,7 @@
                     haaros: state.haaros,
                     highlights: state.highlights,
                     dafStartOffset: state.dafStartOffset,
-                    trimMargins: state.trimMargins,
-                    readingMode: state.readingMode
+                    trimMargins: state.trimMargins
                 });
             } catch (e) {}
         }
@@ -1922,6 +1921,7 @@
         // =========================================================================
         function stepForward() {
             if (!state.pdfDoc) return;
+            if (state.readingMode === 'scroll') { goToPage(state.currentPage + 1); return; }
             const step = state.spreadMode === 2 ? 2 : 1;
             if (state.currentPage + step <= state.totalPages) {
                 state.currentPage += step;
@@ -1936,6 +1936,7 @@
 
         function stepBackward() {
             if (!state.pdfDoc) return;
+            if (state.readingMode === 'scroll') { goToPage(state.currentPage - 1); return; }
             const step = state.spreadMode === 2 ? 2 : 1;
             if (state.currentPage - step >= 1) {
                 state.currentPage -= step;
@@ -1961,7 +1962,10 @@
         function goToPage(pageNum, recordJumpHistory = true) {
             if (!state.pdfDoc) return;
             const target = Math.min(Math.max(1, Math.floor(pageNum)), state.totalPages);
-            if (target === state.currentPage) return;
+            if (target === state.currentPage) {
+                if (state.readingMode === 'scroll' && continuousPdfViewer) continuousPdfViewer.currentPageNumber = target;
+                return;
+            }
 
             if (recordJumpHistory && Math.abs(target - state.currentPage) > 1) {
                 state.previousJumpPage = state.currentPage;
@@ -1976,6 +1980,11 @@
 
             const dir = target > state.currentPage ? (state.isRTL ? 'left' : 'right') : (state.isRTL ? 'right' : 'left');
             state.currentPage = target;
+            if (state.readingMode === 'scroll' && continuousPdfViewer) {
+                continuousPdfViewer.currentPageNumber = target;
+                saveSeferMetadata();
+                return;
+            }
             resetPanOffset();
             renderSpread(dir);
         }
@@ -2235,6 +2244,17 @@
 
             const ocrCanvasA = document.getElementById('ocrCanvasA');
             const ocrCanvasB = document.getElementById('ocrCanvasB');
+            document.querySelectorAll('.otzar-scroll-ocr-layer').forEach(canvas => {
+                canvas.style.pointerEvents = tool === 'ocr' ? 'auto' : 'none';
+                canvas.style.cursor = tool === 'ocr' ? 'crosshair' : 'default';
+            });
+            document.querySelectorAll('.otzar-scroll-highlight-layer').forEach(canvas => {
+                canvas.style.pointerEvents = tool === 'highlight' ? 'auto' : 'none';
+                canvas.style.cursor = tool === 'highlight' ? 'crosshair' : 'default';
+            });
+            document.querySelectorAll('.otzar-scroll-page').forEach(page => {
+                page.style.cursor = tool === 'note' ? 'copy' : 'default';
+            });
             if (ocrCanvasA && ocrCanvasB) {
                 const ocrPointer = tool === 'ocr' ? 'auto' : 'none';
                 ocrCanvasA.style.pointerEvents = ocrPointer;
@@ -3357,10 +3377,13 @@
                 ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
 
                 const slotPage = parseInt(ocrCanvas.dataset.pageNumber || state.currentPage, 10);
+                const pageView = !pdfCanvas && continuousPdfViewer ? continuousPdfViewer.getPageView(slotPage - 1) : null;
+                const sourceCanvas = pdfCanvas || (pageView && pageView.div && pageView.div.querySelector('canvas'));
+                if (!sourceCanvas) { startPt = null; currentRect = null; return; }
                 if (currentRect && currentRect.w > 12 && currentRect.h > 12) {
-                    await runHebrewOcrOnCanvasRegion(pdfCanvas, currentRect, slotPage, ocrCanvas);
+                    await runHebrewOcrOnCanvasRegion(sourceCanvas, currentRect, slotPage, ocrCanvas);
                 } else if (startPt) {
-                    await runHebrewOcrOnCanvasRegion(pdfCanvas, null, slotPage, ocrCanvas);
+                    await runHebrewOcrOnCanvasRegion(sourceCanvas, null, slotPage, ocrCanvas);
                 }
                 startPt = null;
                 currentRect = null;
@@ -3522,7 +3545,7 @@
             let panStartY = 0;
 
             els.bookViewport.addEventListener('mousedown', (e) => {
-                if (!state.pdfDoc || state.activeTool !== 'read' || state.zoom <= 1.02) return;
+                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || state.zoom <= 1.02) return;
                 if (e.target.closest('.haarah-pin')) return;
                 state.isPanning = true;
                 panStartX = e.clientX - state.panX;
@@ -4320,9 +4343,19 @@
                 renderSpread();
             });
             els.btnToggleSpread.addEventListener('click', () => {
+                state.readingMode = 'pages';
                 state.spreadMode = state.spreadMode === 1 ? 2 : 1;
+                updateReadingModeUI();
                 updateSpreadUI();
                 savePreferences();
+                saveSeferMetadata();
+                renderSpread();
+            });
+            els.btnToggleScroll.addEventListener('click', () => {
+                state.readingMode = state.readingMode === 'scroll' ? 'pages' : 'scroll';
+                updateReadingModeUI();
+                savePreferences();
+                saveSeferMetadata();
                 renderSpread();
             });
 
