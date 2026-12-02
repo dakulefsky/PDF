@@ -34,7 +34,7 @@ runSmokeTest('persistent storage', ['--smoke-test-persist']);
 
 async function testPdfFileAssociation() {
   const { PDFDocument } = require('pdf-lib');
-  const tempPdf = path.join(require('node:os').tmpdir(), `otzar-file-open-smoke-${process.pid}.pdf`);
+  const tempPdf = path.join(require('node:os').tmpdir(), `Otzar File Open Smoke ${process.pid}.pdf`);
   try {
     const document = await PDFDocument.create();
     document.addPage([240, 320]);
