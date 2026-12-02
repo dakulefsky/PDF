@@ -38,6 +38,13 @@ function errorRate(reference, hypothesis) {
   return reference.length ? (100 * distance / reference.length) : 0;
 }
 
+function wordErrorRate(reference, hypothesis) {
+  const left = reference.split(/\\s+/).filter(Boolean);
+  const right = hypothesis.split(/\\s+/).filter(Boolean);
+  const distance = editDistance(left, right);
+  return left.length ? (100 * distance / left.length) : 0;
+}
+
 async function main() {
   if (!imagePath || !referencePath) {
     throw new Error('Usage: npm run benchmark:ocr -- path/to/page.png path/to/reference.txt [--models=phist_v2,heb_rivok]');
@@ -67,7 +74,7 @@ async function main() {
       const elapsed = Date.now() - started;
       const output = normalize(data.text);
       const cer = errorRate(reference, output);
-      const wer = errorRate(reference.split(' ').join('\n'), output.split(' ').join('\n'));
+      const wer = wordErrorRate(reference, output);
       rows.push({ model, cer, wer, confidence: data.confidence || 0, seconds: elapsed / 1000 });
       process.stdout.write('\n');
       await fs.writeFile(image + '.' + model + '.txt', data.text || '', 'utf8');
