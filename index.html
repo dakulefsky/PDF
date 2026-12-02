@@ -2821,7 +2821,7 @@
                 if (saveFailed) {
                     state.textIndexFingerprint = null;
                     state.textIndexVersion = 0;
-                    els.indexStatusLabel.textContent = 'Some pages could not be saved to the full-book search index. It will retry next time.';
+                    els.indexStatusLabel.textContent = 'Some pages could not be indexed. The app will retry on the next open.';
                 } else {
                     state.textIndexFingerprint = targetFingerprint;
                     state.textIndexVersion = 2;
