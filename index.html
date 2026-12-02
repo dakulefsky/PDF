@@ -268,31 +268,6 @@
             transform: translateX(16px);
         }
 
-        /* Bookmark Silk Ribbon */
-        .bookmark-ribbon {
-            position: absolute;
-            top: -2px;
-            left: 28px;
-            width: 20px;
-            height: 36px;
-            background: linear-gradient(180deg, #991b1b 0%, #b91c1c 100%);
-            clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-            z-index: 35;
-            cursor: pointer;
-            opacity: 0.22;
-            transform: translateY(-18px);
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
-        }
-        .bookmark-ribbon:hover {
-            opacity: 0.75;
-            transform: translateY(-6px);
-        }
-        .bookmark-ribbon.active {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
         /* Margin Ha'arah Pin */
         .haarah-pin {
             position: absolute;
@@ -719,7 +694,6 @@
 
                     <!-- Page Slot A (Single Page OR Right Page in RTL 2-Page Spread) -->
                     <div id="pageSlotA" class="page-sheet relative select-none">
-                        <div id="silkRibbonA" class="bookmark-ribbon" title="Click to toggle Bookmark on this Daf (Ctrl+D)"></div>
                         <canvas id="pdfCanvasA" class="block"></canvas>
                         <canvas id="hlCanvasA" class="absolute inset-0 pointer-events-none z-20"></canvas>
                         <canvas id="ocrCanvasA" class="absolute inset-0 pointer-events-none z-25"></canvas>
@@ -731,7 +705,6 @@
 
                     <!-- Page Slot B (Second Page in 2-Page Spread) -->
                     <div id="pageSlotB" class="page-sheet relative select-none hidden">
-                        <div id="silkRibbonB" class="bookmark-ribbon" title="Click to toggle Bookmark on this Daf"></div>
                         <canvas id="pdfCanvasB" class="block"></canvas>
                         <canvas id="hlCanvasB" class="absolute inset-0 pointer-events-none z-20"></canvas>
                         <canvas id="ocrCanvasB" class="absolute inset-0 pointer-events-none z-25"></canvas>
@@ -781,7 +754,8 @@
                     <button id="btnZoomOut" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Smaller">
                         <i class="ph ph-minus text-xs"></i>
                     </button>
-                    <span id="zoomPercentLabel" class="text-[11px] font-mono text-stone-700 w-10 text-center">100%</span>
+                    <span id="zoomPercentLabel" class="text-[11px] font-mono text-stone-700 w-10 text-center tabular-nums">100%</span>
+                    <input id="zoomSlider" type="range" min="50" max="600" step="5" value="100" class="w-16 h-1 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
                     <button id="btnZoomIn" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Larger">
                         <i class="ph ph-plus text-xs"></i>
                     </button>
@@ -1641,18 +1615,10 @@
                     progBar.style.float = state.isRTL ? 'right' : 'left';
                 }
 
-                const isBookmarkedA = state.bookmarks.some(b => b.page === pageA);
-                const isBookmarkedB = pageB ? state.bookmarks.some(b => b.page === pageB) : false;
-                const isSpreadBookmarked = isBookmarkedA || isBookmarkedB;
-                els.bookmarkIcon.className = isSpreadBookmarked
+                const isCurrentPageBookmarked = state.bookmarks.some(b => b.page === pageA);
+                els.bookmarkIcon.className = isCurrentPageBookmarked
                     ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
                     : 'ph ph-bookmark-simple text-base';
-                if (els.silkRibbonA) {
-                    els.silkRibbonA.classList.toggle('active', isBookmarkedA);
-                }
-                if (els.silkRibbonB) {
-                    els.silkRibbonB.classList.toggle('active', isBookmarkedB);
-                }
 
                 els.seferSpreadContainer.style.flexDirection = (state.spreadMode === 2 && state.isRTL) ? 'row-reverse' : 'row';
 
@@ -3209,7 +3175,7 @@
                 const idealZoom = availableHeight / unscaledViewport.height;
                 state.zoom = Math.min(2.2, Math.max(0.65, Math.round(idealZoom * 100) / 100));
                 resetPanOffset();
-                els.zoomPercentLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+                updateZoomControls();
             } catch (e) {}
         }
 
@@ -3226,6 +3192,12 @@
             } catch (e) {}
         }
 
+        function updateZoomControls(value = state.zoom) {
+            const percent = Math.round(value * 100);
+            if (els.zoomPercentLabel) els.zoomPercentLabel.textContent = `${percent}%`;
+            if (els.zoomSlider) els.zoomSlider.value = String(Math.min(600, Math.max(50, percent)));
+        }
+
         function updateSpreadTransform(previewScale = 1) {
             els.seferSpreadContainer.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${previewScale})`;
         }
@@ -3237,14 +3209,14 @@
         }
 
         function setZoom(newZoom, immediateRender = true) {
-            const clamped = Math.min(3.5, Math.max(0.5, Math.round(newZoom * 100) / 100));
+            const clamped = Math.min(6, Math.max(0.5, Math.round(newZoom * 100) / 100));
             if (clamped === state.zoom && immediateRender) return;
             state.zoom = clamped;
             if (state.zoom <= 1.02) {
                 state.panX = 0;
                 state.panY = 0;
             }
-            els.zoomPercentLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+            updateZoomControls();
             if (immediateRender) {
                 updateSpreadTransform(1);
                 renderSpread();
@@ -3256,12 +3228,12 @@
 
         function schedulePinchSettleRender(targetZoom) {
             const ratio = targetZoom / state.zoom;
-            els.zoomPercentLabel.textContent = `${Math.round(targetZoom * 100)}%`;
+            updateZoomControls(targetZoom);
             updateSpreadTransform(ratio);
 
             if (pinchSettleTimer) clearTimeout(pinchSettleTimer);
             pinchSettleTimer = setTimeout(() => {
-                state.zoom = Math.min(3.5, Math.max(0.5, Math.round(targetZoom * 100) / 100));
+                state.zoom = Math.min(6, Math.max(0.5, Math.round(targetZoom * 100) / 100));
                 if (state.zoom <= 1.02) {
                     state.panX = 0;
                     state.panY = 0;
@@ -3285,7 +3257,7 @@
                     e.stopPropagation();
                     if (pendingPinchZoom === null) pendingPinchZoom = state.zoom;
                     const zoomFactor = Math.exp(-e.deltaY * 0.008);
-                    pendingPinchZoom = Math.min(3.5, Math.max(0.5, pendingPinchZoom * zoomFactor));
+                    pendingPinchZoom = Math.min(6, Math.max(0.5, pendingPinchZoom * zoomFactor));
                     schedulePinchSettleRender(pendingPinchZoom);
                     if (resetPinchTimer) clearTimeout(resetPinchTimer);
                     resetPinchTimer = setTimeout(() => { pendingPinchZoom = null; }, 180);
@@ -3324,7 +3296,7 @@
                     }
                     const dist = getTouchDist(e.touches);
                     const scaleFactor = dist / initialPinchDist;
-                    const targetZoom = Math.min(3.5, Math.max(0.5, startTouchZoom * scaleFactor));
+                    const targetZoom = Math.min(6, Math.max(0.5, startTouchZoom * scaleFactor));
                     schedulePinchSettleRender(targetZoom);
                 }
             };
@@ -3344,7 +3316,7 @@
 
             els.bookViewport.addEventListener('mousedown', (e) => {
                 if (!state.pdfDoc || state.activeTool !== 'read' || state.zoom <= 1.02) return;
-                if (e.target.closest('.haarah-pin') || e.target.closest('.bookmark-ribbon')) return;
+                if (e.target.closest('.haarah-pin')) return;
                 state.isPanning = true;
                 panStartX = e.clientX - state.panX;
                 panStartY = e.clientY - state.panY;
@@ -3960,21 +3932,6 @@
             attachOcrSelectionEvents(document.getElementById('ocrCanvasB'), els.pdfCanvasB);
             initPinchAndPanGestures();
 
-            if (els.silkRibbonA) {
-                els.silkRibbonA.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    toggleBookmarkOnCurrentPage(state.currentPage);
-                });
-            }
-            if (els.silkRibbonB) {
-                els.silkRibbonB.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (state.spreadMode === 2 && state.currentPage + 1 <= state.totalPages) {
-                        toggleBookmarkOnCurrentPage(state.currentPage + 1);
-                    }
-                });
-            }
-
             els.btnToggleLeftSidebar.addEventListener('click', () => {
                 els.leftSidebar.classList.toggle('collapsed');
             });
@@ -4162,8 +4119,11 @@
                 renderSpread();
             });
 
-            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.15));
-            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.15));
+            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.10));
+            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.10));
+            els.zoomSlider?.addEventListener('input', (e) => {
+                schedulePinchSettleRender(Number(e.target.value) / 100);
+            });
             els.btnFitPage.addEventListener('click', async () => {
                 await autoFitPageHeight();
                 renderSpread();
@@ -4938,10 +4898,10 @@
                     els.btnFitPage.click();
                 } else if (e.key === '=' || e.key === '+') {
                     e.preventDefault();
-                    setZoom(state.zoom + 0.15);
+                    setZoom(state.zoom + 0.10);
                 } else if (e.key === '-') {
                     e.preventDefault();
-                    setZoom(state.zoom - 0.15);
+                    setZoom(state.zoom - 0.10);
                 } else if (e.key === 'Escape') {
                     setTool('read');
                     els.pinNoteModal.classList.add('hidden');
