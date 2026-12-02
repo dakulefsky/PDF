@@ -16,7 +16,7 @@ public static class OneOcrApi
     private const string Pfn = "Microsoft.ScreenSketch_8wekyb3d8bbwe";
     private static readonly string[] Files = { "onnxruntime.dll", "oneocr.dll", "oneocr.onemodel" };
     private const string ModelKey = "kj)TGtrK>f]b[Piow.gU+nC@s\"\"\"\"\"\"4";
-    private const int MinSide = 50, MaxSide = 10000, MaxLines = 1000;
+    private const int MinSide = 50, MaxSide = 10000, MaxPixels = 16_000_000, MaxLines = 1000;
     private static readonly TimeSpan IdleUnload = TimeSpan.FromMinutes(2);   // אחרי כך משחררים את המודל מהזיכרון (הטעינה הבאה תיקח כשנייה-שתיים)
 
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -285,8 +285,8 @@ public static class OneOcrApi
             using var ms = new MemoryStream(bytes);
             using var bmp = new Bitmap(ms);
             w = bmp.Width; h = bmp.Height;
-            if (w > MaxSide || h > MaxSide)
-                throw BridgeException.BadRequest("התמונה גדולה מדי (מקסימום " + MaxSide + " פיקסלים בכל צד)");
+            if (w <= 0 || h <= 0 || w > MaxSide || h > MaxSide || (long)w * h > MaxPixels)
+                throw BridgeException.BadRequest("התמונה גדולה מדי (מקסימום " + MaxPixels.ToString("N0") + " פיקסלים בסך הכול, ועד " + MaxSide + " בכל צד)");
             var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
             try
             {
