@@ -1504,7 +1504,7 @@
             }
         }
 
-        async function savePageIndexRecord(seferId, seferTitle, pageNum, text, source = 'pdf-text-layer') {
+        async function savePageIndexRecord(seferId, seferTitle, pageNum, text, source = 'pdf-text-layer', fingerprint = null) {
             try {
                 const db = await openDatabase();
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
@@ -1515,8 +1515,41 @@
                     pageNum,
                     text,
                     source,
+                    documentFingerprint: fingerprint,
+                    indexVersion: 2,
                     indexedAt: Date.now()
                 });
+                await waitForIndexedDbTransaction(tx);
+            } catch (e) {}
+        }
+
+        async function getPageIndexRecordsForSefer(seferId) {
+            try {
+                const db = await openDatabase();
+                return await new Promise(resolve => {
+                    const tx = db.transaction(STORE_INDEX, 'readonly');
+                    const range = IDBKeyRange.bound(seferId + '::', seferId + '::\\uffff');
+                    const request = tx.objectStore(STORE_INDEX).getAll(range);
+                    request.onsuccess = () => resolve(request.result || []);
+                    request.onerror = () => resolve([]);
+                });
+            } catch (e) {
+                return [];
+            }
+        }
+
+        async function deleteStalePageIndexRecords(seferId, maxPage) {
+            try {
+                const db = await openDatabase();
+                const tx = db.transaction(STORE_INDEX, 'readwrite');
+                const range = IDBKeyRange.bound(seferId + '::', seferId + '::\\uffff');
+                const request = tx.objectStore(STORE_INDEX).openCursor(range);
+                request.onsuccess = () => {
+                    const cursor = request.result;
+                    if (!cursor) return;
+                    if (Number(cursor.value.pageNum) > maxPage) cursor.delete();
+                    cursor.continue();
+                };
                 await waitForIndexedDbTransaction(tx);
             } catch (e) {}
         }
