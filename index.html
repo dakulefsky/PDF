@@ -2711,12 +2711,12 @@
         function scoreNativeOcrCandidate(text) {
             const value = String(text || '').trim();
             if (!value) return 0;
-            const compact = value.replace(/\\s/g, '');
-            const hebrew = (compact.match(/[\\u05D0-\\u05EA]/g) || []).length;
-            const marks = (compact.match(/[\\u0591-\\u05C7]/g) || []).length;
+            const compact = value.replace(/\s/g, '');
+            const hebrew = (compact.match(/[\u05D0-\u05EA]/g) || []).length;
+            const marks = (compact.match(/[\u0591-\u05C7]/g) || []).length;
             const hebrewRatio = (hebrew + marks) / Math.max(1, compact.length);
-            const words = value.split(/\\s+/).filter(Boolean);
-            const plausibleWords = words.filter(word => /[\\u05D0-\\u05EA]/.test(word) && word.length <= 18).length;
+            const words = value.split(/\s+/).filter(Boolean);
+            const plausibleWords = words.filter(word => /[\u05D0-\u05EA]/.test(word) && word.length <= 18).length;
             const wordRatio = plausibleWords / Math.max(1, words.length);
             const noise = (compact.match(/[A-Za-z@#$%^*_+=<>~]/g) || []).length / Math.max(1, compact.length);
             return Math.max(0, Math.min(100, hebrewRatio * 52 + wordRatio * 42 - noise * 35 + Math.min(6, words.length / 15)));
