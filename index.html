@@ -525,10 +525,6 @@
                     <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
                 </div>
 
-                <button id="btnAddBookmark" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Bookmark Page">
-                    <i id="bookmarkIcon" class="ph ph-bookmark-simple text-base"></i>
-                </button>
-
                 <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
                     <i class="ph ph-printer text-base"></i>
                 </button>
@@ -779,18 +775,20 @@
             <div id="bottomHud" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 bg-white/90 hover:bg-white backdrop-blur-md border border-stone-200/90 px-3.5 py-1.5 rounded-full shadow-sm opacity-80 hover:opacity-100 transition-opacity duration-200">
                 <!-- Zoom Controls -->
                 <div class="flex items-center gap-1">
-                    <button id="btnZoomOut" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Smaller">
+                    <button id="btnZoomOut" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom out (−)">
                         <i class="ph ph-minus text-xs"></i>
                     </button>
                     <span id="zoomPercentLabel" class="text-[11px] font-mono text-stone-700 w-10 text-center tabular-nums">100%</span>
-                    <input id="zoomSlider" type="range" min="50" max="600" step="5" value="100" class="w-16 h-1 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
-                    <button id="btnZoomIn" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Larger">
+                    <input id="zoomSlider" type="range" min="50" max="600" step="5" value="100" class="w-24 sm:w-32 h-1.5 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
+                    <button id="btnZoomIn" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom in (+)">
                         <i class="ph ph-plus text-xs"></i>
                     </button>
-                    <button id="btnFitPage" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-0.5 rounded-full hover:bg-stone-100 transition">
-                        Fit
+                    <button id="btnFitPage" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-1 rounded-full hover:bg-stone-100 transition" title="Fit page height">
+                        Fit Height
                     </button>
-                    <button id="btnFitWidth" class="hidden"></button>
+                    <button id="btnFitWidth" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-1 rounded-full hover:bg-stone-100 transition" title="Fit page width">
+                        Fit Width
+                    </button>
                     <button id="btnTrimMargins" class="hidden"></button>
                 </div>
 
@@ -1703,6 +1701,7 @@
         let continuousPdfViewer = null;
         let continuousPdfEventBus = null;
         let continuousPdfDocument = null;
+        let continuousPageSaveTimer = null;
 
         function initContinuousPdfViewer() {
             if (continuousPdfViewer) return continuousPdfViewer;
@@ -1760,16 +1759,17 @@
             const progress = document.getElementById('readingProgressBar');
             if (progress) progress.style.width = (state.totalPages > 1 ? Math.round(target / state.totalPages * 100) : 100) + '%';
             const isBookmarked = state.bookmarks.some(bookmark => bookmark.page === target);
-            els.bookmarkIcon.className = isBookmarked
-                ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
-                : 'ph ph-bookmark-simple text-base';
             const activeTab = state.openTabs.find(tab => tab.id === state.seferId);
             if (activeTab) {
                 activeTab.currentPage = target;
                 renderOpenSeforimTabs();
             }
             renderHaarosList();
-            saveSeferMetadata();
+            if (continuousPageSaveTimer) clearTimeout(continuousPageSaveTimer);
+            continuousPageSaveTimer = setTimeout(() => {
+                continuousPageSaveTimer = null;
+                saveSeferMetadata();
+            }, 450);
         }
 
         function renderContinuousPageLayers(pageNumber) {
@@ -1916,10 +1916,6 @@
                     progBar.style.float = state.isRTL ? 'right' : 'left';
                 }
 
-                const isCurrentPageBookmarked = state.bookmarks.some(b => b.page === pageA);
-                els.bookmarkIcon.className = isCurrentPageBookmarked
-                    ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
-                    : 'ph ph-bookmark-simple text-base';
 
                 els.seferSpreadContainer.style.flexDirection = (state.spreadMode === 2 && state.isRTL) ? 'row-reverse' : 'row';
 
@@ -4870,7 +4866,6 @@
                 }
             });
 
-            els.btnAddBookmark.addEventListener('click', () => toggleBookmarkOnCurrentPage());
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
 
             els.btnSaveQuickHaarah.addEventListener('click', () => {
