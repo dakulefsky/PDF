@@ -1661,7 +1661,6 @@
 
         function updateCurrentPageChrome(pageNumber) {
             const target = Math.min(state.totalPages, Math.max(1, Math.floor(pageNumber)));
-            if (target === state.currentPage) return;
             state.currentPage = target;
             els.pageNumberInput.value = target;
             els.pageScrubber.value = target;
@@ -1696,7 +1695,7 @@
             if (!layers) {
                 layers = document.createElement('div');
                 layers.className = 'otzar-scroll-annotation-layers';
-                Object.assign(layers.style, { position: 'absolute', inset: '0', zIndex: '20' });
+                Object.assign(layers.style, { position: 'absolute', inset: '0', zIndex: '20', pointerEvents: 'none' });
 
                 const highlightCanvas = document.createElement('canvas');
                 highlightCanvas.className = 'otzar-scroll-highlight-layer';
