@@ -89,13 +89,13 @@
         return !repeated && isCandidate(l.text);
       });
       for (const line of eligible) {
-        const structural = STRUCTURE.test(line.text);
+        const structural = STRUCTURE.test(line.text) || ENGLISH.test(line.text);
         const numbered = NUMBERED.test(line.text);
         const prominent = line.size >= line.median * 1.12;
         const upper = line.y > line.pageHeight * 0.52; // PDF coordinates start at the bottom; the upper half is a useful heading signal.
-        let score = (structural ? 0.55 : 0) + (numbered ? 0.22 : 0) + (prominent ? 0.18 : 0) + (upper ? 0.05 : 0);
+        let score = (structural ? 0.50 : 0) + (numbered ? 0.20 : 0) + (prominent ? 0.22 : 0) + (upper ? 0.08 : 0);
         if (line.text.length > 72) score -= 0.12;
-        if (score >= 0.55) candidates.push({ title: line.text, page: p.page, depth: structural ? 0 : 1, source: 'detected-text', confidence: Math.min(0.98, score) });
+        if (score >= 0.48) candidates.push({ title: line.text, page: p.page, depth: structural ? 0 : 1, source: 'detected-text', confidence: Math.min(0.98, score) });
       }
     }
     const deduped = [];
