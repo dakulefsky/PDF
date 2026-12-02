@@ -7,14 +7,15 @@
   "scripts": {
     "start": "npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && electron .",
     "build:css": "tailwindcss -c desktop/tailwind.config.cjs -i desktop/tailwind.input.css -o desktop/vendor/tailwind.css --minify",
-    "dist:win": "npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && npm run smoke:desktop && electron-builder --win dir --publish never && npm run smoke:packaged && electron-builder --win nsis --publish never",
+    "dist:win": "npm run build:css && npm run prepare:native-ocr && npm run prepare:offline-assets && npm run verify:offline-assets && npm run smoke:desktop && electron-builder --win dir --publish never && npm run smoke:packaged && electron-builder --win nsis --publish never",
     "prepare:offline-assets": "node scripts/prepare-offline-assets.cjs",
     "verify:offline-assets": "node scripts/verify-offline-assets.cjs",
     "smoke:desktop": "electron . --smoke-test && electron . --smoke-test-persist",
     "smoke:packaged": "node scripts/smoke-packaged.cjs",
     "benchmark:ocr": "node scripts/benchmark-ocr.cjs",
     "verify:updater": "node scripts/verify-updater-config.cjs",
-    "verify:ocr-config": "node scripts/verify-ocr-config.cjs"
+    "verify:ocr-config": "node scripts/verify-ocr-config.cjs",
+    "prepare:native-ocr": "dotnet publish desktop/native-ocr/OtzarWindowsOcr.csproj --configuration Release --runtime win-x64 --self-contained true --output desktop/native-ocr/publish"
   },
   "devDependencies": {
     "electron": "45.5.0",
