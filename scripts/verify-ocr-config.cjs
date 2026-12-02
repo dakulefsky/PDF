@@ -113,6 +113,7 @@ async function main() {
   assert.match(html, /scoreHebrewOcrCandidate/);
   assert.match(html, /scoreNativeOcrCandidate/);
   assert.match(html, /detectPdfTypographyProfile/);
+  assert.match(html, /fallbackModel = window\.desktopAPI \? 'heocr_phist' : 'heb_best'/);
   assert.match(html, /pdfDoc\.getMetadata\(\)/);
   assert.match(html, /page\.commonObjs\.get/);
   assert.match(html, /modelKey: mixedScript \? 'heb_combined' : 'heb_rashi'/);
