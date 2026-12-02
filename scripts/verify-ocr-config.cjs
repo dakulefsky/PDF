@@ -118,6 +118,9 @@ async function main() {
   assert.match(html, /modelKey: 'heb_rashi'/);
   assert.match(html, /modelKey: 'heocr_pointed'/);
   assert.match(html, /Embedded PDF font identifies Rashi script/);
+  assert.match(html, /Embedded PDF fonts identify both Rashi and standard Hebrew/);
+  assert.match(html, /const metadataText = \[info\.Subject, info\.Keywords/);
+  assert.doesNotMatch(html, /info\.Title, info\.Subject, info\.Author/);
   assert.match(html, /Embedded text contains substantial Hebrew vowel marks/);
   assert.match(html, /state\.pdfOcrProfilePromise/);
   assert.equal(html.includes('id="btnAddBookmark"'), false, 'remove the oversized bookmark toolbar control');
