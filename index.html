@@ -4746,7 +4746,7 @@
                 const txt = document.getElementById('ocrResultTextarea').value.trim();
                 if (!txt || !state.seferId) return;
                 const targetPage = lastOcrPageNumber || state.currentPage;
-                await savePageIndexRecord(state.seferId, state.seferTitle, targetPage, txt);
+                await savePageIndexRecord(state.seferId, state.seferTitle, targetPage, txt, 'ocr');
                 showToast(`Saved OCR text for ${pageToDafLabel(targetPage)} to offline search index`);
             });
 
