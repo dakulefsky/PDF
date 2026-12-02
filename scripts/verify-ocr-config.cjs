@@ -6,6 +6,8 @@ const root = path.resolve(__dirname, '..');
 
 async function main() {
   const html = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+  const chapterIndexer = await fs.readFile(path.join(root, 'chapter-indexer.js'), 'utf8');
+  const chapterTests = await fs.readFile(path.join(root, 'scripts', 'verify-chapter-indexer.cjs'), 'utf8');
   const prepare = await fs.readFile(path.join(root, 'scripts', 'prepare-offline-assets.cjs'), 'utf8');
   const verify = await fs.readFile(path.join(root, 'scripts', 'verify-offline-assets.cjs'), 'utf8');
   const benchmark = await fs.readFile(path.join(root, 'scripts', 'benchmark-ocr.cjs'), 'utf8');
@@ -20,6 +22,19 @@ async function main() {
     assert.equal(html.includes(removed), false, 'removed roshei teivos feature must not return: ' + removed);
   }
   assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
+  assert.match(html, /'\.\/chapter-indexer\.js'/);
+  assert.match(html, /state\.chapterIndex = savedMeta\.chapterIndex \|\| null/);
+  assert.match(html, /ChapterIndexer\.build\(state\.pdfDoc/);
+  assert.match(html, /source === 'pdf-outline'/);
+  assert.match(html, /זוהו /);
+  assert.match(chapterIndexer, /pdfDoc\.getOutline\(\)/);
+  assert.match(chapterIndexer, /page\.getTextContent\(\)/);
+  assert.match(chapterIndexer, /start \+= 12/);
+  assert.match(chapterIndexer, /gap > 42/);
+  assert.match(chapterIndexer, /occurrences\.get/);
+  assert.match(chapterIndexer, /confidence:/);
+  assert.match(chapterTests, /Chapter indexing regression checks passed/);
+
   assert.match(html, /grid-cols-3 gap-1/);
   const staticIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const idSet = new Set(staticIds);
