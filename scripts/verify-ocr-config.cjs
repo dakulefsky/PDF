@@ -93,7 +93,7 @@ async function main() {
   assert.match(html, /targetPdfDoc\.fingerprints\?\.\[0\]/);
   assert.match(html, /indexIsComplete/);
   assert.match(html, /documentFingerprint: fingerprint/);
-  assert.match(html, /const preserveOcr = source !== 'pdf-text-layer' && source !== 'ocr'/);
+  assert.match(html, /const preserveOcr = source !== 'ocr'/);
   assert.match(html, /preserveOcrFingerprint/);
   assert.match(html, /clearPageIndexRecordsForSefer\(targetSeferId, targetFingerprint\)/);
   assert.match(html, /savePageIndexRecord\(state\.seferId, state\.seferTitle, targetPage, txt, 'ocr'\)/);
