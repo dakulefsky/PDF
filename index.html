@@ -2827,7 +2827,12 @@
                 status.textContent = 'מנוע תוכן העניינים לא נטען';
                 return;
             }
+            const existingPageRecords = await getPageIndexRecordsForSefer(state.seferId);
+            const ocrTexts = Object.fromEntries(existingPageRecords
+                .filter(record => record.source === 'ocr' && record.text && record.documentFingerprint === fingerprint)
+                .map(record => [record.pageNum, record.text]));
             state.chapterIndexPromise = window.ChapterIndexer.build(state.pdfDoc, {
+                ocrTexts,
                 onProgress: (done, total) => { status.textContent = `בודק עמודים ${done}/${total}…`; }
             });
             try {
@@ -2836,7 +2841,7 @@
                 await saveSeferMetadata();
                 status.textContent = result.source === 'pdf-outline'
                     ? 'תוכן מקורי מה־PDF'
-                    : `זוהו ${result.entries.length} כותרות${result.scannedPages ? ` · ${result.scannedPages} עמודים סרוקים ללא שכבת טקסט` : ''}`;
+                    : `זוהו ${result.entries.length} כותרות${result.ocrPages ? ` · נעזר ב־OCR קיים ב־${result.ocrPages} עמודים` : ''}${result.scannedPages ? ` · ${result.scannedPages} עמודים סרוקים ללא טקסט או OCR` : ''}`;
                 renderEntries(result.entries);
             } catch (error) {
                 console.error('Chapter indexing failed:', error);
