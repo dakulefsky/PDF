@@ -62,7 +62,15 @@
         "role": "Viewer"
       }
     ],
-    "artifactName": "Otzar-Seforim-Setup-${version}.${ext}"
+    "artifactName": "Otzar-Seforim-Setup-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "dakulefsky",
+        "repo": "PDF",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
     "@fontsource/frank-ruhl-libre": "5.2.6",
@@ -74,13 +82,5 @@
     "pdfjs-dist": "3.11.174",
     "tesseract.js": "5.1.1",
     "electron-updater": "^6.6.2"
-  },
-  "publish": [
-    {
-      "provider": "github",
-      "owner": "dakulefsky",
-      "repo": "PDF",
-      "releaseType": "release"
-    }
-  ]
+  }
 }
