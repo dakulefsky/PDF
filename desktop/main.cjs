@@ -2,6 +2,10 @@ const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require('e
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
+const os = require('node:os');
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
 const { autoUpdater } = require('electron-updater');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
@@ -83,6 +87,33 @@ if (!gotLock) {
 }
 
 function registerExportHandler() {
+  ipcMain.handle('desktop:windows-ocr', async (event, pngBytes) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) {
+      throw new Error('Windows OCR is only available from the Otzar Seforim window.');
+    }
+    if (process.platform !== 'win32') throw new Error('Windows OCR is only available on Windows.');
+    if (!(pngBytes instanceof Uint8Array) || pngBytes.byteLength < 16 || pngBytes.byteLength > 50 * 1024 * 1024) {
+      throw new Error('The OCR image is invalid or exceeds the 50 MB limit.');
+    }
+    const helper = path.join(app.getAppPath(), 'desktop', 'native-ocr', 'publish', 'OtzarWindowsOcr.exe');
+    const tempImage = path.join(os.tmpdir(), `otzar-ocr-${process.pid}-${Date.now()}.png`);
+    try {
+      await fs.access(helper);
+      await fs.writeFile(tempImage, Buffer.from(pngBytes));
+      const { stdout } = await execFileAsync(helper, [tempImage], {
+        windowsHide: true,
+        timeout: 120000,
+        maxBuffer: 2 * 1024 * 1024
+      });
+      return String(stdout || '').trim();
+    } catch (error) {
+      const detail = String(error.stderr || error.message || error).trim();
+      throw new Error(detail || 'Windows Hebrew OCR failed.');
+    } finally {
+      await fs.rm(tempImage, { force: true }).catch(() => {});
+    }
+  });
+
   ipcMain.handle('desktop:save-file', async (event, request = {}) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) {
       throw new Error('File export is only available from the Otzar Seforim window.');
