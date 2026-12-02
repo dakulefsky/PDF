@@ -80,7 +80,10 @@ if (!gotLock) {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 
-  app.on('before-quit', () => { if (assetServer) assetServer.close(); });
+  app.on('before-quit', () => {
+    if (assetServer) assetServer.close();
+    if (oneOcrProcess) { try { oneOcrProcess.kill(); } catch {} oneOcrProcess = null; }
+  });
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
@@ -144,6 +147,8 @@ function recognizeWithOneOcr(pngBytes) {
     const request = {
       resolve, reject,
       timer: setTimeout(() => {
+        const index = oneOcrPending.indexOf(request);
+        if (index >= 0) oneOcrPending.splice(index, 1);
         if (oneOcrProcess === child) {
           try { child.kill(); } catch {}
           oneOcrProcess = null;
