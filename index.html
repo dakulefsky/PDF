@@ -1589,9 +1589,10 @@
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
+            const fallbackModel = window.desktopAPI ? 'heocr_phist' : 'heb_best';
             const fallback = {
-                modelKey: 'heocr_phist',
-                reason: 'No reliable embedded typography metadata; use the historical Hebrew model',
+                modelKey: fallbackModel,
+                reason: 'No reliable embedded typography metadata; use the platform default Hebrew model',
                 confidence: 'fallback',
                 fontNames: []
             };
