@@ -107,7 +107,9 @@ function registerExportHandler() {
         timeout: 120000,
         maxBuffer: 2 * 1024 * 1024
       });
-      return String(stdout || '').trim();
+      const result = JSON.parse(String(stdout || '{}'));
+      if (typeof result.text !== 'string') throw new Error('OneOCR returned no text result.');
+      return result.text;
     } catch (error) {
       const detail = String(error.stderr || error.message || error).trim();
       throw new Error(detail || 'Windows Hebrew OCR failed.');
