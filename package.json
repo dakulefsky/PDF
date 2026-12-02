@@ -36,7 +36,8 @@
       "icons/**/*",
       "desktop/**/*",
       "package.json",
-      "!desktop/native-ocr/publish/**/*"
+      "!desktop/native-ocr/publish/**/*",
+      "!desktop/app-update.yml"
     ],
     "win": {
       "target": [
