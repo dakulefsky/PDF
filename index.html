@@ -166,6 +166,10 @@
         .otzar-scroll-highlight-layer { z-index: 20; pointer-events: none; }
         .otzar-scroll-ocr-layer { z-index: 25; pointer-events: none; }
         .otzar-scroll-pins-layer { z-index: 30; pointer-events: none; }
+        .otzar-scroll-page.trim-margins .canvasWrapper,
+        .otzar-scroll-page.trim-margins .textLayer,
+        .otzar-scroll-page.trim-margins .annotationLayer,
+        .otzar-scroll-page.trim-margins .otzar-scroll-annotation-layers { transform: scale(1.14); transform-origin: center center; }
 
         /* Subtle Spine Crease for 2-Page Spread */
         .spine-crease-left::after {
@@ -1369,7 +1373,7 @@
             state.paperTone = tone || 'none';
             savePreferences();
             const toneClasses = ['page-tint-sepia', 'page-tint-contrast', 'page-tint-dark'];
-            [els.pageSlotA, els.pageSlotB, document.getElementById('splitPageSheet')].forEach(el => {
+            [els.pageSlotA, els.pageSlotB, document.getElementById('splitPageSheet'), ...document.querySelectorAll('#continuousPdfViewer .page')].forEach(el => {
                 if (!el) return;
                 el.classList.remove(...toneClasses);
                 if (state.paperTone === 'sepia') el.classList.add('page-tint-sepia');
@@ -1726,6 +1730,11 @@
             }
 
             pageDiv.classList.add('otzar-scroll-page');
+            pageDiv.classList.toggle('trim-margins', Boolean(state.trimMargins));
+            pageDiv.classList.remove('page-tint-sepia', 'page-tint-contrast', 'page-tint-dark');
+            if (state.paperTone === 'sepia') pageDiv.classList.add('page-tint-sepia');
+            else if (state.paperTone === 'contrast') pageDiv.classList.add('page-tint-contrast');
+            else if (state.paperTone === 'dark') pageDiv.classList.add('page-tint-dark');
             pageDiv.style.position = 'relative';
             let layers = pageDiv.querySelector('.otzar-scroll-annotation-layers');
             if (!layers) {
@@ -2623,6 +2632,9 @@
         function applyTrimMarginsUI() {
             els.pageSlotA.classList.toggle('trim-margins', Boolean(state.trimMargins));
             els.pageSlotB.classList.toggle('trim-margins', Boolean(state.trimMargins));
+            document.querySelectorAll('#continuousPdfViewer .page').forEach(page => {
+                page.classList.toggle('trim-margins', Boolean(state.trimMargins));
+            });
             const btn = document.getElementById('btnTrimMargins');
             if (btn) {
                 btn.className = state.trimMargins
