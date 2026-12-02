@@ -45,7 +45,15 @@
           const content = await page.getTextContent();
           const pageHeight = page.getViewport({ scale: 1 }).height || 800;
           const items = content.items.filter(x => x.str && x.str.trim() && x.transform);
-          if (!items.length) return { page: pageNum, lines: [] };
+          if (!items.length) {
+            const ocrText = String(options.ocrTexts?.[pageNum] || '').trim();
+            if (!ocrText) return { page: pageNum, lines: [] };
+            const median = 10;
+            const lines = ocrText.split(/\\r?\\n+/).map((text, index) => ({
+              text: normalize(text), y: pageHeight - 90 - index * 18, size: 14, median, pageHeight, source: 'ocr'
+            })).filter(line => line.text);
+            return { page: pageNum, lines, source: 'ocr' };
+          }
           const heights = items.map(x => Math.abs(x.transform[3]) || x.height || 0).filter(x => x > 0).sort((a,b)=>a-b);
           const median = heights[Math.floor(heights.length / 2)] || 10;
           const buckets = new Map();
@@ -71,7 +79,7 @@
               return { text, y, size, median, pageHeight };
             });
           }).filter(x=>x.text);
-          return { page: pageNum, lines };
+          return { page: pageNum, lines, source: 'pdf-text-layer' };
         } catch (_) { return { page: pageNum, lines: [] }; }
       }));
       pages.push(...batch);
@@ -106,7 +114,7 @@
       seen.add(key);
       deduped.push(item);
     }
-    return { version: VERSION, source: 'detected-text', entries: deduped, scannedPages: pages.filter(p=>!p.lines.length).length, totalPages: total };
+    return { version: VERSION, source: 'detected-text', entries: deduped, scannedPages: pages.filter(p=>!p.lines.length).length, ocrPages: pages.filter(p=>p.source === 'ocr').length, totalPages: total };
   }
   root.ChapterIndexer = { version: VERSION, build, isCandidate, normalize };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.ChapterIndexer;
