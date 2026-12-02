@@ -1619,8 +1619,17 @@
 
                 // Inspect a few real PDF text runs. PDF.js exposes the actual embedded font
                 // objects here; this is stronger evidence than a filename or guessed book title.
-                const samplePages = Math.min(4, Number(pdfDoc.numPages) || 0);
-                for (let pageNumber = 1; pageNumber <= samplePages; pageNumber++) {
+                const totalPages = Math.max(0, Number(pdfDoc.numPages) || 0);
+                // Sample across the document rather than only its opening pages: title pages and
+                // introductions can use typography that differs from the actual sefer text.
+                const sampleCount = Math.min(5, totalPages);
+                const samplePageNumbers = [...new Set(Array.from(
+                    { length: sampleCount },
+                    (_, index) => sampleCount <= 1
+                        ? 1
+                        : 1 + Math.round(index * (totalPages - 1) / (sampleCount - 1))
+                ))];
+                for (const pageNumber of samplePageNumbers) {
                     const page = await pdfDoc.getPage(pageNumber);
                     const content = await page.getTextContent();
                     for (const item of content.items || []) {
