@@ -57,6 +57,9 @@ jobs:
       - name: Build CSS
         run: npm run build:css
         timeout-minutes: 5
+      - name: Build self-contained Windows native OCR helper
+        run: npm run prepare:native-ocr
+        timeout-minutes: 20
       - name: Prepare bundled offline OCR assets
         run: npm run prepare:offline-assets
         timeout-minutes: 15
