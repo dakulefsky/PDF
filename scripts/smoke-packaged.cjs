@@ -13,6 +13,25 @@ if (!fs.existsSync(executable)) {
   throw new Error(`Packaged application not found: ${executable}`);
 }
 
+const oneOcrHelper = path.join(unpackedDir, 'resources', 'native-ocr', 'OtzarWindowsOcr.exe');
+if (!fs.existsSync(oneOcrHelper)) {
+  throw new Error('The packaged OneOCR helper is missing from resources/native-ocr.');
+}
+const oneOcrStatus = spawnSync(oneOcrHelper, ['--check'], {
+  cwd: root, encoding: 'utf8', timeout: 30_000, windowsHide: true
+});
+if (oneOcrStatus.error) throw oneOcrStatus.error;
+if (oneOcrStatus.status !== 0) {
+  throw new Error('The packaged OneOCR helper did not start: ' + (oneOcrStatus.stderr || oneOcrStatus.stdout || oneOcrStatus.status));
+}
+let oneOcrInfo;
+try { oneOcrInfo = JSON.parse(oneOcrStatus.stdout); }
+catch { throw new Error('The packaged OneOCR helper returned invalid status JSON.'); }
+if (oneOcrInfo.engine !== 'oneocr' || typeof oneOcrInfo.available !== 'boolean') {
+  throw new Error('The packaged OneOCR helper returned an invalid engine status.');
+}
+process.stdout.write('Packaged OneOCR helper verified (runtime available: ' + oneOcrInfo.available + ').\\n');
+
 const updaterConfigPath = path.join(unpackedDir, 'resources', 'app-update.yml');
 if (!fs.existsSync(updaterConfigPath)) {
   throw new Error('electron-builder did not generate resources/app-update.yml; in-app GitHub updates would not work.');
