@@ -1520,7 +1520,10 @@
                     indexedAt: Date.now()
                 });
                 await waitForIndexedDbTransaction(tx);
-            } catch (e) {}
+                return true;
+            } catch (e) {
+                return false;
+            }
         }
 
         async function getPageIndexRecordsForSefer(seferId) {
@@ -2757,6 +2760,7 @@
             const maxToIndex = state.totalPages;
             const targetFingerprint = targetPdfDoc.fingerprints?.[0] || null;
             let pagesWithText = 0;
+            let saveFailed = false;
 
             if (targetFingerprint && state.textIndexFingerprint === targetFingerprint && state.textIndexVersion === 2) {
                 const existingRecords = await getPageIndexRecordsForSefer(targetSeferId);
@@ -2766,6 +2770,7 @@
                 if (indexIsComplete) {
                     pagesWithText = existingRecords.filter(record => record.source === 'pdf-text-layer' && record.text).length;
                     els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
+                    els.indexProgressWrapper.classList.add('hidden');
                     return;
                 }
             }
@@ -2790,7 +2795,7 @@
                         pagesWithText++;
                     }
                     if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                    await savePageIndexRecord(
+                    const saved = await savePageIndexRecord(
                         targetSeferId,
                         targetSeferTitle,
                         p,
@@ -2798,9 +2803,11 @@
                         pageText ? 'pdf-text-layer' : 'no-usable-text-layer',
                         targetFingerprint
                     );
+                    if (!saved) saveFailed = true;
                 } catch (error) {
                     if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error', targetFingerprint);
+                    const saved = await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error', targetFingerprint);
+                    if (!saved) saveFailed = true;
                 }
 
                 const pct = Math.round((p / maxToIndex) * 100);
@@ -2810,10 +2817,16 @@
             }
 
             if (jobId === currentIndexingJobId && state.seferId === targetSeferId) {
-                state.textIndexFingerprint = targetFingerprint;
-                state.textIndexVersion = 2;
+                if (saveFailed) {
+                    state.textIndexFingerprint = null;
+                    state.textIndexVersion = 0;
+                    els.indexStatusLabel.textContent = 'Some pages could not be saved to the full-book search index. It will retry next time.';
+                } else {
+                    state.textIndexFingerprint = targetFingerprint;
+                    state.textIndexVersion = 2;
+                    els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
+                }
                 await saveSeferMetadata();
-                els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
                 setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 2600);
             }
         }
