@@ -95,7 +95,9 @@ function registerExportHandler() {
     if (!(pngBytes instanceof Uint8Array) || pngBytes.byteLength < 16 || pngBytes.byteLength > 50 * 1024 * 1024) {
       throw new Error('The OCR image is invalid or exceeds the 50 MB limit.');
     }
-    const helper = path.join(app.getAppPath(), 'desktop', 'native-ocr', 'publish', 'OtzarWindowsOcr.exe');
+    const helper = app.isPackaged
+      ? path.join(process.resourcesPath, 'native-ocr', 'OtzarWindowsOcr.exe')
+      : path.join(app.getAppPath(), 'desktop', 'native-ocr', 'publish', 'OtzarWindowsOcr.exe');
     const tempImage = path.join(os.tmpdir(), `otzar-ocr-${process.pid}-${Date.now()}.png`);
     try {
       await fs.access(helper);
