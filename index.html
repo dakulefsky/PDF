@@ -1245,6 +1245,8 @@
             rawPdfBytes: null,
             seferId: null,
             seferTitle: '',
+            textIndexFingerprint: null,
+            textIndexVersion: 0,
             totalPages: 1,
             currentPage: 1,
             previousJumpPage: null,
@@ -1480,7 +1482,9 @@
                     haaros: state.haaros,
                     highlights: state.highlights,
                     dafStartOffset: state.dafStartOffset,
-                    trimMargins: state.trimMargins
+                    trimMargins: state.trimMargins,
+                    textIndexFingerprint: state.textIndexFingerprint,
+                    textIndexVersion: state.textIndexVersion
                 });
                 await waitForIndexedDbTransaction(tx);
             } catch (e) {}
@@ -1548,6 +1552,9 @@
                 const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions });
                 state.pdfDoc = await loadingTask.promise;
                 state.totalPages = state.pdfDoc.numPages;
+                const currentTextIndexFingerprint = state.pdfDoc.fingerprints?.[0] || null;
+                state.textIndexFingerprint = null;
+                state.textIndexVersion = 0;
 
                 const savedMeta = await loadSeferMetadata(id);
                 if (savedMeta) {
@@ -1561,6 +1568,10 @@
                     state.highlights = savedMeta.highlights || {};
                     state.dafStartOffset = savedMeta.dafStartOffset || 0;
                     state.trimMargins = Boolean(savedMeta.trimMargins);
+                    if (currentTextIndexFingerprint && savedMeta.textIndexFingerprint === currentTextIndexFingerprint && savedMeta.textIndexVersion === 2) {
+                        state.textIndexFingerprint = currentTextIndexFingerprint;
+                        state.textIndexVersion = 2;
+                    }
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
