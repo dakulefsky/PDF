@@ -257,9 +257,10 @@ function createWindow() {
     readerReadyPromise = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         ipcMain.removeListener('desktop:reader-ready', onReaderReady);
+        const newline = String.fromCharCode(10);
         const diagnostics = smokeDiagnostics.length
-          ? '\\nDiagnostics:\\n- ' + smokeDiagnostics.join('\\n- ')
-          : '\\nNo renderer, preload, or navigation errors were reported.';
+          ? newline + 'Diagnostics:' + newline + '- ' + smokeDiagnostics.join(newline + '- ')
+          : newline + 'No renderer, preload, or navigation errors were reported.';
         reject(new Error('The reader did not finish initializing its native file-open listener after 60 seconds.' + diagnostics));
       }, 60_000);
       const onReaderReady = (event) => {
