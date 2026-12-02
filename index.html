@@ -1602,10 +1602,13 @@
                 const info = metadata?.info || {};
                 const xmp = metadata?.metadata;
                 const xmpValues = xmp && typeof xmp.getAll === 'function' ? xmp.getAll() : {};
-                const metadataText = [
-                    info.Title, info.Subject, info.Author, info.Creator, info.Producer, info.Keywords,
-                    ...Object.values(xmpValues || {}).flat(Infinity)
-                ].filter(value => typeof value === 'string').join(' ').toLowerCase();
+                const metadataHints = Object.entries(xmpValues || {})
+                    .filter(([key]) => /subject|description|type|format|script|font|keyword/i.test(key))
+                    .flatMap(([, value]) => Array.isArray(value) ? value.flat(Infinity) : [value]);
+                // Do not classify a sefer from its title or author's name: "Rashi" in a title
+                // does not prove the scan itself uses Rashi script.
+                const metadataText = [info.Subject, info.Keywords, ...metadataHints]
+                    .filter(value => typeof value === 'string').join(' ').toLowerCase();
 
                 const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(metadataText);
                 const explicitPointed = /pointed|vowelled|vocalized|nikud|ניקוד|מנוקד/.test(metadataText);
@@ -1646,12 +1649,19 @@
                     .filter(Boolean);
                 const fontText = fontNames.join(' ');
                 const rashiFont = /rashi|rashiscript|כתב.?רש/.test(fontText);
-                const rashiSignal = explicitRashi || rashiFont;
+                const otherHebrewFontCount = [...fontHebrewCounts.entries()]
+                    .filter(([name, count]) => count >= 8 && !/rashi|rashiscript|כתב.?רש/.test(name))
+                    .reduce((sum, [, count]) => sum + count, 0);
 
-                if (rashiSignal) {
+                if (explicitRashi || rashiFont) {
+                    const mixedScript = rashiFont && otherHebrewFontCount >= 8;
                     return {
-                        modelKey: 'heb_rashi',
-                        reason: explicitRashi ? 'PDF document metadata identifies Rashi script' : 'Embedded PDF font identifies Rashi script',
+                        modelKey: mixedScript ? 'heb_combined' : 'heb_rashi',
+                        reason: explicitRashi
+                            ? 'PDF document metadata identifies Rashi script'
+                            : mixedScript
+                                ? 'Embedded PDF fonts identify both Rashi and standard Hebrew'
+                                : 'Embedded PDF font identifies Rashi script',
                         confidence: 'high',
                         fontNames
                     };
@@ -1848,7 +1858,6 @@
             els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
             const progress = document.getElementById('readingProgressBar');
             if (progress) progress.style.width = (state.totalPages > 1 ? Math.round(target / state.totalPages * 100) : 100) + '%';
-            const isBookmarked = state.bookmarks.some(bookmark => bookmark.page === target);
             const activeTab = state.openTabs.find(tab => tab.id === state.seferId);
             if (activeTab) {
                 activeTab.currentPage = target;
