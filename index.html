@@ -1524,7 +1524,7 @@
                 const request = store.get(record.key);
                 request.onsuccess = () => {
                     const existing = request.result;
-                    const preserveOcr = source !== 'pdf-text-layer' && source !== 'ocr'
+                    const preserveOcr = source !== 'ocr'
                         && existing?.source === 'ocr'
                         && existing.documentFingerprint === recordFingerprint;
                     if (!preserveOcr) store.put(record);
