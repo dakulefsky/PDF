@@ -9,7 +9,7 @@ async function main() {
   const prepare = await fs.readFile(path.join(root, 'scripts', 'prepare-offline-assets.cjs'), 'utf8');
   const verify = await fs.readFile(path.join(root, 'scripts', 'verify-offline-assets.cjs'), 'utf8');
   const benchmark = await fs.readFile(path.join(root, 'scripts', 'benchmark-ocr.cjs'), 'utf8');
-  const nativeOcr = await fs.readFile(path.join(root, 'desktop', 'native-ocr', 'Program.cs'), 'utf8');
+  const nativeOcr = await fs.readFile(path.join(root, 'desktop', 'native-ocr', 'OneOcrApi.cs'), 'utf8');
   const main = await fs.readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
   const preload = await fs.readFile(path.join(root, 'desktop', 'preload.cjs'), 'utf8');
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
