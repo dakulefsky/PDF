@@ -15,6 +15,7 @@ internal static class Mem
 internal sealed class BridgeException : Exception
 {
     private BridgeException(string message) : base(message) { }
+    public BridgeException(string code, string message, int status) : base(message) { }
     public static BridgeException Unsupported(string message) => new(message);
     public static BridgeException BadRequest(string message) => new(message);
 }
