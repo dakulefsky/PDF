@@ -80,6 +80,12 @@ async function main() {
   assert.match(html, /isValidHebrewTextLayer\(embeddedText\) && isUsableEmbeddedPdfText\(embeddedText\)/);
   assert.match(html, /function waitForIndexedDbTransaction/);
   assert.match(html, /await waitForIndexedDbTransaction\(tx\)/);
+  assert.match(html, /function getPageIndexRecordsForSefer/);
+  assert.match(html, /function clearPageIndexRecordsForSefer/);
+  assert.match(html, /targetPdfDoc\.fingerprints\?\.\[0\]/);
+  assert.match(html, /indexIsComplete/);
+  assert.match(html, /documentFingerprint: fingerprint/);
+  assert.match(html, /indexVersion: 2/);
   assert.match(html, /const maxToIndex = state\.totalPages/);
   assert.match(html, /'no-usable-text-layer'/);
   assert.match(html, /'pdf-text-layer'/);
