@@ -54,6 +54,8 @@ async function main() {
   assert.match(html, /function renderContinuousPageLayers/);
   assert.match(html, /eventBus\.on\('pagechanging'/);
   assert.match(html, /eventBus\.on\('pagerendered'/);
+  assert.match(html, /eventBus\.on\('textlayerrendered'/);
+  assert.match(html, /invalidEmbeddedText/);
   assert.match(html, /textLayerMode: 1/);
   assert.match(html, /maxCanvasPixels: 16 \* 1024 \* 1024/);
   assert.match(html, /savedMeta\.readingMode === 'scroll' \|\| savedMeta\.readingMode === 'pages'/);
