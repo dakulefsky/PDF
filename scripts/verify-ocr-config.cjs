@@ -76,6 +76,9 @@ async function main() {
   assert.match(main, /openingPdfPath === normalizedPath/);
   assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
   assert.match(main, /if \(readerReadyHandler\) ipcMain\.removeListener\('desktop:reader-ready', readerReadyHandler\)/);
+  assert.match(main, /openPdfPath\(fileToOpen, \{ force: true \}\)/);
+  assert.match(main, /openPdfPath\(path\.resolve\(startupPdf\), \{ force: true \}\)/);
+  assert.match(main, /Reader state:/);
   assert.match(main, /PDF\.js continuous viewer/);
   assert.match(main, /Continuous scroll mode did not render the PDF/);
   assert.match(main, /OCR layout detection failed its two-column versus single-column regression test/);
