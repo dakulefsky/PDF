@@ -3825,7 +3825,6 @@
         document.addEventListener('DOMContentLoaded', async () => {
             await openDatabase();
             await renderRecentsList();
-            initNativeAppIntegration();
 
             // Sync saved preferences to UI
             updateDirectionUI();
@@ -4890,6 +4889,9 @@
                     document.getElementById('dafGridModal')?.classList.add('hidden');
                 }
             });
+
+            // Signal native readiness only after every reader control and export handler is wired.
+            initNativeAppIntegration();
         });
     </script>
 </body>
