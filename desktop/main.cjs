@@ -447,8 +447,8 @@ function createWindow() {
           if (!document.fonts.check('12px Inter')) throw new Error('Local Inter font did not load');
 
           const sourcePdf = await PDFLib.PDFDocument.create();
-          const sourcePage = sourcePdf.addPage([240, 320]);
-          sourcePage.drawText('Selectable PDF text test', { x: 24, y: 280, size: 12 });
+          const sourcePage = sourcePdf.addPage([320, 420]);
+          sourcePage.drawText('Selectable PDF text test', { x: 24, y: 380, size: 12 });
           const sourceBytes = await sourcePdf.save();
           const exportResult = await window.desktopAPI.saveFile(
             'Offline Smoke Test.json',
