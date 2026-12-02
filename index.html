@@ -1538,7 +1538,7 @@
             }
         }
 
-        async function deleteStalePageIndexRecords(seferId, maxPage) {
+        async function clearPageIndexRecordsForSefer(seferId) {
             try {
                 const db = await openDatabase();
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
@@ -1547,11 +1547,14 @@
                 request.onsuccess = () => {
                     const cursor = request.result;
                     if (!cursor) return;
-                    if (Number(cursor.value.pageNum) > maxPage) cursor.delete();
+                    cursor.delete();
                     cursor.continue();
                 };
                 await waitForIndexedDbTransaction(tx);
-            } catch (e) {}
+                return true;
+            } catch (e) {
+                return false;
+            }
         }
 
         async function getAllIndexedPages() {
@@ -2752,7 +2755,27 @@
             const targetSeferTitle = state.seferTitle;
             const targetPdfDoc = state.pdfDoc;
             const maxToIndex = state.totalPages;
+            const targetFingerprint = targetPdfDoc.fingerprints?.[0] || null;
             let pagesWithText = 0;
+
+            if (targetFingerprint && state.textIndexFingerprint === targetFingerprint && state.textIndexVersion === 2) {
+                const existingRecords = await getPageIndexRecordsForSefer(targetSeferId);
+                if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                const indexIsComplete = existingRecords.length === maxToIndex
+                    && existingRecords.every(record => record.indexVersion === 2 && record.documentFingerprint === targetFingerprint);
+                if (indexIsComplete) {
+                    pagesWithText = existingRecords.filter(record => record.source === 'pdf-text-layer' && record.text).length;
+                    els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
+                    return;
+                }
+            }
+
+            const cleared = await clearPageIndexRecordsForSefer(targetSeferId);
+            if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+            if (!cleared) {
+                els.indexStatusLabel.textContent = 'Could not refresh the full-book search index.';
+                return;
+            }
 
             els.indexProgressWrapper.classList.remove('hidden');
             for (let p = 1; p <= maxToIndex; p++) {
@@ -2772,21 +2795,25 @@
                         targetSeferTitle,
                         p,
                         pageText,
-                        pageText ? 'pdf-text-layer' : 'no-usable-text-layer'
+                        pageText ? 'pdf-text-layer' : 'no-usable-text-layer',
+                        targetFingerprint
                     );
                 } catch (error) {
                     if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error');
+                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error', targetFingerprint);
                 }
 
                 const pct = Math.round((p / maxToIndex) * 100);
-                els.indexProgressBar.style.width = `${pct}%`;
-                els.indexStatusLabel.textContent = `Reading embedded text ${p}/${maxToIndex}...`;
+                els.indexProgressBar.style.width = pct + '%';
+                els.indexStatusLabel.textContent = 'Reading embedded text ' + p + '/' + maxToIndex + '...';
                 if (p % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
             }
 
-            if (jobId === currentIndexingJobId) {
-                els.indexStatusLabel.textContent = `${pagesWithText}/${maxToIndex} pages have selectable PDF text; scanned pages use OCR when needed.`;
+            if (jobId === currentIndexingJobId && state.seferId === targetSeferId) {
+                state.textIndexFingerprint = targetFingerprint;
+                state.textIndexVersion = 2;
+                await saveSeferMetadata();
+                els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
                 setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 2600);
             }
         }
