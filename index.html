@@ -2392,63 +2392,69 @@
             els.pageSlotB.style.cursor = pinCursor;
         }
 
-        function attachHighlighterEvents(hlCanvas) {
-            let isDrawing = false;
-            let currentStroke = null;
+        let activeHighlightDrawing = null;
+        let highlightGlobalListenersAttached = false;
 
-            const getNormCoords = (e) => {
-                const rect = hlCanvas.getBoundingClientRect();
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        function attachHighlighterEvents(hlCanvas) {
+            const getNormCoords = (e, canvas) => {
+                const point = e.touches?.[0] || e.changedTouches?.[0] || e;
+                const rect = canvas.getBoundingClientRect();
                 return {
-                    x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
-                    y: Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)),
-                    shiftKey: e.shiftKey
+                    x: Math.min(1, Math.max(0, (point.clientX - rect.left) / Math.max(1, rect.width))),
+                    y: Math.min(1, Math.max(0, (point.clientY - rect.top) / Math.max(1, rect.height))),
+                    shiftKey: Boolean(e.shiftKey)
                 };
             };
 
             const startDraw = (e) => {
                 if (state.activeTool !== 'highlight') return;
                 e.preventDefault();
-                isDrawing = true;
-                const pt = getNormCoords(e);
-                currentStroke = {
-                    color: state.highlightColor,
-                    size: 0.022,
-                    points: [{ x: pt.x, y: pt.y }]
+                const pt = getNormCoords(e, hlCanvas);
+                activeHighlightDrawing = {
+                    canvas: hlCanvas,
+                    pageNum: parseInt(hlCanvas.dataset.pageNumber || state.currentPage, 10),
+                    currentStroke: {
+                        color: state.highlightColor,
+                        size: 0.022,
+                        points: [{ x: pt.x, y: pt.y }]
+                    }
                 };
             };
 
-            const moveDraw = (e) => {
-                if (!isDrawing || !currentStroke) return;
-                e.preventDefault();
-                const pt = getNormCoords(e);
-                if (pt.shiftKey && currentStroke.points.length > 0) {
-                    pt.y = currentStroke.points[0].y;
-                }
-                currentStroke.points.push({ x: pt.x, y: pt.y });
-                const pageNum = parseInt(hlCanvas.dataset.pageNumber || state.currentPage, 10);
-                drawHighlightsForSlot(pageNum, hlCanvas, currentStroke);
-            };
-
-            const endDraw = () => {
-                if (!isDrawing || !currentStroke) return;
-                isDrawing = false;
-                const pageNum = parseInt(hlCanvas.dataset.pageNumber || state.currentPage, 10);
-                state.lastHighlightedPage = pageNum;
-                if (!state.highlights[pageNum]) state.highlights[pageNum] = [];
-                state.highlights[pageNum].push(currentStroke);
-                currentStroke = null;
-                drawHighlightsForSlot(pageNum, hlCanvas);
-                saveSeferMetadata();
-            };
-
             hlCanvas.addEventListener('mousedown', startDraw);
-            hlCanvas.addEventListener('mousemove', moveDraw);
-            window.addEventListener('mouseup', endDraw);
             hlCanvas.addEventListener('touchstart', startDraw, { passive: false });
-            hlCanvas.addEventListener('touchmove', moveDraw, { passive: false });
-            window.addEventListener('touchend', endDraw);
+
+            if (!highlightGlobalListenersAttached) {
+                const moveDrawing = (e) => {
+                    const drawing = activeHighlightDrawing;
+                    if (!drawing || !drawing.currentStroke) return;
+                    if (e.cancelable) e.preventDefault();
+                    const pt = getNormCoords(e, drawing.canvas);
+                    if (pt.shiftKey && drawing.currentStroke.points.length > 0) {
+                        pt.y = drawing.currentStroke.points[0].y;
+                    }
+                    drawing.currentStroke.points.push({ x: pt.x, y: pt.y });
+                    drawHighlightsForSlot(drawing.pageNum, drawing.canvas, drawing.currentStroke);
+                };
+
+                const finishDrawing = () => {
+                    const drawing = activeHighlightDrawing;
+                    if (!drawing || !drawing.currentStroke) return;
+                    activeHighlightDrawing = null;
+                    state.lastHighlightedPage = drawing.pageNum;
+                    if (!state.highlights[drawing.pageNum]) state.highlights[drawing.pageNum] = [];
+                    state.highlights[drawing.pageNum].push(drawing.currentStroke);
+                    drawHighlightsForSlot(drawing.pageNum, drawing.canvas);
+                    saveSeferMetadata();
+                };
+
+                window.addEventListener('mousemove', moveDrawing);
+                window.addEventListener('touchmove', moveDrawing, { passive: false });
+                window.addEventListener('mouseup', finishDrawing);
+                window.addEventListener('touchend', finishDrawing);
+                window.addEventListener('touchcancel', finishDrawing);
+                highlightGlobalListenersAttached = true;
+            }
         }
 
         function drawHighlightsForSlot(pageNum, canvas, activeStroke = null) {
