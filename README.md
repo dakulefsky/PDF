@@ -8,7 +8,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 
 ### Fully offline features
 
-- PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, zoom up to 600%, pinch-to-zoom, and pan
+- PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, 50–600% zoom, Fit Width/Fit Height, pinch-to-zoom, and pan
 - Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
 - PDF text-layer extraction and local Hebrew OCR, using the Windows Snipping Tool OneOCR engine when available and bundled Tesseract models as the offline fallback
 - Full-book search indexes every usable embedded PDF text layer first; scanned pages and broken/garbled hidden text layers are left for OCR instead of being treated as reliable text The index is cached against the PDF's own fingerprint, so reopening an unchanged book does not rebuild it.
@@ -67,7 +67,7 @@ The desktop build compiles Tailwind CSS locally and prepares all OCR data before
 
 ## OCR accuracy testing
 
-The Windows build bundles HeOCR P-hist MEASURED v1.1 for old unpointed print, HeOCR Pointed MEASURED v1.0 for pointed print, Rivok 2.0 as a fallback, standard Hebrew, and DictaRashi for Rashi script. The automatic mode first checks for a real PDF text layer, then runs HeOCR on the original high-resolution page. If its quality score is weak, it runs Rivok on a softly enhanced copy and keeps the stronger-looking result. The quality score is a routing heuristic, not a certified accuracy percentage; review OCR output before relying on it.
+The Windows build bundles HeOCR P-hist MEASURED v1.1 for old unpointed print, HeOCR Pointed MEASURED v1.0 for pointed print, Rivok 2.0 as a fallback, standard Hebrew, and DictaRashi for Rashi script. The automatic mode first checks for a real PDF text layer. It then inspects actual PDF subject/keyword metadata and embedded font names: a clearly identified Rashi font routes to DictaRashi (or the combined Hebrew/Rashi model when both scripts are present), and reliable evidence of pointed Hebrew routes to HeOCR Pointed. A title containing the word “Rashi” is not treated as proof of Rashi typography. When no reliable type evidence exists, the reader uses the historical Hebrew model, then compares Rivok when the first result looks uncertain. The quality score is a routing heuristic, not a certified accuracy percentage; review OCR output before relying on it.
 
 The OCR render targets 300 DPI where the page size permits, with a 16-megapixel cap to protect memory. Automatic character substitutions that previously changed final Hebrew letters or Latin lookalikes into ו have been removed; the OCR result now preserves recognized letters instead of silently rewriting them.
 
