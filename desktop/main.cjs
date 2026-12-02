@@ -68,10 +68,12 @@ if (!gotLock) {
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
-      dialog.showErrorBox(
-        'Otzar Seforim could not start',
-        'The local application port is already in use. Close the other application using port 49173 and try again.\n\n' + error.message
-      );
+      const portInUse = error?.code === 'EADDRINUSE';
+      const detail = error?.message || String(error);
+      const message = portInUse
+        ? 'The local application port 49173 is already in use. Close the other application using that port and try again.'
+        : 'Otzar Seforim could not initialize its local reader service.';
+      dialog.showErrorBox('Otzar Seforim could not start', message + '\n\n' + detail);
       app.quit();
     }
   });
