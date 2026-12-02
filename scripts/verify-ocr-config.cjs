@@ -37,7 +37,7 @@ async function main() {
     assert.equal(html.includes(stale), false, 'obsolete settings-panel wiring must stay removed: ' + stale);
   }
 
-  for (const model of ['phist_v2', 'heocr_pointed', 'heb_rivok', 'DictaRashi']) {
+  for (const model of ['phist_v2', 'heocr_literature', 'heocr_pointed', 'heb_rivok', 'DictaRashi']) {
     assert.ok(prepare.includes(model + '.traineddata') || prepare.includes(model), 'model must be prepared: ' + model);
     assert.ok(verify.includes(model), 'model must be initialized by offline verification: ' + model);
   }
@@ -113,11 +113,14 @@ async function main() {
   assert.match(html, /scoreHebrewOcrCandidate/);
   assert.match(html, /scoreNativeOcrCandidate/);
   assert.match(html, /detectPdfTypographyProfile/);
-  assert.match(html, /fallbackModel = window\.desktopAPI \? 'heocr_phist' : 'heb_best'/);
+  assert.match(html, /fallbackModel = window\.desktopAPI \? 'heocr_literature' : 'heb_best'/);
+  assert.match(html, /HeOCR Literature v1\.0 — modern Hebrew book print/);
+  assert.match(html, /primaryModel === 'heocr_literature'[\s\S]*?'heocr_phist'/);
   assert.match(html, /const primaryLooksUncertain = best\.score < 88/);
   assert.match(html, /primaryConfidence < 82/);
   assert.match(html, /primaryModel === 'heocr_pointed'[\s\S]*?'heb_best'/);
   assert.match(html, /\['heocr_phist', 'heb_best'\]\.includes\(primaryModel\)/);
+  assert.match(html, /\['heocr_literature', 'heocr_phist', 'heocr_pointed'\]\.includes\(primaryModel\)/);
   assert.match(html, /pdfDoc\.getMetadata\(\)/);
   assert.match(html, /const sampleCount = Math\.min\(5, totalPages\)/);
   assert.match(html, /index \* \(totalPages - 1\) \/ \(sampleCount - 1\)/);
