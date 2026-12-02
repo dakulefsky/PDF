@@ -49,7 +49,7 @@
             const ocrText = String(options.ocrTexts?.[pageNum] || '').trim();
             if (!ocrText) return { page: pageNum, lines: [] };
             const median = 10;
-            const lines = ocrText.split(/\\r?\\n+/).map((text, index) => ({
+            const lines = ocrText.split(/\r?\n+/).map((text, index) => ({
               text: normalize(text), y: pageHeight - 90 - index * 18, size: 14, median, pageHeight, source: 'ocr'
             })).filter(line => line.text);
             return { page: pageNum, lines, source: 'ocr' };
