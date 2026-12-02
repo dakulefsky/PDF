@@ -32,7 +32,11 @@ const exportFileTypes = {
 };
 
 app.setAppUserModelId(APP_ID);
-app.setPath('userData', path.join(app.getPath('appData'), 'OtzarSeforim'));
+// Smoke tests use a separate, repeatable profile so they never read or modify a real user's study data.
+const userDataPath = smokeTest
+  ? path.join(app.getPath('temp'), 'OtzarSeforim-SmokeTests')
+  : path.join(app.getPath('appData'), 'OtzarSeforim');
+app.setPath('userData', userDataPath);
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -500,7 +504,8 @@ function createWindow() {
         if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
         mainWindow.webContents.send('desktop:open-pdf', {
           name: 'Offline Smoke Test.pdf',
-          bytes: new Uint8Array(Buffer.from(result.pdfBase64, 'base64'))
+          bytes: new Uint8Array(Buffer.from(result.pdfBase64, 'base64')),
+          forcePageMode: true
         });
         const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
           const deadline = Date.now() + 10000;
@@ -514,7 +519,18 @@ function createWindow() {
           };
           check();
         })`);
-        if (!opened) throw new Error('The native Open Sefer bridge did not render its test PDF');
+        if (!opened) {
+          const snapshot = await mainWindow.webContents.executeJavaScript(`(() => ({
+            welcomeHidden: document.getElementById('welcomeScreen')?.classList.contains('hidden'),
+            title: document.getElementById('activeSeferTitle')?.textContent?.trim(),
+            canvasWidth: document.getElementById('pdfCanvasA')?.width || 0,
+            canvasHeight: document.getElementById('pdfCanvasA')?.height || 0,
+            scrollPressed: document.getElementById('btnToggleScroll')?.getAttribute('aria-pressed'),
+            scrollContainerHidden: document.getElementById('continuousScrollContainer')?.classList.contains('hidden')
+          }))()`);
+          const diagnostics = smokeDiagnostics.length ? '\\nDiagnostics: ' + smokeDiagnostics.join(' | ') : '';
+          throw new Error('The native Open Sefer bridge did not render its test PDF. Snapshot: ' + JSON.stringify(snapshot) + diagnostics);
+        }
 
         const continuousOpened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
           const button = document.getElementById('btnToggleScroll');
@@ -741,7 +757,8 @@ async function openPdfPath(filePath, options = {}) {
     const data = await fs.readFile(filePath);
     mainWindow.webContents.send('desktop:open-pdf', {
       name: path.basename(filePath),
-      bytes: new Uint8Array(data)
+      bytes: new Uint8Array(data),
+      forcePageMode: smokeTest
     });
     return { sent: true, path: normalizedPath };
   } catch (error) {
