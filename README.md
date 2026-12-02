@@ -60,3 +60,25 @@ The browser version remains available at [dakulefsky.github.io/PDF](https://daku
 ## Development
 
 The desktop build compiles Tailwind CSS locally and prepares all OCR data before packaging. The browser/PWA deployment remains independent.
+
+
+## OCR accuracy testing
+
+The Windows build bundles HeOCR P-hist MEASURED v1.1 for old unpointed print, HeOCR Pointed MEASURED v1.0 for pointed print, Rivok 2.0 as a fallback, standard Hebrew, and DictaRashi for Rashi script. The automatic mode first checks for a real PDF text layer, then runs HeOCR on the original high-resolution page. If its quality score is weak, it runs Rivok on a softly enhanced copy and keeps the stronger-looking result. The quality score is a routing heuristic, not a certified accuracy percentage; review OCR output before relying on it.
+
+The OCR render targets 300 DPI where the page size permits, with a 16-megapixel cap to protect memory. Automatic character substitutions that previously changed final Hebrew letters or Latin lookalikes into ו have been removed; the OCR result now preserves recognized letters instead of silently rewriting them.
+
+To compare models on a page with a known correct transcription, put the scan and a UTF-8 reference text on disk and run:
+
+```bash
+npm run prepare:offline-assets
+npm run benchmark:ocr -- ./samples/page.png ./samples/page.txt
+```
+
+The benchmark reports character error rate (CER), word error rate (WER), engine confidence, and runtime, and saves each model's raw output beside the input image. To limit the comparison:
+
+```bash
+npm run benchmark:ocr -- ./samples/page.png ./samples/page.txt --models=phist_v2,heb_rivok
+```
+
+For a first public installer, open Actions → Build Windows desktop app → Run workflow, select the windows-desktop-app branch, and enable Publish a versioned GitHub Release. A successful release build publishes the installer and latest.yml to GitHub Releases. In the installed app, use Help → Check for Updates; future releases can then be downloaded and installed in-app. Update checks require internet; reading and OCR remain offline.
