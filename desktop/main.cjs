@@ -354,14 +354,14 @@ function createWindow() {
           const langPath = new URL('./desktop/vendor/tessdata/', location.href).href;
           const workerPath = new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href;
           const corePath = new URL('./node_modules/tesseract.js-core/', location.href).href;
-          for (const language of ['heb_rivok', 'phist_v2', 'DictaRashi']) {
+          for (const language of ['heb_rivok', 'phist_v2', 'heocr_pointed', 'DictaRashi']) {
             const worker = await Tesseract.createWorker(language, 1, {
               langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
             });
             await worker.terminate();
           }
           const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
-          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'DictaRashi'], pdfBase64 };
+          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
         })()`);
         if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
         mainWindow.webContents.send('desktop:open-pdf', {
