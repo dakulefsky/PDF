@@ -46,6 +46,8 @@ async function main() {
   // PDF.js continuous viewer, text selection and page overlays.
   assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.js/);
   assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.css/);
+  assert.match(html, /unpkg\.com\/pdfjs-dist@3\.11\.174\/web\/pdf_viewer\.css/);
+  assert.match(html, /Continuous scrolling could not load/);
   assert.match(html, /id="btnToggleScroll"/);
   assert.match(html, /id="continuousScrollContainer"/);
   assert.match(html, /function initContinuousPdfViewer/);
@@ -56,6 +58,8 @@ async function main() {
   assert.match(html, /state\.readingMode === 'scroll'/);
   assert.match(main, /pendingPdfPath && path\.resolve\(pendingPdfPath\) === path\.resolve\(filePath\)/);
   assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
+  assert.match(main, /PDF\.js continuous viewer/);
+  assert.match(main, /Continuous scroll mode did not render the PDF/);
   assert.match(main, /PDF\.js continuous viewer/);
   assert.match(main, /Continuous scroll mode did not render the PDF/);
 
