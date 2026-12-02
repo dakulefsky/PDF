@@ -3,7 +3,7 @@
   const VERSION = 1;
   const HEBREW = /[\u0590-\u05ff]/;
   const STRUCTURE = /^(?:פרק|פ[׳״']?\s*\S+|סימן|סי׳|חלק|שער|מאמר|הלכות?|הלכה|סעיף|אות|מבוא|הקדמה|פתח דבר|תוכן העניינים|נספח)(?:\s|$)/i;
-  const NUMBERED = /^(?:(?:פרק|סימן|חלק|שער|מאמר|סעיף|הלכה)\s*)?(?:[א-ת]{1,5}[׳״']?\s*[.):-]?|\d{1,3}[.):-])\s*\S+/;
+  const NUMBERED = /^(?:(?:פרק|סימן|חלק|שער|מאמר|סעיף|הלכה)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
   const ENGLISH = /^(?:chapter|part|book|section|appendix|introduction|foreword)\s+(?:[\divxlcm]+|[a-z]+)\b/i;
   const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/[\s\u05f3\u05f4]+/g, ' ').trim();
   function isCandidate(text) {
