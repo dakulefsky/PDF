@@ -3317,7 +3317,10 @@
                         normW,
                         normH
                     );
-                    if (isValidHebrewTextLayer(embeddedText)) {
+                    const embeddedTextIsValid = cropRect
+                        ? isValidHebrewTextLayer(embeddedText)
+                        : (isValidHebrewTextLayer(embeddedText) && isUsableEmbeddedPdfText(embeddedText));
+                    if (embeddedTextIsValid) {
                         progressBar.style.width = '100%';
                         statusSub.textContent = 'Extracted directly from PDF text layer (100% Exact)';
                         ocrTextarea.value = embeddedText;
