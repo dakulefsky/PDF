@@ -72,7 +72,7 @@ async function main() {
   assert.match(html, /state\.readingMode === 'scroll'/);
   assert.match(html, /els\.chavrusaSplitPane\.classList\.toggle\('hidden', scrollMode \|\| !state\.splitViewActive\)/);
   assert.match(html, /state\.readingMode === 'scroll' \? 1\.15/);
-  assert.match(main, /pendingPdfPath && path\.resolve\(pendingPdfPath\) === path\.resolve\(filePath\)/);
+  assert.match(main, /pendingPdfPath && path\.resolve\(pendingPdfPath\) === normalizedPath/);
   assert.match(main, /openingPdfPath === normalizedPath/);
   assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
   assert.match(main, /if \(readerReadyHandler\) ipcMain\.removeListener\('desktop:reader-ready', readerReadyHandler\)/);
