@@ -152,6 +152,8 @@ function recognizeWithOneOcr(pngBytes) {
         if (oneOcrProcess === child) {
           try { child.kill(); } catch {}
           oneOcrProcess = null;
+          // A timed-out response must never be mistaken for the next queued request.
+          failOneOcrRequests(new Error('OneOCR helper restarted after a request timed out.'));
         }
         reject(new Error('OneOCR took longer than two minutes.'));
       }, 120000)
