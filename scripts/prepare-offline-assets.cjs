@@ -42,6 +42,14 @@ async function main() {
     { sha256: 'd30f49a830390e90177240b55515c3ba4cd2646250dc34799bc2b4963f3fddd8', minBytes: 1024 * 1024 }
   );
 
+  // HeOCR Literature v1.0: specialist model for modern unpointed Hebrew book/literary print.
+  // Apache-2.0; SHA-256 published by HeOCR.
+  await download(
+    'https://huggingface.co/HeOCR/heocr-literature-measured/resolve/v1.0/heocr_literature.traineddata',
+    path.join(tessdataDir, 'heocr_literature.traineddata'),
+    { sha256: '98e460d2b7de924371d94dccd16e6b6803537b31892e3830979c97ddb7d58c50', minBytes: 1024 * 1024 }
+  );
+
   // HeOCR pointed v1.0: specialist model for printed Hebrew with niqqud.
   // Apache-2.0; SHA-256 published by HeOCR.
   await download(
