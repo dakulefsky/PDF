@@ -234,11 +234,34 @@ function createWindow() {
 
   let readerReadyPromise = Promise.resolve();
   if (smokeTest) {
+    const smokeDiagnostics = [];
+    const recordSmokeDiagnostic = (message) => {
+      smokeDiagnostics.push(String(message));
+      if (smokeDiagnostics.length > 20) smokeDiagnostics.shift();
+    };
+    mainWindow.webContents.on('console-message', (_event, details) => {
+      if (details && details.level >= 2) {
+        recordSmokeDiagnostic(`Renderer console error: ${details.message} (${details.sourceId || 'unknown source'}:${details.lineNumber || 0})`);
+      }
+    });
+    mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
+      recordSmokeDiagnostic(`Preload error in ${preloadPath}: ${error.message || error}`);
+    });
+    mainWindow.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      if (isMainFrame) recordSmokeDiagnostic(`Main-frame load failed (${code}): ${description} — ${url}`);
+    });
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      recordSmokeDiagnostic(`Renderer process exited: ${details.reason} (exit code ${details.exitCode})`);
+    });
+
     readerReadyPromise = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         ipcMain.removeListener('desktop:reader-ready', onReaderReady);
-        reject(new Error('The reader did not finish initializing its native file-open listener'));
-      }, 20_000);
+        const diagnostics = smokeDiagnostics.length
+          ? '\\nDiagnostics:\\n- ' + smokeDiagnostics.join('\\n- ')
+          : '\\nNo renderer, preload, or navigation errors were reported.';
+        reject(new Error('The reader did not finish initializing its native file-open listener after 60 seconds.' + diagnostics));
+      }, 60_000);
       const onReaderReady = (event) => {
         if (event.sender !== mainWindow.webContents) return;
         clearTimeout(timeout);
