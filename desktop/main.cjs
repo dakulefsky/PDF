@@ -287,7 +287,7 @@ function createWindow() {
               const welcome = document.getElementById('welcomeScreen');
               const title = document.getElementById('activeSeferTitle')?.textContent?.trim();
               const canvas = document.getElementById('pdfCanvasA');
-              if (welcome?.classList.contains('hidden') && title === ${JSON.stringify(expectedTitle)} && canvas?.width > 0 && canvas?.height > 0) return resolve(true);
+              if (welcome?.classList.contains('hidden') && title === ${JSON.stringify(expectedTitle)} && canvas?.width > 300 && canvas?.height > 150) return resolve(true);
               if (Date.now() > deadline) return resolve(false);
               setTimeout(check, 100);
             };
@@ -368,7 +368,7 @@ function createWindow() {
             const welcome = document.getElementById('welcomeScreen');
             const title = document.getElementById('activeSeferTitle')?.textContent?.trim();
             const canvas = document.getElementById('pdfCanvasA');
-            if (welcome?.classList.contains('hidden') && title === 'Offline Smoke Test' && canvas?.width > 0 && canvas?.height > 0) return resolve(true);
+            if (welcome?.classList.contains('hidden') && title === 'Offline Smoke Test' && canvas?.width > 300 && canvas?.height > 150) return resolve(true);
             if (Date.now() > deadline) return resolve(false);
             setTimeout(check, 100);
           };
