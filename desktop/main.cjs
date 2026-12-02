@@ -54,6 +54,7 @@ if (!gotLock) {
       createWindow();
       createMenu();
       configureAutoUpdates();
+      if (!smokeTest) setTimeout(() => { autoUpdater.checkForUpdates().catch((error) => console.warn('Background update check failed:', error.message || error)); }, 15000);
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -445,6 +446,8 @@ function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowDowngrade = false;
+  autoUpdater.allowPrerelease = false;
   autoUpdater.on('update-available', (info) => {
     if (mainWindow) dialog.showMessageBox(mainWindow, {
       type: 'info',
