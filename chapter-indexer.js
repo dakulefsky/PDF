@@ -46,7 +46,7 @@
           const pageHeight = page.getViewport({ scale: 1 }).height || 800;
           const items = content.items.filter(x => x.str && x.str.trim() && x.transform);
           const embeddedText = items.map(x => x.str).join(' ');
-          const readableCount = (embeddedText.match(/[A-Za-z\\u0590-\\u05ff]/g) || []).length;
+          const readableCount = (embeddedText.match(/[A-Za-z\u0590-\u05ff]/g) || []).length;
           const hasReadableText = items.length > 0 && readableCount >= Math.min(8, Math.ceil(embeddedText.length * 0.12));
           if (!hasReadableText) {
             const ocrText = String(options.ocrTexts?.[pageNum] || '').trim();
