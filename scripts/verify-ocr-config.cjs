@@ -126,6 +126,8 @@ async function main() {
   assert.match(html, /state\.pdfOcrProfilePromise/);
   assert.equal(html.includes('id="btnAddBookmark"'), false, 'remove the oversized bookmark toolbar control');
   assert.match(html, /id="btnFitWidth" class="text-/);
+  assert.match(html, /setZoom\(state\.zoom \+ 0\.05\)/);
+  assert.match(html, /setZoom\(state\.zoom - 0\.05\)/);
   assert.match(html, /id="continuousScrollContainer"/);
   assert.match(html, /continuousPdfViewer\.currentScale = Math\.max/);
   assert.match(html, /continuousPageSaveTimer/);
