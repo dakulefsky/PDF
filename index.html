@@ -1690,6 +1690,19 @@
             const pdfCanvas = pageDiv && pageDiv.querySelector('canvas');
             if (!pageDiv || !pdfCanvas || !pdfCanvas.width || !pdfCanvas.height) return;
 
+            // Keep PDF.js text selection only when the embedded text is real and usable.
+            if (!pageDiv.dataset.embeddedTextChecked && pageView.pdfPage) {
+                pageDiv.dataset.embeddedTextChecked = 'pending';
+                pageView.pdfPage.getTextContent().then(content => {
+                    const rawText = (content.items || []).map(item => item.str || '').join(' ');
+                    if (!isUsableEmbeddedPdfText(rawText)) {
+                        const textLayer = pageDiv.querySelector('.textLayer');
+                        if (textLayer) textLayer.style.display = 'none';
+                    }
+                    pageDiv.dataset.embeddedTextChecked = 'true';
+                }).catch(() => { pageDiv.dataset.embeddedTextChecked = 'error'; });
+            }
+
             pageDiv.classList.add('otzar-scroll-page');
             pageDiv.style.position = 'relative';
             let layers = pageDiv.querySelector('.otzar-scroll-annotation-layers');
