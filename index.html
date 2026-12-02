@@ -3125,6 +3125,70 @@
         }
 
         // Conservative two-column detector inspired by the layout-first PDF+OCR workflow.
+        function hasReliableTwoColumnComponents(gray, width, height, threshold, gutterX) {
+            const total = width * height;
+            const visited = new Uint8Array(total);
+            const stack = new Int32Array(total);
+            const componentHeights = [];
+            let leftComponents = 0, rightComponents = 0;
+            let minTextY = height, maxTextY = 0;
+
+            for (let start = 0; start < total; start++) {
+                if (visited[start] || gray[start] >= threshold) continue;
+                let stackSize = 0;
+                stack[stackSize++] = start;
+                visited[start] = 1;
+                let minX = width, maxX = 0, minY = height, maxY = 0, pixels = 0;
+
+                while (stackSize > 0) {
+                    const index = stack[--stackSize];
+                    const x = index % width;
+                    const y = (index - x) / width;
+                    pixels++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const yy = y + dy;
+                        if (yy < 0 || yy >= height) continue;
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+                            const xx = x + dx;
+                            if (xx < 0 || xx >= width) continue;
+                            const next = yy * width + xx;
+                            if (!visited[next] && gray[next] < threshold) {
+                                visited[next] = 1;
+                                stack[stackSize++] = next;
+                            }
+                        }
+                    }
+                }
+
+                const componentWidth = maxX - minX + 1;
+                const componentHeight = maxY - minY + 1;
+                const longRule = (componentHeight > height * 0.25 && componentWidth <= Math.max(6, width * 0.01))
+                    || componentHeight > height * 0.6;
+                const speck = componentWidth * componentHeight <= 4 && pixels <= 2;
+                if (longRule || speck || componentHeight < 3) continue;
+
+                componentHeights.push(componentHeight);
+                if ((minX + maxX) / 2 < gutterX) leftComponents++;
+                else rightComponents++;
+                minTextY = Math.min(minTextY, minY);
+                maxTextY = Math.max(maxTextY, maxY);
+            }
+
+            if (leftComponents < 20 || rightComponents < 20 || componentHeights.length < 40) return false;
+            componentHeights.sort((a, b) => a - b);
+            const middle = Math.floor(componentHeights.length / 2);
+            const medianHeight = componentHeights.length % 2
+                ? componentHeights[middle]
+                : (componentHeights[middle - 1] + componentHeights[middle]) / 2;
+            return medianHeight > 0 && (maxTextY - minTextY + 1) >= medianHeight * 12;
+        }
+
         function detectHebrewOcrColumns(source) {
             if (!source || source.width < 700 || source.height < 700) return null;
             const scale = Math.min(1, 1400 / Math.max(source.width, source.height));
@@ -3161,7 +3225,7 @@
             const lo = Math.floor(width * 0.28), hi = Math.ceil(width * 0.72);
             let min = Infinity, cut = -1;
             for (let x = lo; x < hi; x++) if (smooth[x] < min) { min = smooth[x]; cut = x; }
-            if (cut < 0) return null;
+            if (cut < 0 || !hasReliableTwoColumnComponents(gray, width, height, threshold, cut)) return null;
             const sample = Array.from(smooth.slice(lo, hi)).sort((a, b) => a - b);
             const typical = sample[Math.floor(sample.length * 0.55)] || 0;
             if (typical <= 0 || min > typical * 0.18) return null;
