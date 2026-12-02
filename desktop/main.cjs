@@ -11,6 +11,7 @@ let mainWindow;
 let pendingPdfPath = null;
 let openingPdf = false;
 let openingPdfPath = null;
+let readerReadyHandler = null;
 let assetServer;
 let assetServerPort;
 let oneOcrProcess = null;
@@ -343,14 +344,16 @@ function createWindow() {
     }
   });
 
-  // Flush file-open requests only after the renderer has registered its IPC listener.
-  ipcMain.on('desktop:reader-ready', (event) => {
+  // Replace the previous window's listener if the app window is recreated.
+  if (readerReadyHandler) ipcMain.removeListener('desktop:reader-ready', readerReadyHandler);
+  readerReadyHandler = (event) => {
     if (!mainWindow || event.sender !== mainWindow.webContents || fileOpenSmokeTest) return;
     if (!pendingPdfPath || openingPdf) return;
     const fileToOpen = pendingPdfPath;
     pendingPdfPath = null;
     setImmediate(() => openPdfPath(fileToOpen));
-  });
+  };
+  ipcMain.on('desktop:reader-ready', readerReadyHandler);
 
   let readerReadyPromise = Promise.resolve();
   if (smokeTest) {
