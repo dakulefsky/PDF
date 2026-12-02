@@ -42,6 +42,8 @@ async function main() {
     assert.ok(verify.includes(model), 'model must be initialized by offline verification: ' + model);
   }
   assert.match(html, /300\s*\/\s*72/);
+  assert.match(html, /cropPixelsAtOne = pagePixelsAtOne \* cropWidthRatio \* cropHeightRatio/);
+  assert.match(html, /Math\.sqrt\(16000000 \/ Math\.max\(1, cropPixelsAtOne\)\)/);
 
   // PDF.js continuous viewer, text selection and page overlays.
   assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.js/);
