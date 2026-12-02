@@ -2,10 +2,7 @@ const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require('e
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
-const os = require('node:os');
-const { execFile } = require('node:child_process');
-const { promisify } = require('node:util');
-const execFileAsync = promisify(execFile);
+const { spawn } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
@@ -15,6 +12,10 @@ let pendingPdfPath = null;
 let openingPdf = false;
 let assetServer;
 let assetServerPort;
+let oneOcrProcess = null;
+let oneOcrStdout = '';
+let oneOcrStderr = '';
+const oneOcrPending = [];
 const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
 const fileOpenSmokeTest = process.argv.includes('--smoke-test-file-open');
 const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest || fileOpenSmokeTest;
@@ -86,36 +87,92 @@ if (!gotLock) {
   });
 }
 
+function failOneOcrRequests(error) {
+  while (oneOcrPending.length) {
+    const request = oneOcrPending.shift();
+    clearTimeout(request.timer);
+    request.reject(error);
+  }
+}
+
+function startOneOcrProcess() {
+  if (oneOcrProcess && !oneOcrProcess.killed && oneOcrProcess.exitCode === null) return oneOcrProcess;
+  const helper = app.isPackaged
+    ? path.join(process.resourcesPath, 'native-ocr', 'OtzarWindowsOcr.exe')
+    : path.join(app.getAppPath(), 'desktop', 'native-ocr', 'publish', 'OtzarWindowsOcr.exe');
+  const child = spawn(helper, ['--server'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  oneOcrProcess = child;
+  oneOcrStdout = '';
+  oneOcrStderr = '';
+  child.stdout.setEncoding('utf8');
+  child.stderr.setEncoding('utf8');
+  child.stdout.on('data', chunk => {
+    oneOcrStdout += chunk;
+    let newline;
+    while ((newline = oneOcrStdout.indexOf('\\n')) >= 0) {
+      const line = oneOcrStdout.slice(0, newline).trim();
+      oneOcrStdout = oneOcrStdout.slice(newline + 1);
+      if (!line) continue;
+      const request = oneOcrPending.shift();
+      if (!request) continue;
+      clearTimeout(request.timer);
+      try {
+        const result = JSON.parse(line);
+        if (result.error) request.reject(new Error(result.error));
+        else if (typeof result.text === 'string') request.resolve(result.text);
+        else request.reject(new Error('OneOCR returned an invalid result.'));
+      } catch (error) { request.reject(error); }
+    }
+  });
+  child.stderr.on('data', chunk => {
+    oneOcrStderr = (oneOcrStderr + chunk).slice(-4000);
+  });
+  child.on('error', error => {
+    if (oneOcrProcess === child) oneOcrProcess = null;
+    failOneOcrRequests(new Error('Could not start the bundled OneOCR helper: ' + error.message));
+  });
+  child.on('exit', (code, signal) => {
+    if (oneOcrProcess === child) oneOcrProcess = null;
+    failOneOcrRequests(new Error('OneOCR helper stopped (' + (code ?? signal ?? 'unknown') + '). ' + oneOcrStderr.trim()));
+  });
+  return child;
+}
+
+function recognizeWithOneOcr(pngBytes) {
+  const child = startOneOcrProcess();
+  return new Promise((resolve, reject) => {
+    const request = {
+      resolve, reject,
+      timer: setTimeout(() => {
+        if (oneOcrProcess === child) {
+          try { child.kill(); } catch {}
+          oneOcrProcess = null;
+        }
+        reject(new Error('OneOCR took longer than two minutes.'));
+      }, 120000)
+    };
+    oneOcrPending.push(request);
+    const payload = JSON.stringify({ image: Buffer.from(pngBytes).toString('base64') }) + '\\n';
+    child.stdin.write(payload, error => {
+      if (!error) return;
+      const index = oneOcrPending.indexOf(request);
+      if (index >= 0) oneOcrPending.splice(index, 1);
+      clearTimeout(request.timer);
+      reject(error);
+    });
+  });
+}
+
 function registerExportHandler() {
   ipcMain.handle('desktop:windows-ocr', async (event, pngBytes) => {
     if (!mainWindow || event.sender !== mainWindow.webContents) {
       throw new Error('Windows OCR is only available from the Otzar Seforim window.');
     }
-    if (process.platform !== 'win32') throw new Error('Windows OCR is only available on Windows.');
+    if (process.platform !== 'win32') throw new Error('OneOCR is only available on Windows.');
     if (!(pngBytes instanceof Uint8Array) || pngBytes.byteLength < 16 || pngBytes.byteLength > 50 * 1024 * 1024) {
       throw new Error('The OCR image is invalid or exceeds the 50 MB limit.');
     }
-    const helper = app.isPackaged
-      ? path.join(process.resourcesPath, 'native-ocr', 'OtzarWindowsOcr.exe')
-      : path.join(app.getAppPath(), 'desktop', 'native-ocr', 'publish', 'OtzarWindowsOcr.exe');
-    const tempImage = path.join(os.tmpdir(), `otzar-ocr-${process.pid}-${Date.now()}.png`);
-    try {
-      await fs.access(helper);
-      await fs.writeFile(tempImage, Buffer.from(pngBytes));
-      const { stdout } = await execFileAsync(helper, [tempImage], {
-        windowsHide: true,
-        timeout: 120000,
-        maxBuffer: 2 * 1024 * 1024
-      });
-      const result = JSON.parse(String(stdout || '{}'));
-      if (typeof result.text !== 'string') throw new Error('OneOCR returned no text result.');
-      return result.text;
-    } catch (error) {
-      const detail = String(error.stderr || error.message || error).trim();
-      throw new Error(detail || 'Windows Hebrew OCR failed.');
-    } finally {
-      await fs.rm(tempImage, { force: true }).catch(() => {});
-    }
+    return recognizeWithOneOcr(pngBytes);
   });
 
   ipcMain.handle('desktop:save-file', async (event, request = {}) => {
