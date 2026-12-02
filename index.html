@@ -47,11 +47,13 @@
                 document.write('<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">');
             }
             const scripts = desktop ? [
+                './chapter-indexer.js',
                 './node_modules/pdfjs-dist/legacy/build/pdf.min.js',
                 './node_modules/pdfjs-dist/web/pdf_viewer.js',
                 './node_modules/pdf-lib/dist/pdf-lib.min.js',
                 './node_modules/tesseract.js/dist/tesseract.min.js'
             ] : [
+                './chapter-indexer.js',
                 'https://unpkg.com/@phosphor-icons/web',
                 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
                 'https://unpkg.com/pdfjs-dist@3.11.174/web/pdf_viewer.js',
@@ -1248,6 +1250,8 @@
             seferTitle: '',
             textIndexFingerprint: null,
             textIndexVersion: 0,
+            chapterIndex: null,
+            chapterIndexPromise: null,
             pdfOcrProfile: null,
             pdfOcrProfilePromise: null,
             totalPages: 1,
@@ -1487,7 +1491,8 @@
                     dafStartOffset: state.dafStartOffset,
                     trimMargins: state.trimMargins,
                     textIndexFingerprint: state.textIndexFingerprint,
-                    textIndexVersion: state.textIndexVersion
+                    textIndexVersion: state.textIndexVersion,
+                    chapterIndex: state.chapterIndex
                 });
                 await waitForIndexedDbTransaction(tx);
             } catch (e) {}
@@ -1733,6 +1738,7 @@
                     state.highlights = savedMeta.highlights || {};
                     state.dafStartOffset = savedMeta.dafStartOffset || 0;
                     state.trimMargins = Boolean(savedMeta.trimMargins);
+                    state.chapterIndex = savedMeta.chapterIndex || null;
                     if (currentTextIndexFingerprint && savedMeta.textIndexFingerprint === currentTextIndexFingerprint && savedMeta.textIndexVersion === 2) {
                         state.textIndexFingerprint = currentTextIndexFingerprint;
                         state.textIndexVersion = 2;
@@ -1744,7 +1750,9 @@
                     state.highlights = {};
                     state.dafStartOffset = 0;
                     state.trimMargins = false;
+                    state.chapterIndex = null;
                 }
+                state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
                 document.getElementById('btnReturnJump')?.classList.add('hidden');
 
@@ -2759,52 +2767,82 @@
             });
         }
 
-        async function renderPdfOutline() {
+        async function renderPdfOutline(forceRebuild = false) {
             const outlineEl = document.getElementById('outlineList');
-            if (!outlineEl) return;
+            if (!outlineEl || !state.pdfDoc) return;
+            const fingerprint = state.pdfDoc.fingerprints?.[0] || null;
+            const saved = !forceRebuild && state.chapterIndex?.fingerprint === fingerprint
+                ? state.chapterIndex : null;
             outlineEl.innerHTML = '';
-            if (!state.pdfDoc) return;
+            const header = document.createElement('div');
+            header.className = 'sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-stone-100 px-2 py-2 flex items-center justify-between gap-2';
+            const status = document.createElement('span');
+            status.className = 'text-[10px] text-stone-400';
+            status.textContent = saved
+                ? (saved.source === 'pdf-outline' ? 'תוכן מקורי מה־PDF' : 'תוכן שזוהה אוטומטית')
+                : 'מכין תוכן עניינים…';
+            const rebuild = document.createElement('button');
+            rebuild.type = 'button';
+            rebuild.className = 'text-[10px] font-semibold text-amber-800 hover:text-amber-950 px-2 py-1 rounded hover:bg-amber-50';
+            rebuild.textContent = saved ? 'סרוק מחדש' : 'סרוק';
+            rebuild.addEventListener('click', () => renderPdfOutline(true));
+            header.append(status, rebuild);
+            const list = document.createElement('div');
+            list.className = 'p-2 space-y-0.5';
+            outlineEl.append(header, list);
 
-            try {
-                const outline = await state.pdfDoc.getOutline();
-                if (!outline || outline.length === 0) {
-                    outlineEl.innerHTML = `
-                        <div class="text-center py-8 px-3 text-xs text-stone-400">
-                            No embedded Table of Contents found in this PDF.
-                        </div>
-                    `;
+            const renderEntries = entries => {
+                list.innerHTML = '';
+                if (!entries?.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'text-center py-8 px-3 text-xs text-stone-400';
+                    empty.textContent = 'לא נמצאו כותרות ברורות. אפשר לנסות סריקה מחדש.';
+                    list.appendChild(empty);
                     return;
                 }
+                entries.forEach(entry => {
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full text-right p-2 rounded-lg hover:bg-stone-100 transition flex items-center justify-between gap-2 text-xs text-stone-700 hebrew-serif';
+                    row.style.paddingRight = `${Math.min((entry.depth || 0) * 12, 36) + 8}px`;
+                    row.dir = 'auto';
+                    const title = document.createElement('span');
+                    title.className = 'truncate font-medium';
+                    title.textContent = entry.title;
+                    const page = document.createElement('span');
+                    page.className = 'text-[10px] text-stone-400 shrink-0';
+                    page.textContent = String(entry.page);
+                    row.append(title, page);
+                    row.addEventListener('click', () => goToPage(entry.page));
+                    list.appendChild(row);
+                });
+            };
 
-                const appendItems = (items, depth = 0) => {
-                    items.forEach(item => {
-                        const row = document.createElement('div');
-                        row.className = 'p-2 rounded-lg hover:bg-stone-100 cursor-pointer transition flex items-center justify-between gap-2 text-xs text-stone-700 hebrew-serif';
-                        row.style.paddingRight = `${Math.min(depth * 12, 36) + 8}px`;
-                        row.dir = 'auto';
-                        row.innerHTML = `<span class="truncate font-medium">${escapeHtml(item.title)}</span><i class="ph ph-caret-left text-[10px] text-stone-400 shrink-0"></i>`;
-                        row.addEventListener('click', async () => {
-                            try {
-                                let dest = item.dest;
-                                if (typeof dest === 'string') {
-                                    dest = await state.pdfDoc.getDestination(dest);
-                                }
-                                if (Array.isArray(dest) && dest[0]) {
-                                    const pageIndex = await state.pdfDoc.getPageIndex(dest[0]);
-                                    goToPage(pageIndex + 1);
-                                }
-                            } catch (e) {}
-                        });
-                        outlineEl.appendChild(row);
-                        if (item.items && item.items.length > 0) {
-                            appendItems(item.items, depth + 1);
-                        }
-                    });
-                };
-
-                appendItems(outline, 0);
-            } catch (e) {
-                outlineEl.innerHTML = `<div class="text-center py-8 px-3 text-xs text-stone-400">No table of contents available.</div>`;
+            if (saved) {
+                renderEntries(saved.entries);
+                return;
+            }
+            if (state.chapterIndexPromise) return;
+            if (!window.ChapterIndexer?.build) {
+                status.textContent = 'מנוע תוכן העניינים לא נטען';
+                return;
+            }
+            state.chapterIndexPromise = window.ChapterIndexer.build(state.pdfDoc, {
+                onProgress: (done, total) => { status.textContent = `בודק עמודים ${done}/${total}…`; }
+            });
+            try {
+                const result = await state.chapterIndexPromise;
+                state.chapterIndex = { ...result, fingerprint, generatedAt: Date.now() };
+                await saveSeferMetadata();
+                status.textContent = result.source === 'pdf-outline'
+                    ? 'תוכן מקורי מה־PDF'
+                    : `זוהו ${result.entries.length} כותרות${result.scannedPages ? ` · ${result.scannedPages} עמודים סרוקים ללא שכבת טקסט` : ''}`;
+                renderEntries(result.entries);
+            } catch (error) {
+                console.error('Chapter indexing failed:', error);
+                status.textContent = 'לא ניתן היה לבנות תוכן עניינים';
+            } finally {
+                state.chapterIndexPromise = null;
             }
         }
 
