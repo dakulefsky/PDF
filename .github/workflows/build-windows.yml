@@ -29,6 +29,7 @@ on:
       - 'desktop/**'
       - 'scripts/**'
       - 'index.html'
+      - 'chapter-indexer.js'
       - 'package.json'
       - 'README.md'
       - '.gitignore'
