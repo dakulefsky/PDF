@@ -55,6 +55,9 @@ async function main() {
   assert.match(html, /function initContinuousPdfViewer/);
   assert.match(html, /function renderContinuousPageLayers/);
   assert.match(html, /let ocrSelectionGlobalListenersAttached = false/);
+  assert.match(html, /let highlightGlobalListenersAttached = false/);
+  assert.match(html, /if \(!highlightGlobalListenersAttached\)/);
+  assert.match(html, /window\.addEventListener\('touchcancel', finishDrawing\)/);
   assert.match(html, /if \(!ocrSelectionGlobalListenersAttached\)/);
   assert.match(html, /window\.addEventListener\('mousemove'/);
   assert.match(html, /window\.addEventListener\('mouseup'/);
