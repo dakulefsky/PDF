@@ -33,6 +33,10 @@ async function main() {
   assert.match(chapterIndexer, /gap > 42/);
   assert.match(chapterIndexer, /occurrences\.get/);
   assert.match(chapterIndexer, /confidence:/);
+  assert.match(chapterIndexer, /options\.ocrTexts/);
+  assert.match(chapterIndexer, /hasReadableText/);
+  assert.match(chapterIndexer, /function headingDepth/);
+  assert.match(html, /ocrTexts,/);
   assert.match(chapterTests, /Chapter indexing regression checks passed/);
 
   assert.match(html, /grid-cols-3 gap-1/);
