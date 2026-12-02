@@ -62,9 +62,9 @@ async function main() {
   assert.match(html, /window\.addEventListener\('mousemove'/);
   assert.match(html, /window\.addEventListener\('mouseup'/);
   assert.doesNotMatch(html, /ocrCanvas\.addEventListener\('mouseup'/);
-  assert.match(html, /eventBus\.on\('pagechanging'/);
-  assert.match(html, /eventBus\.on\('pagerendered'/);
-  assert.match(html, /eventBus\.on\('textlayerrendered'/);
+  assert.match(html, /continuousPdfEventBus\.on\('pagechanging'/);
+  assert.match(html, /continuousPdfEventBus\.on\('pagerendered'/);
+  assert.match(html, /continuousPdfEventBus\.on\('textlayerrendered'/);
   assert.match(html, /invalidEmbeddedText/);
   assert.match(html, /textLayerMode: 1/);
   assert.match(html, /maxCanvasPixels: 16 \* 1024 \* 1024/);
