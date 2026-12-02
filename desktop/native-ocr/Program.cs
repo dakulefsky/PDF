@@ -3,7 +3,7 @@ using OtzarWindowsOcr;
 
 if (args.Length != 1)
 {
-    Console.Error.WriteLine("Usage: OtzarWindowsOcr.exe <png-image-path> | --check");
+    Console.Error.WriteLine("Usage: OtzarWindowsOcr.exe --server | --check");
     return 2;
 }
 
@@ -13,18 +13,22 @@ if (args[0] == "--check")
     return 0;
 }
 
-try
+if (args[0] != "--server") return 2;
+
+// Keep the OCR engine alive between pages so the native model is not reloaded for every scan.
+string? line;
+while ((line = Console.ReadLine()) is not null)
 {
-    using var document = JsonDocument.Parse(JsonSerializer.Serialize(new
+    try
     {
-        image = Convert.ToBase64String(await File.ReadAllBytesAsync(args[0]))
-    }));
-    var result = await OneOcrApi.Recognize(document.RootElement);
-    Console.WriteLine(JsonSerializer.Serialize(result));
-    return 0;
+        using var document = JsonDocument.Parse(line);
+        var result = await OneOcrApi.Recognize(document.RootElement);
+        Console.WriteLine(JsonSerializer.Serialize(result));
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine(JsonSerializer.Serialize(new { error = ex.Message }));
+    }
+    Console.Out.Flush();
 }
-catch (Exception ex)
-{
-    Console.Error.WriteLine(ex.Message);
-    return 1;
-}
+return 0;
