@@ -112,7 +112,7 @@ function startOneOcrProcess() {
   child.stdout.on('data', chunk => {
     oneOcrStdout += chunk;
     let newline;
-    while ((newline = oneOcrStdout.indexOf('\\n')) >= 0) {
+    while ((newline = oneOcrStdout.indexOf('\n')) >= 0) {
       const line = oneOcrStdout.slice(0, newline).trim();
       oneOcrStdout = oneOcrStdout.slice(newline + 1);
       if (!line) continue;
@@ -157,7 +157,7 @@ function recognizeWithOneOcr(pngBytes) {
       }, 120000)
     };
     oneOcrPending.push(request);
-    const payload = JSON.stringify({ image: Buffer.from(pngBytes).toString('base64') }) + '\\n';
+    const payload = JSON.stringify({ image: Buffer.from(pngBytes).toString('base64') }) + '\n';
     child.stdin.write(payload, error => {
       if (!error) return;
       const index = oneOcrPending.indexOf(request);
