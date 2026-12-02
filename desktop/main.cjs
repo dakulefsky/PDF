@@ -10,6 +10,7 @@ const ASSET_SERVER_PORT = 49173;
 let mainWindow;
 let pendingPdfPath = null;
 let openingPdf = false;
+let openingPdfPath = null;
 let assetServer;
 let assetServerPort;
 let oneOcrProcess = null;
@@ -685,14 +686,17 @@ async function choosePdf() {
 }
 
 async function openPdfPath(filePath) {
-  if (pendingPdfPath && path.resolve(pendingPdfPath) === path.resolve(filePath)) {
+  const normalizedPath = path.resolve(filePath);
+  if (pendingPdfPath && path.resolve(pendingPdfPath) === normalizedPath) {
     pendingPdfPath = null;
   }
+  if (openingPdfPath === normalizedPath) return;
   if (!mainWindow || openingPdf || mainWindow.webContents.isLoading()) {
     pendingPdfPath = filePath;
     return;
   }
   openingPdf = true;
+  openingPdfPath = normalizedPath;
   try {
     const data = await fs.readFile(filePath);
     mainWindow.webContents.send('desktop:open-pdf', {
@@ -703,6 +707,7 @@ async function openPdfPath(filePath) {
     dialog.showErrorBox('Could not open PDF', error.message || String(error));
   } finally {
     openingPdf = false;
+    openingPdfPath = null;
     if (pendingPdfPath && mainWindow && !mainWindow.webContents.isLoading()) {
       const nextPath = pendingPdfPath;
       pendingPdfPath = null;
