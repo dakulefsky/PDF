@@ -65,8 +65,7 @@ async function main() {
   assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
   assert.match(main, /PDF\.js continuous viewer/);
   assert.match(main, /Continuous scroll mode did not render the PDF/);
-  assert.match(main, /PDF\.js continuous viewer/);
-  assert.match(main, /Continuous scroll mode did not render the PDF/);
+  assert.match(main, /OCR layout detection failed its two-column versus single-column regression test/);
 
   // Reader zoom, text-layer and source tracking regressions.
   assert.match(html, /id="zoomSlider"[^>]*max="600"/);
@@ -86,6 +85,8 @@ async function main() {
   assert.match(html, /scoreHebrewOcrCandidate/);
   assert.match(html, /scoreNativeOcrCandidate/);
   assert.match(html, /detectHebrewOcrColumns/);
+  assert.match(html, /function hasReliableTwoColumnComponents/);
+  assert.match(html, /hasReliableTwoColumnComponents\(gray, width, height, threshold, cut\)/);
   assert.match(html, /right column/);
   assert.match(html, /left column/);
   assert.match(html, /runPageModel/);
