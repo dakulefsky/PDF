@@ -8,7 +8,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 
 ### Fully offline features
 
-- PDF viewing, Daf navigation, one- and two-page spreads, zoom, pinch-to-zoom, and pan
+- PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, zoom up to 600%, pinch-to-zoom, and pan
 - Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
 - PDF text-layer extraction and local Hebrew OCR, using the Windows Snipping Tool OneOCR engine when available and bundled Tesseract models as the offline fallback
 - Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
