@@ -42,6 +42,19 @@ async function main() {
     assert.ok(verify.includes(model), 'model must be initialized by offline verification: ' + model);
   }
   assert.match(html, /300\s*\/\s*72/);
+
+  // Reader UX and source-text routing regressions.
+  for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
+    assert.equal(html.includes(removed), false, 'removed reader feature must not return: ' + removed);
+  }
+  assert.match(html, /id="zoomSlider"[^>]*max="600"/);
+  assert.match(html, /Math\.min\(6, Math\.max\(0\.5/);
+  assert.match(html, /function isUsableEmbeddedPdfText/);
+  assert.match(html, /const maxToIndex = state\.totalPages/);
+  assert.match(html, /'no-usable-text-layer'/);
+  assert.match(html, /'pdf-text-layer'/);
+  assert.match(html, /savePageIndexRecord\(state\.seferId, state\.seferTitle, state\.currentPage, text, 'ocr'\)/);
+  assert.match(html, /tryWindowsNativeMediaOcr\(hiDpiRawCanvas\)/);
   assert.match(html, /16000000/);
   assert.match(html, /hiDpiRawCanvas/);
   assert.match(html, /scoreHebrewOcrCandidate/);
