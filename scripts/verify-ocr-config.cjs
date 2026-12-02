@@ -43,6 +43,18 @@ async function main() {
   }
   assert.match(html, /300\s*\/\s*72/);
 
+  // PDF.js continuous viewer, text selection and page overlays.
+  assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.js/);
+  assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.css/);
+  assert.match(html, /id="btnToggleScroll"/);
+  assert.match(html, /id="continuousScrollContainer"/);
+  assert.match(html, /function initContinuousPdfViewer/);
+  assert.match(html, /function renderContinuousPageLayers/);
+  assert.match(html, /eventBus\.on\('pagechanging'/);
+  assert.match(html, /eventBus\.on\('pagerendered'/);
+  assert.match(html, /textLayerMode: 1/);
+  assert.match(html, /state\.readingMode === 'scroll'/);
+
   // Reader UX and source-text routing regressions.
   for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
     assert.equal(html.includes(removed), false, 'removed reader feature must not return: ' + removed);
