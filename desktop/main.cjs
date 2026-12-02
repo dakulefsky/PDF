@@ -54,7 +54,12 @@ if (!gotLock) {
       createWindow();
       createMenu();
       configureAutoUpdates();
-      if (!smokeTest) setTimeout(() => { autoUpdater.checkForUpdates().catch((error) => console.warn('Background update check failed:', error.message || error)); }, 15000);
+      if (!smokeTest) setTimeout(async () => {
+        silentUpdateCheck = true;
+        try { await autoUpdater.checkForUpdates(); }
+        catch (error) { console.warn('Background update check failed:', error.message || error); }
+        finally { silentUpdateCheck = false; }
+      }, 15000);
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -441,6 +446,7 @@ function createWindow() {
 
 
 let updateCheckRunning = false;
+let silentUpdateCheck = false;
 
 function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
@@ -449,21 +455,17 @@ function configureAutoUpdates() {
   autoUpdater.allowDowngrade = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.on('update-available', (info) => {
-    if (mainWindow) dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Otzar Seforim update',
-      message: `Version ${info.version} is available. It is downloading in the background.`
-    });
+    console.info(`Otzar Seforim update ${info.version} is available; downloading in background.`);
   });
   autoUpdater.on('update-not-available', () => {
-    if (mainWindow) dialog.showMessageBox(mainWindow, {
+    if (!silentUpdateCheck && mainWindow) dialog.showMessageBox(mainWindow, {
       type: 'info',
       title: 'No updates available',
       message: `You are using the latest version (${app.getVersion()}).`
     });
   });
   autoUpdater.on('error', (error) => {
-    if (mainWindow) dialog.showMessageBox(mainWindow, {
+    if (!silentUpdateCheck && mainWindow) dialog.showMessageBox(mainWindow, {
       type: 'warning',
       title: 'Could not check for updates',
       message: 'GitHub could not be reached or the update could not be verified.',
@@ -492,6 +494,7 @@ async function checkForAppUpdates() {
   }
   if (updateCheckRunning) return;
   updateCheckRunning = true;
+  silentUpdateCheck = false;
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {
