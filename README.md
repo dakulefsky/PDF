@@ -14,6 +14,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 - Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
 - Annotated PNG and PDF export, printing, and study-data import/export
 - Native Windows File → Open Sefer (Ctrl+O), PDF file association, and opening PDFs from Windows Explorer
+- Desktop exports open a native Save As dialog so each file can be named and placed where you choose
 
 The installer packages the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and the Rashi model used by the browser edition. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
 

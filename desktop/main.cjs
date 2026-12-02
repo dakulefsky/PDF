@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, shell, session } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
@@ -13,6 +13,13 @@ let assetServerPort;
 const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
 const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest;
 const blockedExternalRequests = [];
+const exportFileTypes = {
+  '.html': { name: 'HTML document', extensions: ['html', 'htm'] },
+  '.json': { name: 'JSON file', extensions: ['json'] },
+  '.md': { name: 'Markdown document', extensions: ['md'] },
+  '.pdf': { name: 'PDF document', extensions: ['pdf'] },
+  '.png': { name: 'PNG image', extensions: ['png'] }
+};
 
 app.setAppUserModelId(APP_ID);
 app.setPath('userData', path.join(app.getPath('appData'), 'OtzarSeforim'));
@@ -39,6 +46,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     try {
       installOfflineSmokeRequestGuard();
+      registerExportHandler();
       await startAssetServer();
       createWindow();
       createMenu();
@@ -61,6 +69,47 @@ if (!gotLock) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
+  });
+}
+
+function registerExportHandler() {
+  ipcMain.handle('desktop:save-file', async (event, request = {}) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) {
+      throw new Error('File export is only available from the Otzar Seforim window.');
+    }
+    if (typeof request.filename !== 'string' || !(request.bytes instanceof Uint8Array)) {
+      throw new Error('The exported file data is invalid.');
+    }
+
+    const filename = path.basename(request.filename)
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+      .replace(/[. ]+$/g, '') || 'OtzarSeforim-Export';
+    const extension = path.extname(filename).toLowerCase();
+    const fileType = exportFileTypes[extension];
+    if (!fileType) throw new Error(`Unsupported export type: ${extension || '(none)'}`);
+
+    if (smokeTest) {
+      const smokePath = path.join(app.getPath('temp'), `otzar-export-${process.pid}${extension}`);
+      const expected = Buffer.from(request.bytes);
+      try {
+        await fs.writeFile(smokePath, expected);
+        const saved = await fs.readFile(smokePath);
+        if (!saved.equals(expected)) throw new Error('Exported bytes did not match the selected file data.');
+      } finally {
+        await fs.rm(smokePath, { force: true });
+      }
+      return { canceled: false, filename };
+    }
+
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save Otzar Seforim export',
+      defaultPath: filename,
+      filters: [fileType]
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+
+    await fs.writeFile(result.filePath, Buffer.from(request.bytes));
+    return { canceled: false, filename: path.basename(result.filePath) };
   });
 }
 
@@ -198,6 +247,7 @@ function createWindow() {
         const result = await mainWindow.webContents.executeJavaScript(`(async () => {
           const failures = [];
           if (!window.desktopAPI) failures.push('preload bridge');
+          if (typeof window.desktopAPI?.saveFile !== 'function') failures.push('native export bridge');
           if (!window.pdfjsLib) failures.push('PDF.js');
           if (!window.PDFLib) failures.push('PDF-Lib');
           if (!window.Tesseract) failures.push('Tesseract.js');
@@ -209,6 +259,13 @@ function createWindow() {
           const sourcePdf = await PDFLib.PDFDocument.create();
           sourcePdf.addPage([160, 220]);
           const sourceBytes = await sourcePdf.save();
+          const exportResult = await window.desktopAPI.saveFile(
+            'Offline Smoke Test.json',
+            new TextEncoder().encode('{"offline":true}')
+          );
+          if (exportResult?.canceled || exportResult?.filename !== 'Offline Smoke Test.json') {
+            throw new Error('Native export IPC did not save its test data');
+          }
           const pdf = await pdfjsLib.getDocument({
             data: new Uint8Array(sourceBytes),
             cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
