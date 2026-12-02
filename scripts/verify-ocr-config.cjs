@@ -9,6 +9,10 @@ async function main() {
   const prepare = await fs.readFile(path.join(root, 'scripts', 'prepare-offline-assets.cjs'), 'utf8');
   const verify = await fs.readFile(path.join(root, 'scripts', 'verify-offline-assets.cjs'), 'utf8');
   const benchmark = await fs.readFile(path.join(root, 'scripts', 'benchmark-ocr.cjs'), 'utf8');
+  const nativeOcr = await fs.readFile(path.join(root, 'desktop', 'native-ocr', 'Program.cs'), 'utf8');
+  const main = await fs.readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
+  const preload = await fs.readFile(path.join(root, 'desktop', 'preload.cjs'), 'utf8');
+  const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
 
   for (const model of ['phist_v2', 'heocr_pointed', 'heb_rivok', 'DictaRashi']) {
     assert.ok(prepare.includes(model + '.traineddata') || prepare.includes(model), 'model must be prepared: ' + model);
@@ -27,6 +31,12 @@ async function main() {
   assert.equal(html.includes("text.replace(/([א-ת])[ךםןףץ]([א-ת])/g"), false, 'do not replace final letters with ו');
   assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
   assert.doesNotMatch(html, /textord_heavy_nr:\s*['"]1['"]/);
+  assert.match(nativeOcr, /Windows\.Media\.Ocr/);
+  assert.match(nativeOcr, /TryCreateFromUserProfileLanguages/);
+  assert.match(main, /desktop:windows-ocr/);
+  assert.match(main, /OtzarWindowsOcr\.exe/);
+  assert.match(preload, /windowsOcr\(pngBytes\)/);
+  assert.match(workflow, /prepare:native-ocr/);
   assert.match(benchmark, /wordErrorRate/);
   assert.match(benchmark, /corePath/);
 
