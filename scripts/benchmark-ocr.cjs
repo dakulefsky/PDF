@@ -39,8 +39,8 @@ function errorRate(reference, hypothesis) {
 }
 
 function wordErrorRate(reference, hypothesis) {
-  const left = reference.split(/\\s+/).filter(Boolean);
-  const right = hypothesis.split(/\\s+/).filter(Boolean);
+  const left = reference.split(/\s+/).filter(Boolean);
+  const right = hypothesis.split(/\s+/).filter(Boolean);
   const distance = editDistance(left, right);
   return left.length ? (100 * distance / left.length) : 0;
 }
