@@ -10,6 +10,7 @@ async function main() {
   const verify = await fs.readFile(path.join(root, 'scripts', 'verify-offline-assets.cjs'), 'utf8');
   const benchmark = await fs.readFile(path.join(root, 'scripts', 'benchmark-ocr.cjs'), 'utf8');
   const nativeOcr = await fs.readFile(path.join(root, 'desktop', 'native-ocr', 'OneOcrApi.cs'), 'utf8');
+  const nativeProgram = await fs.readFile(path.join(root, 'desktop', 'native-ocr', 'Program.cs'), 'utf8');
   const main = await fs.readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
   const preload = await fs.readFile(path.join(root, 'desktop', 'preload.cjs'), 'utf8');
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
@@ -22,6 +23,7 @@ async function main() {
   assert.match(html, /16000000/);
   assert.match(html, /hiDpiRawCanvas/);
   assert.match(html, /scoreHebrewOcrCandidate/);
+  assert.match(html, /scoreNativeOcrCandidate/);
   assert.match(html, /detectHebrewOcrColumns/);
   assert.match(html, /right column/);
   assert.match(html, /left column/);
@@ -35,6 +37,8 @@ async function main() {
   assert.match(nativeOcr, /oneocr\.onemodel/);
   assert.match(nativeOcr, /RunOcrPipeline/);
   assert.match(nativeOcr, /Microsoft\.ScreenSketch_8wekyb3d8bbwe/);
+  assert.match(nativeProgram, /--server/);
+  assert.match(nativeProgram, /OneOcrApi\.Recognize/);
   assert.match(main, /desktop:windows-ocr/);
   assert.match(main, /OtzarWindowsOcr\.exe/);
   assert.match(preload, /windowsOcr\(pngBytes\)/);
