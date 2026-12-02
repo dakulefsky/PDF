@@ -122,6 +122,7 @@ async function main() {
   assert.match(html, /const metadataText = \[info\.Subject, info\.Keywords/);
   assert.doesNotMatch(html, /info\.Title, info\.Subject, info\.Author/);
   assert.match(html, /Embedded text contains substantial Hebrew vowel marks/);
+  assert.match(html, /value\.match\(\/\[\\u0591-\\u05AF\\u05B0-\\u05BC\\u05C7\]\/g\)/);
   assert.match(html, /state\.pdfOcrProfilePromise/);
   assert.equal(html.includes('id="btnAddBookmark"'), false, 'remove the oversized bookmark toolbar control');
   assert.match(html, /id="btnFitWidth" class="text-/);
