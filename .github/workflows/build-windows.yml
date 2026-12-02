@@ -2,6 +2,12 @@ name: Build Windows desktop app
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a versioned GitHub Release
+        type: boolean
+        required: false
+        default: false
   pull_request:
     branches:
       - main
@@ -29,7 +35,7 @@ on:
 
 concurrency:
   group: windows-desktop-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -67,14 +73,14 @@ jobs:
         run: npm run smoke:packaged
         timeout-minutes: 15
       - name: Package Windows installer for GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
         run: npx electron-builder --win nsis --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEBUG: electron-builder
         timeout-minutes: 25
       - name: Package Windows installer for branch testing
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !(github.event_name == 'workflow_dispatch' && inputs.publish_release) }}
         run: npx electron-builder --win nsis --publish never
         env:
           DEBUG: electron-builder
