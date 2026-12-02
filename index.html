@@ -2911,8 +2911,13 @@
                     pageAtOne = await state.pdfDoc.getPage(pageNumber);
                     const baseViewport = pageAtOne.getViewport({ scale: 1 });
                     const pagePixelsAtOne = baseViewport.width * baseViewport.height;
-                    // Target 300 DPI while keeping the full-page render below 16 megapixels.
-                    targetScale = cropRect ? (300 / 72) : Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, pagePixelsAtOne)));
+                    const normW = (logicalCanvas && logicalCanvas.width) ? logicalCanvas.width : fallbackCanvas.width;
+                    const normH = (logicalCanvas && logicalCanvas.height) ? logicalCanvas.height : fallbackCanvas.height;
+                    const cropWidthRatio = cropRect ? Math.min(1, Math.max(0.01, cropRect.w / normW)) : 1;
+                    const cropHeightRatio = cropRect ? Math.min(1, Math.max(0.01, cropRect.h / normH)) : 1;
+                    const cropPixelsAtOne = pagePixelsAtOne * cropWidthRatio * cropHeightRatio;
+                    // Target 300 DPI when possible, but cap both full-page and large selections at 16 megapixels.
+                    targetScale = Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, cropPixelsAtOne)));
                 } catch (error) {
                     console.warn('Could not inspect PDF page size for OCR:', error);
                 }
