@@ -33,7 +33,7 @@ Create the installer:
 npm run dist:win
 ```
 
-The build needs internet once to fetch the pinned OCR model files and restore the .NET helper build. It then generates local Tailwind CSS, verifies the model checksums, initializes each Tesseract model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.2.0.exe`. The installed app itself does not need internet.
+The build needs internet once to fetch the pinned OCR model files and restore the .NET helper build. It then generates local Tailwind CSS, verifies the model checksums, initializes each Tesseract model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.3.0.exe`. The installed app itself does not need internet.
 
 GitHub Actions builds a test installer on pushes to the `windows-desktop-app` branch. A version tag such as `v1.3.0` publishes a GitHub Release containing the installer and update metadata. In the installed app, choose **Help → Check for Updates**; it checks GitHub Releases, downloads a newer version, and offers to restart and install it. Update checks need internet, but the installed reader and OCR remain fully offline.
 
