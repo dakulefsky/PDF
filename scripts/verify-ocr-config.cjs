@@ -16,7 +16,7 @@ async function main() {
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
 
   // The old roshei teivos / Aramaic lexicon feature is intentionally removed.
-  for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'ראשי תיבות', 'Roshei Teivos']) {
+  for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
     assert.equal(html.includes(removed), false, 'removed roshei teivos feature must not return: ' + removed);
   }
   assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
@@ -56,11 +56,10 @@ async function main() {
   assert.match(html, /state\.readingMode === 'scroll'/);
   assert.match(main, /pendingPdfPath && path\.resolve\(pendingPdfPath\) === path\.resolve\(filePath\)/);
   assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
+  assert.match(main, /PDF\.js continuous viewer/);
+  assert.match(main, /Continuous scroll mode did not render the PDF/);
 
-  // Reader UX and source-text routing regressions.
-  for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
-    assert.equal(html.includes(removed), false, 'removed reader feature must not return: ' + removed);
-  }
+  // Reader zoom, text-layer and source tracking regressions.
   assert.match(html, /id="zoomSlider"[^>]*max="600"/);
   assert.match(html, /Math\.min\(6, Math\.max\(0\.5/);
   assert.match(html, /function isUsableEmbeddedPdfText/);
@@ -71,7 +70,7 @@ async function main() {
   assert.match(html, /tryWindowsNativeMediaOcr\(hiDpiRawCanvas\)/);
   assert.match(html, /A saved reading zoom is intentional/);
 
-    assert.match(html, /16000000/);
+  assert.match(html, /16000000/);
   assert.match(html, /hiDpiRawCanvas/);
   assert.match(html, /scoreHebrewOcrCandidate/);
   assert.match(html, /scoreNativeOcrCandidate/);
