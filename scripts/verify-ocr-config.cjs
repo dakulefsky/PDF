@@ -50,7 +50,7 @@ async function main() {
   assert.match(html, /right column/);
   assert.match(html, /left column/);
   assert.match(html, /runPageModel/);
-  assert.match(html, /Reading .*column/);
+  assert.match(html, /statusSub\.textContent = 'Reading ' \+ regions\[i\]\.label/);
   assert.match(html, /rival\.score > best\.score/);
   assert.equal(html.includes("text.replace(/([א-ת])[ךםןףץ]([א-ת])/g"), false, 'do not replace final letters with ו');
   assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
