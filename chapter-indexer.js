@@ -57,8 +57,11 @@
           const embeddedText = items.map(x => x.str).join(' ');
           const readableCount = (embeddedText.match(/[A-Za-z\u0590-\u05ff]/g) || []).length;
           const hasReadableText = items.length > 0 && readableCount >= Math.min(8, Math.ceil(embeddedText.length * 0.12));
-          if (!hasReadableText) {
-            const ocrText = String(options.ocrTexts?.[pageNum] || '').trim();
+          const ocrText = String(options.ocrTexts?.[pageNum] || '').trim();
+          const embeddedHasHebrew = /[\\u0590-\\u05ff]/.test(embeddedText);
+          const cachedOcrHasHebrew = /[\\u0590-\\u05ff]/.test(ocrText);
+          // Prefer saved Hebrew OCR over a hidden text layer that contains only Latin glyph noise.
+          if (!hasReadableText || (!embeddedHasHebrew && cachedOcrHasHebrew)) {
             if (!ocrText) return { page: pageNum, lines: [] };
             const median = 10;
             const lines = ocrText.split(/\r?\n+/).map((text, index) => ({
