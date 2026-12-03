@@ -1,27 +1,31 @@
 (function (root) {
   'use strict';
-  const VERSION = 1;
-  const HEBREW = /[\u0590-\u05ff]/;
-  const STRUCTURE = /^(?:פרק|פ[׳״']\s*\S+|סימן|סי׳|חלק|שער|מאמר|הלכות?|הלכה|סעיף|אות|מבוא|הקדמה|פתח דבר|תוכן העניינים|תוכן עניינים|נספח)(?:\s|$)/i;
-  const NUMBERED = /^(?:(?:פרק|סימן|סי׳|חלק|שער|מאמר|סעיף|הלכה)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
-  const ENGLISH = /^(?:chapter|part|book|section|appendix|introduction|foreword)\s+(?:[\divxlcm]+|[a-z]+)\b/i;
-  const PROSE_OPENERS = /^(?:פרק זה|בפרק|בפרקנו|הפרק|סימן זה|בסימן|חלק זה|בחלק|שער זה|בשער|מאמר זה|במאמר|הלכה למעשה|הלכה זו|בהלכה|סעיף זה|בסעיף)(?:\s|$)/;
+  const VERSION = 2;
+  const STRUCTURE = /^(?:פרק|פ[׳״']\s*\S+|סימן|סי[׳״']|חלק|שער|מאמר|דרוש|דרשה|הלכות?|הלכה|סעיף|סע[׳״']|אות|מסכת|מבוא|הקדמה|פתח דבר|ראשי פרקים|תוכן(?:\s+העניינים)?|נספח)(?:\s|$)/i;
+  const NUMBERED = /^(?:(?:פרק|סימן|סי[׳״']|חלק|שער|מאמר|דרוש|סעיף|סע[׳״']|הלכות?|הלכה|אות)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
+  const ENGLISH = /^(?:(?:chapter|part|book|section|appendix)\s+(?:\d{1,3}|[ivxlcdm]+|[a-z]+)\b|(?:introduction|foreword|table of contents|contents|preface)\b)/i;
+  const PROSE_OPENERS = /^(?:פרק זה|בפרק|בפרקנו|לפרק|הפרק|סימן זה|בסימן|בסי[׳״']|הסימן|חלק זה|בחלק|שער זה|בשער|מאמר זה|במאמר|הלכה למעשה|הלכה זו|בהלכה|סעיף זה|בסעיף|במסכת|מסכת זו)(?:\s|$)/;
   const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/\s+/g, ' ').trim();
   function headingDepth(text) {
     const t = normalize(text);
-    if (/^(?:חלק|שער|ספר|חטיבה|part|book|appendix)(?:\s|$)/i.test(t)) return 0;
-    if (/^(?:פרק|מאמר|chapter|introduction|foreword)/i.test(t)) return 1;
-    if (/^(?:סימן|סי׳|הלכות?|הלכה|section|סעיף)/i.test(t)) return 2;
+    if (/^(?:חלק|שער|ספר|חטיבה|מסכת|part|book|appendix)(?:\s|$)/i.test(t)) return 0;
+    if (/^(?:פרק|מאמר|דרוש|דרשה|chapter|introduction|foreword|מבוא|הקדמה)/i.test(t)) return 1;
+    if (/^(?:סימן|סי[׳״']|הלכות?|הלכה|section|סעיף|נספח)/i.test(t)) return 2;
     if (/^אות(?:\s|$)/i.test(t)) return 3;
     return 1;
   }
   function isCandidate(text) {
     const t = normalize(text);
     if (t.length < 3 || t.length > 100 || /[.!?]{2,}/.test(t) || PROSE_OPENERS.test(t)) return false;
+    const words = t.split(/\s+/).filter(Boolean);
+    if (words.length > 12) return false;
+    // Full-sentence punctuation is a strong sign that this is body text, not a heading.
+    if (words.length > 5 && /[.!?׃]$/.test(t)) return false;
     return STRUCTURE.test(t) || NUMBERED.test(t) || ENGLISH.test(t);
   }
   function flattenOutline(items, pdfDoc) {
     const out = [];
+    const seen = new Set();
     const walk = async (nodes, depth) => {
       for (const item of nodes || []) {
         let page = null;
@@ -30,11 +34,24 @@
           if (typeof dest === 'string') dest = await pdfDoc.getDestination(dest);
           if (Array.isArray(dest) && dest[0]) page = (await pdfDoc.getPageIndex(dest[0])) + 1;
         } catch (_) {}
-        if (page) out.push({ title: normalize(item.title), page, depth, source: 'pdf-outline', confidence: 1 });
+        const title = normalize(item.title);
+        if (title && page >= 1 && page <= pdfDoc.numPages) {
+          const key = page + '::' + title.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push({ title, page, depth: Math.min(8, depth), source: 'pdf-outline', confidence: 1 });
+          }
+        }
         if (item.items?.length) await walk(item.items, depth + 1);
       }
     };
-    return walk(items, 0).then(() => out);
+    return walk(items, 0).then(() => out.sort((a, b) => a.page - b.page || a.depth - b.depth));
+  }
+  function makeOcrLines(ocrText, pageHeight) {
+    return String(ocrText || '').split(/\r?\n+/).map((text, index) => ({
+      text: normalize(text), y: pageHeight - 90 - index * 18,
+      size: 14, median: 10, pageHeight, source: 'ocr'
+    })).filter(line => line.text);
   }
   async function build(pdfDoc, options = {}) {
     const outline = await pdfDoc.getOutline().catch(() => null);
@@ -63,11 +80,7 @@
           // Prefer saved Hebrew OCR over a hidden text layer that contains only Latin glyph noise.
           if (!hasReadableText || (!embeddedHasHebrew && cachedOcrHasHebrew)) {
             if (!ocrText) return { page: pageNum, lines: [] };
-            const median = 10;
-            const lines = ocrText.split(/\r?\n+/).map((text, index) => ({
-              text: normalize(text), y: pageHeight - 90 - index * 18, size: 14, median, pageHeight, source: 'ocr'
-            })).filter(line => line.text);
-            return { page: pageNum, lines, source: 'ocr' };
+            return { page: pageNum, lines: makeOcrLines(ocrText, pageHeight), source: 'ocr' };
           }
           const heights = items.map(x => Math.abs(x.transform[3]) || x.height || 0).filter(x => x > 0).sort((a,b)=>a-b);
           const middle = Math.floor(heights.length / 2);
@@ -113,14 +126,12 @@
       const sortedGaps = [...gaps].sort((a, b) => a - b);
       const middleGap = Math.floor(sortedGaps.length / 2);
       const typicalGap = sortedGaps.length >= 2
-        ? (sortedGaps.length % 2
-          ? sortedGaps[middleGap]
-          : (sortedGaps[middleGap - 1] + sortedGaps[middleGap]) / 2)
+        ? (sortedGaps.length % 2 ? sortedGaps[middleGap] : (sortedGaps[middleGap - 1] + sortedGaps[middleGap]) / 2)
         : 18;
       ys.forEach((y, index) => {
         const gapBefore = index === 0 ? typicalGap : ys[index - 1] - y;
         const gapAfter = index === ys.length - 1 ? typicalGap : y - ys[index + 1];
-        lineSpacing.set(`${p.page}::${y}`, gapBefore > typicalGap * 1.5 || gapAfter > typicalGap * 1.5);
+        lineSpacing.set(p.page + '::' + y, gapBefore > typicalGap * 1.5 || gapAfter > typicalGap * 1.5);
       });
     }
     const candidates = [];
@@ -133,17 +144,18 @@
         const structural = STRUCTURE.test(line.text) || ENGLISH.test(line.text);
         const numbered = NUMBERED.test(line.text);
         const prominent = line.size >= line.median * 1.12;
-        const upper = line.y > line.pageHeight * 0.52; // PDF coordinates start at the bottom; the upper half is a useful heading signal.
-        const isolated = lineSpacing.get(`${p.page}::${line.y}`) === true;
-        let score = (structural ? 0.44 : 0) + (numbered ? 0.32 : 0) + (prominent ? 0.18 : 0) + (upper ? 0.08 : 0) + (isolated ? 0.14 : 0);
+        const upper = line.y > line.pageHeight * 0.52;
+        const isolated = lineSpacing.get(p.page + '::' + line.y) === true;
+        let score = (structural ? 0.46 : 0) + (numbered ? 0.30 : 0) + (prominent ? 0.20 : 0) + (upper ? 0.06 : 0) + (isolated ? 0.14 : 0);
         if (line.text.length > 72) score -= 0.12;
-        if (score >= 0.52) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
+        if (line.source === 'ocr' && structural && numbered) score += 0.04;
+        if (score >= 0.54) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
       }
     }
     const deduped = [];
     const seen = new Set();
-    for (const item of candidates.sort((a,b)=>a.page-b.page)) {
-      const key = `${item.page}::${normalize(item.title).toLowerCase()}`;
+    for (const item of candidates.sort((a,b)=>a.page-b.page || a.depth-b.depth)) {
+      const key = item.page + '::' + normalize(item.title).toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
       deduped.push(item);
