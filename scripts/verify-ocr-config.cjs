@@ -40,6 +40,8 @@ async function main() {
   assert.match(chapterIndexer, /gap > 42/);
   assert.match(chapterIndexer, /occurrences\.get/);
   assert.match(chapterIndexer, /confidence:/);
+  assert.match(chapterIndexer, /const lineSpacing = new Map\(\)/);
+  assert.match(chapterIndexer, /const isolated = lineSpacing\.get/);
   assert.match(chapterIndexer, /options\.ocrTexts/);
   assert.match(chapterIndexer, /hasReadableText/);
   assert.match(chapterIndexer, /function headingDepth/);
