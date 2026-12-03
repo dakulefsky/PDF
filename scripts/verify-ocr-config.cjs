@@ -77,9 +77,14 @@ async function main() {
   assert.match(html, /Math\.sqrt\(16000000 \/ Math\.max\(1, cropPixelsAtOne\)\)/);
 
   // PDF.js continuous viewer, text selection and page overlays.
-  assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.js/);
+  assert.match(html, /pdfjs-dist\/legacy\/web\/pdf_viewer\.mjs/);
   assert.match(html, /pdfjs-dist\/web\/pdf_viewer\.css/);
-  assert.match(html, /unpkg\.com\/pdfjs-dist@3\.11\.174\/web\/pdf_viewer\.css/);
+  assert.match(html, /pdfjs-dist@6\.5\.438\/web\/pdf_viewer\.css/);
+  assert.match(html, /legacy\/build\/pdf\.mjs/);
+  assert.match(html, /legacy\/build\/pdf\.worker\.mjs/);
+  assert.match(html, /wasmUrl:/);
+  assert.match(html, /iccUrl:/);
+  assert.equal(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'package.json'), 'utf8')).dependencies['pdfjs-dist'], '6.5.438');
   assert.match(html, /Continuous scrolling could not load/);
   assert.match(html, /id="btnToggleScroll"/);
   assert.match(html, /id="continuousScrollContainer"/);
