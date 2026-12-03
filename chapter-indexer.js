@@ -110,8 +110,12 @@
     for (const p of pages) {
       const ys = [...new Set(p.lines.map(line => line.y))].sort((a, b) => b - a);
       const gaps = ys.slice(1).map((y, index) => ys[index] - y).filter(gap => gap > 1);
-      const typicalGap = gaps.length >= 2
-        ? [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]
+      const sortedGaps = [...gaps].sort((a, b) => a - b);
+      const middleGap = Math.floor(sortedGaps.length / 2);
+      const typicalGap = sortedGaps.length >= 2
+        ? (sortedGaps.length % 2
+          ? sortedGaps[middleGap]
+          : (sortedGaps[middleGap - 1] + sortedGaps[middleGap]) / 2)
         : 18;
       ys.forEach((y, index) => {
         const gapBefore = index === 0 ? typicalGap : ys[index - 1] - y;
