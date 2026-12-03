@@ -1719,7 +1719,7 @@
                 if (options.forcePageMode) state.readingMode = 'pages';
 
                 const workerCopy = safeCopy.slice(0);
-                const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions });
+                const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions, isEvalSupported: false });
                 state.pdfDoc = await loadingTask.promise;
                 state.totalPages = state.pdfDoc.numPages;
                 state.pdfOcrProfile = null;
@@ -2367,7 +2367,7 @@
             state.splitCurrentPage = tab.currentPage || 1;
 
             const workerCopy = tab.pdfBytes.slice(0);
-            state.splitPdfDoc = await pdfjsLib.getDocument({ data: workerCopy }).promise;
+            state.splitPdfDoc = await pdfjsLib.getDocument({ data: workerCopy, isEvalSupported: false }).promise;
             state.splitTotalPages = state.splitPdfDoc.numPages;
             await renderCompanionSplitPage();
         }
