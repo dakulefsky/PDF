@@ -5,19 +5,24 @@ function item(str, x, y, size = 10) {
   return { str, transform: [0, 0, 0, size, x, y], height: size };
 }
 async function main() {
-  assert.equal(isCandidate('פרק ראשון'), true);
-  assert.equal(isCandidate('סימן א׳'), true);
-  assert.equal(isCandidate('Chapter IV'), true);
-  assert.equal(isCandidate('א. יסודות'), true);
-  assert.equal(isCandidate('בפרק זה נבאר את הדברים'), false);
-  assert.equal(isCandidate('פרק זה נבאר את הדברים'), false);
-  assert.equal(isCandidate('הלכה למעשה נוהגת כך'), false);
-  assert.equal(isCandidate('בסימן זה נבאר את העניין'), false);
+  for (const heading of [
+    'פרק ראשון', 'סימן א׳', 'Chapter IV', 'א. יסודות', 'א׳ יסודות',
+    'פ׳ א', 'מסכת ברכות', 'דרוש א׳', 'תוכן העניינים',
+    'Table of Contents', 'Preface', 'Section 3', 'Appendix B'
+  ]) assert.equal(isCandidate(heading), true, 'Expected heading candidate: ' + heading);
+
+  for (const prose of [
+    'בפרק זה נבאר את הדברים', 'פרק זה נבאר את הדברים',
+    'הלכה למעשה נוהגת כך', 'בסימן זה נבאר את העניין',
+    'במסכת זו נעסוק בסוגיה', 'בסי׳ זה נבאר את העניין',
+    'זהו משפט ארוך שמזכיר פרק ראשון אבל הוא גוף הטקסט.',
+    'פרק זהו נושא ארוך מאוד שמוסבר כאן בצורה מפורטת וברורה לקורא'
+  ]) assert.equal(isCandidate(prose), false, 'Expected prose rejection: ' + prose);
+
   assert.equal(normalize('  פֶּרֶק   א׳  '), 'פרק א׳');
-  assert.equal(isCandidate('א׳ יסודות'), true);
-  assert.equal(isCandidate('פ׳ א'), true);
-  assert.deepEqual(['חלק א', 'פרק א', 'סימן א', 'אות א'].map(headingDepth), [0, 1, 2, 3]);
+  assert.deepEqual(['חלק א', 'פרק א', 'סימן א', 'אות א', 'מסכת ברכות'].map(headingDepth), [0, 1, 2, 3, 0]);
   assert.equal(headingDepth('סי׳ ב'), 2);
+  assert.equal(headingDepth('דרוש א׳'), 1);
 
   const pages = {
     1: [item('ספר לדוגמה', 30, 760, 9), item('פרק ראשון', 170, 690, 20), item('כאן בפרק זה נבאר', 40, 600, 10)],
@@ -44,13 +49,17 @@ async function main() {
 
   const outlined = {
     numPages: 3,
-    getOutline: async () => [{ title: 'מבוא', dest: [{ ref: 'p1' }], items: [{ title: 'פרק א', dest: [{ ref: 'p2' }], items: [] }] }],
+    getOutline: async () => [
+      { title: 'פרק א', dest: [{ ref: 'p2' }], items: [] },
+      { title: 'מבוא', dest: [{ ref: 'p1' }], items: [{ title: 'כותרת ללא יעד', dest: null, items: [] }] },
+      { title: 'יעד מחוץ למסמך', dest: [{ ref: 'outside' }], items: [] }
+    ],
     getDestination: async () => null,
-    getPageIndex: async ref => ref.ref === 'p1' ? 0 : 1
+    getPageIndex: async ref => ref.ref === 'p1' ? 0 : ref.ref === 'p2' ? 1 : 99
   };
   const outlineResult = await build(outlined);
   assert.equal(outlineResult.source, 'pdf-outline');
-  assert.deepEqual(outlineResult.entries.map(x => [x.title, x.page, x.depth]), [['מבוא', 1, 0], ['פרק א', 2, 1]]);
+  assert.deepEqual(outlineResult.entries.map(x => [x.title, x.page, x.depth]), [['מבוא', 1, 0], ['פרק א', 2, 0]]);
   console.log('Chapter indexing regression checks passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
