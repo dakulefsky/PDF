@@ -30,7 +30,12 @@
                 }
                 throw new Error('No compatible PDF.js viewer module was found. ' + diagnostics.join(' | '));
             })()
-        ]);
+        ]).catch(error => {
+            window.__readerInitStage = 'pdfjs-module-load-failed';
+            window.__readerInitError = error?.stack || error?.message || String(error);
+            console.error('PDF.js startup failed:', error);
+            throw error;
+        });
         window.pdfjsLib = pdfjsLib;
         window.pdfjsViewer = pdfjsViewer;
         window.__readerInitStage = 'pdfjs-modules-loaded';
