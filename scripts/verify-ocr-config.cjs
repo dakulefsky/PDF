@@ -22,6 +22,9 @@ async function main() {
   assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
   assert.match(html, /'\.\/chapter-indexer\.js'/);
   assert.match(html, /state\.chapterIndex = savedMeta\.chapterIndex \|\| null/);
+  assert.match(html, /state\.ocrModelOverride = savedMeta\.ocrModelOverride \|\| null/);
+  assert.match(html, /ocrModelOverride: state\.ocrModelOverride/);
+  assert.match(html, /state\.ocrModelOverride = selectedOcrEngine/);
   assert.match(html, /ChapterIndexer\.build\(targetPdfDoc/);
   assert.match(html, /const targetPdfDoc = state\.pdfDoc/);
   assert.match(html, /if \(state\.pdfDoc !== targetPdfDoc \|\| state\.seferId !== targetSeferId\) return/);
