@@ -1220,6 +1220,7 @@
         const [pdfjsLib, pdfjsViewer] = await Promise.all([import(pdfjsBase), import(pdfjsViewerBase)]);
         window.pdfjsLib = pdfjsLib;
         window.pdfjsViewer = pdfjsViewer;
+        window.__readerInitStage = 'pdfjs-modules-loaded';
         pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
             ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href
             : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/build/pdf.worker.mjs`;
@@ -4540,8 +4541,11 @@
         // 13. EVENT LISTENERS & KEYBOARD SHORTCUTS
         // =========================================================================
         const initializeReader = async () => {
+            window.__readerInitStage = 'reader-initialization-started';
             await openDatabase();
+            window.__readerInitStage = 'database-opened';
             await renderRecentsList();
+            window.__readerInitStage = 'recents-rendered';
 
             // Sync saved preferences to UI
             updateDirectionUI();
@@ -5556,7 +5560,9 @@
             });
 
             // Signal native readiness only after every reader control and export handler is wired.
+            window.__readerInitStage = 'registering-native-open-listener';
             initNativeAppIntegration();
+            window.__readerInitStage = 'reader-ready';
         };
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initializeReader, { once: true });
