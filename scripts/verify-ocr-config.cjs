@@ -124,7 +124,7 @@ async function main() {
   assert.match(main, /openPdfPath\(fileToOpen, \{ force: true \}\)/);
   assert.match(main, /openPdfPath\(path\.resolve\(startupPdf\), \{ force: true \}\)/);
   assert.match(main, /Reader state:/);
-  assert.match(main, /'\\.mjs': 'text\\/javascript; charset=utf-8'/);
+  assert.ok(main.includes("'\\\\.mjs': 'text/javascript; charset=utf-8'") || main.includes("'.mjs': 'text/javascript; charset=utf-8'"), 'Electron must serve ES modules with the JavaScript MIME type.');
   assert.match(main, /PDF\.js continuous viewer/);
   assert.match(main, /initStage: window\.__readerInitStage/);
   assert.match(appSource, /window\.__readerInitStage = 'reader-ready'/);
