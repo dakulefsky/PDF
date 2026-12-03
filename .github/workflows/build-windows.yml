@@ -68,6 +68,9 @@ jobs:
       - name: Verify offline assets
         run: npm run verify:offline-assets
         timeout-minutes: 10
+      - name: Verify PDF.js security safeguards
+        run: npm run verify:pdf-security
+        timeout-minutes: 2
       - name: Verify OCR pipeline safeguards
         run: npm run verify:ocr-config
         timeout-minutes: 2
