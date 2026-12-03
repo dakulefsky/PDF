@@ -2542,11 +2542,12 @@
                 label: 'Unquantized Classical Hebrew (tessdata_best)'
             },
             heb_rivok: {
-                lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
-                directUrl: 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@main/heb_rivok.traineddata',
+                lang: 'heb_rivok',
+                // Int8 model: about 5.7 MB and benchmarked within 0.1 percentage
+                // points of the larger float model on old Hebrew book scans.
+                langPath: 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@main/tessdata',
                 gzip: false,
-                label: 'Rivok Classical Seforim Print (heb_rivok)'
+                label: 'Rivok Old-Print Hebrew (heb_rivok)'
             },
             heb_rashi: {
                 lang: 'heb_rashi',
@@ -2897,6 +2898,7 @@
             ocrTextarea.placeholder = 'מפענח טקסט עברי ברזולוציה גבוהה (300 DPI)...';
 
             try {
+                let nativeFallbackText = '';
                 const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
                 const processedCanvas = preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
 
@@ -2927,16 +2929,13 @@
                     const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
                     const nativeHebrewCount = (String(winNativeText || '').match(/[\u0590-\u05FF]/g) || []).length;
                     if (nativeHebrewCount >= 3) {
-                        const cleanedWin = cleanHebrewSeforimText(winNativeText);
-                        progressBar.style.width = '100%';
-                        statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
-                        ocrTextarea.value = cleanedWin;
-                        setTimeout(() => progressWrap.classList.add('hidden'), 350);
-                        return cleanedWin;
+                        // Keep native OCR as a last-resort fallback. The dedicated
+                        // Hebrew model below gets first chance at recognizing old print.
+                        nativeFallbackText = cleanHebrewSeforimText(winNativeText);
                     }
                 }
 
-                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? 'heb_best' : selectedOcrEngine;
+                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? 'heb_rivok' : selectedOcrEngine;
                 const modelMeta = OPEN_SOURCE_OCR_MODELS[modelToLoad] || OPEN_SOURCE_OCR_MODELS.heb_best;
                 statusSub.textContent = `Loading ${modelMeta.label}...`;
 
@@ -2990,7 +2989,12 @@
                     }
                 }
 
-                const cleaned = cleanHebrewSeforimText(bestData.text || '');
+                let chosenText = bestData.text || '';
+                if (countHebrew(chosenText) < 3 && countHebrew(nativeFallbackText) >= 3) {
+                    chosenText = nativeFallbackText;
+                    statusSub.textContent = 'Using Windows OCR fallback — dedicated Hebrew model found no text.';
+                }
+                const cleaned = cleanHebrewSeforimText(chosenText);
                 const hebrewCount = countHebrew(cleaned);
                 progressBar.style.width = '100%';
                 const conf = Number(bestData.confidence) ? ` (${Math.round(bestData.confidence)}% confidence)` : '';
