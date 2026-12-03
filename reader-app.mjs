@@ -2386,6 +2386,15 @@
             ];
         }
 
+        // Electron's smoke runner executes in the page's global script scope, while this
+        // reader is an ES module. Expose only the pure layout detector for real runtime tests.
+        if (window.desktopAPI) {
+            Object.defineProperty(window, '__desktopTestHooks', {
+                value: Object.freeze({ detectHebrewOcrColumns }),
+                configurable: false
+            });
+        }
+
         function cropOcrCanvas(source, rect) {
             const canvas = document.createElement('canvas');
             canvas.width = Math.max(1, Math.floor(rect.w));
