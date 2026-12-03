@@ -27,20 +27,19 @@ async function main() {
     'PDF.js must be pinned to an exact version.');
   assert.ok(versionAtLeast(installedVersion, '6.2.108'),
     `PDF.js ${installedVersion} is below the security floor 6.2.108 (CVE-2026-16633).`);
-  assert.match(reader, new RegExp(`pdfjsVersion = ['"]${installedVersion.replace(/[.*+?^${}()|[\]\\\\]/g, '\\\\$&')}['"]`),
+  assert.ok(reader.includes(`const pdfjsVersion = '${installedVersion}'`),
     'Browser runtime PDF.js version must match the pinned desktop dependency.');
-  assert.equal((reader.match(/isEvalSupported:\\s*false/g) || []).length, 2,
+  assert.equal(reader.split('isEvalSupported: false').length - 1, 2,
     'Both primary and split-view PDF loading paths must disable eval support (CVE-2024-4367).');
-  assert.match(reader, /scriptingManager:\\s*null/,
+  assert.ok(reader.includes('scriptingManager: null'),
     'PDF.js scripting manager must remain disabled for the continuous viewer (CVE-2026-16633).');
-  assert.doesNotMatch(reader, /enableScripting:\\s*true/,
-    'Do not enable PDF scripting.');
-  assert.match(mainProcess, /script-src[^\\n]*wasm-unsafe-eval/,
+  assert.ok(!reader.includes('enableScripting: true'), 'Do not enable PDF scripting.');
+  assert.ok(mainProcess.includes("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:"),
     'Desktop CSP must permit WebAssembly compilation without permitting JavaScript eval.');
-  assert.doesNotMatch(mainProcess, /script-src[^\\n]*['"]unsafe-eval['"]/,
+  assert.ok(!mainProcess.includes("'unsafe-eval'"),
     'Desktop CSP must not permit unsafe-eval.');
-  assert.match(index, /reader-app\\.mjs/,
-    'The audited reader module must be the module loaded by the application.');
+  assert.ok(index.includes('reader-app.mjs'),
+    'The audited reader module must be loaded by the application.');
 
   console.log(`PDF.js security checks passed: pinned ${installedVersion}; patched CVE-2024-4367 and CVE-2026-16633 floors; eval and PDF scripting disabled.`);
 }
