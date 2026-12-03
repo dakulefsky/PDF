@@ -2834,27 +2834,32 @@
                 renderEntries(saved.entries);
                 return;
             }
-            if (state.chapterIndexPromise) return;
             if (!window.ChapterIndexer?.build) {
                 status.textContent = 'מנוע תוכן העניינים לא נטען';
                 return;
             }
             const targetPdfDoc = state.pdfDoc;
             const targetSeferId = state.seferId;
-            const existingPageRecords = await getPageIndexRecordsForSefer(targetSeferId);
-            if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
-            const ocrTexts = Object.fromEntries(existingPageRecords
-                .filter(record => record.source === 'ocr' && record.text && record.documentFingerprint === fingerprint)
-                .map(record => [record.pageNum, record.text]));
-            const buildPromise = window.ChapterIndexer.build(targetPdfDoc, {
-                ocrTexts,
-                onProgress: (done, total) => {
-                    if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
-                        status.textContent = `בודק עמודים ${done}/${total}…`;
-                    }
+            let buildPromise = state.chapterIndexPromise;
+            if (!buildPromise) {
+                const existingPageRecords = await getPageIndexRecordsForSefer(targetSeferId);
+                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
+                buildPromise = state.chapterIndexPromise;
+                if (!buildPromise) {
+                    const ocrTexts = Object.fromEntries(existingPageRecords
+                        .filter(record => record.source === 'ocr' && record.text && record.documentFingerprint === fingerprint)
+                        .map(record => [record.pageNum, record.text]));
+                    buildPromise = window.ChapterIndexer.build(targetPdfDoc, {
+                        ocrTexts,
+                        onProgress: (done, total) => {
+                            if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
+                                status.textContent = `בודק עמודים ${done}/${total}…`;
+                            }
+                        }
+                    });
+                    state.chapterIndexPromise = buildPromise;
                 }
-            });
-            state.chapterIndexPromise = buildPromise;
+            }
             try {
                 const result = await buildPromise;
                 if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
