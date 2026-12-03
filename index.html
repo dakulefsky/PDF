@@ -1252,6 +1252,7 @@
             textIndexVersion: 0,
             chapterIndex: null,
             chapterIndexPromise: null,
+            ocrModelOverride: null,
             pdfOcrProfile: null,
             pdfOcrProfilePromise: null,
             totalPages: 1,
@@ -1296,7 +1297,7 @@
                     isRTL: state.isRTL,
                     paperTone: state.paperTone,
                     autoHideSidebar: state.autoHideSidebar,
-                    defaultOcrEngine: typeof selectedOcrEngine !== 'undefined' ? selectedOcrEngine : 'otzaria_hybrid'
+                    defaultOcrEngine: savedPrefs.defaultOcrEngine || 'otzaria_hybrid'
                 }));
             } catch (e) {}
         }
@@ -1492,7 +1493,8 @@
                     trimMargins: state.trimMargins,
                     textIndexFingerprint: state.textIndexFingerprint,
                     textIndexVersion: state.textIndexVersion,
-                    chapterIndex: state.chapterIndex
+                    chapterIndex: state.chapterIndex,
+                    ocrModelOverride: state.ocrModelOverride
                 });
                 await waitForIndexedDbTransaction(tx);
             } catch (e) {}
@@ -1739,6 +1741,11 @@
                     state.dafStartOffset = savedMeta.dafStartOffset || 0;
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
+                    state.ocrModelOverride = savedMeta.ocrModelOverride || null;
+                    selectedOcrEngine = state.ocrModelOverride || savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    document.querySelectorAll('.ocr-engine-btn').forEach(button => {
+                        button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
+                    });
                     if (currentTextIndexFingerprint && savedMeta.textIndexFingerprint === currentTextIndexFingerprint && savedMeta.textIndexVersion === 2) {
                         state.textIndexFingerprint = currentTextIndexFingerprint;
                         state.textIndexVersion = 2;
@@ -1751,6 +1758,11 @@
                     state.dafStartOffset = 0;
                     state.trimMargins = false;
                     state.chapterIndex = null;
+                    state.ocrModelOverride = null;
+                    selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    document.querySelectorAll('.ocr-engine-btn').forEach(button => {
+                        button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
+                    });
                 }
                 state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
@@ -4791,7 +4803,8 @@
             document.querySelectorAll('.ocr-engine-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     selectedOcrEngine = btn.dataset.engine;
-                    savePreferences();
+                    state.ocrModelOverride = selectedOcrEngine === 'otzaria_hybrid' ? null : selectedOcrEngine;
+                    saveSeferMetadata();
                     document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
