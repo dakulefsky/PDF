@@ -45,6 +45,41 @@ try {
     }
   });
 
+  const columns = await page.evaluate(() => {
+    if (typeof window.detectHebrewTwoColumnRegions !== 'function') {
+      throw new Error('Two-column detector is not exposed to the browser smoke test.');
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 1900;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#111';
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.font = '42px "Noto Sans Hebrew", sans-serif';
+    for (let row = 0; row < 16; row++) {
+      const y = 120 + row * 105;
+      ctx.fillText('שאלות ותשובות בהלכה ובדברי הפוסקים', 745, y);
+      ctx.fillText('ביאור הדברים מתוך הסוגיא והראשונים', 1520, y);
+    }
+    const split = window.detectHebrewTwoColumnRegions(canvas);
+    return split ? {
+      detected: true,
+      gutterX: split.gutterX,
+      leftWidth: split.left.width,
+      rightWidth: split.right.width
+    } : { detected: false };
+  });
+
+  if (!columns.detected) {
+    throw new Error('Two-column detector failed to find the central gutter in a synthetic two-column Hebrew page.');
+  }
+  if (columns.leftWidth < 400 || columns.rightWidth < 400) {
+    throw new Error('Two-column detector produced an implausible column crop: ' + JSON.stringify(columns));
+  }
+  console.log('Two-column Hebrew layout smoke result:', JSON.stringify(columns));
   console.log('Local Hebrew OCR smoke result:', JSON.stringify(result));
   if (result.hebrewChars < 1) {
     throw new Error('The locally bundled Hebrew OCR worker ran but did not recognize any Hebrew characters in the synthetic smoke sample.');
