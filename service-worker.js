@@ -8,7 +8,10 @@ const SHELL_FILES = [
   './manifest.webmanifest',
   './icons/otzar-icon.svg',
   './icons/otzar-icon-192.png',
-  './icons/otzar-icon-512.png'
+  './icons/otzar-icon-512.png',
+  './tessdata/heb_rivok.traineddata',
+  './tessdata/LICENSE',
+  './tessdata/NOTICE'
 ];
 
 self.addEventListener('install', (event) => {
