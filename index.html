@@ -3620,45 +3620,6 @@
                 const primaryModel = isHybrid
                     ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_literature' : 'heb_best'))
                     : selectedOcrEngine;
-                let windowsCandidate = null;
-                if (isHybrid && window.desktopAPI && typeof window.desktopAPI.windowsOcr === 'function') {
-                    try {
-                        const recognizeWithWindows = async (canvas) => {
-                            const blob = await new Promise((resolve, reject) => canvas.toBlob(
-                                value => value ? resolve(value) : reject(new Error('Could not encode the OCR image')),
-                                'image/png'
-                            ));
-                            return window.desktopAPI.windowsOcr(new Uint8Array(await blob.arrayBuffer()));
-                        };
-                        statusSub.textContent = 'Trying Snipping Tool OneOCR...';
-                        const nativeRegions = cropRect ? null : detectHebrewOcrColumns(hiDpiRawCanvas);
-                        let nativeText = '';
-                        if (nativeRegions) {
-                            const nativeParts = [];
-                            for (const region of nativeRegions) {
-                                statusSub.textContent = 'OneOCR — ' + region.label + '...';
-                                nativeParts.push(await recognizeWithWindows(cropOcrCanvas(hiDpiRawCanvas, region)));
-                            }
-                            nativeText = nativeParts.filter(Boolean).join('\n\n');
-                        } else {
-                            nativeText = await recognizeWithWindows(hiDpiRawCanvas);
-                        }
-                        nativeText = cleanHebrewSeforimText(nativeText);
-                        if (nativeText) {
-                            windowsCandidate = {
-                                modelKey: 'windows_native',
-                                meta: { label: 'Snipping Tool OneOCR (Hebrew)' },
-                                data: { confidence: NaN },
-                                text: nativeText,
-                                score: scoreNativeOcrCandidate(nativeText),
-                                splitColumns: !!nativeRegions
-                            };
-                            statusSub.textContent = 'Checking Windows OCR result against the bundled offline models...';
-                        }
-                    } catch (nativeError) {
-                        console.info('Windows native OCR unavailable; using bundled offline OCR:', nativeError.message || nativeError);
-                    }
-                }
                 const runModel = async (modelKey, inputCanvas, pageSegMode) => {
                     const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
                     statusSub.textContent = 'Running ' + meta.label + ' — high-resolution scan...';
@@ -3704,21 +3665,7 @@
                 if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
                 let best = await runPageModel(primaryModel, primaryInput);
 
-                const fallbackModel = primaryModel === 'heocr_pointed'
-                    ? 'heb_best'
-                    : primaryModel === 'heocr_literature'
-                        ? 'heocr_phist'
-                        : ['heocr_phist', 'heb_best'].includes(primaryModel) ? 'heb_rivok' : null;
-                const primaryConfidence = Number(best.data?.confidence);
-                const primaryLooksUncertain = best.score < 88
-                    || (Number.isFinite(primaryConfidence) && primaryConfidence < 82);
-                if (isHybrid && window.desktopAPI && fallbackModel && primaryLooksUncertain) {
-                    statusSub.textContent = 'First OCR pass looks uncertain; checking ' +
-                        (OPEN_SOURCE_OCR_MODELS[fallbackModel]?.label || fallbackModel) + ' as a fallback...';
-                    const rival = await runPageModel(fallbackModel, preprocessSeforimCanvas(hiDpiRawCanvas, 'soft'));
-                    if (rival.score > best.score) best = rival;
-                }
-                if (windowsCandidate && windowsCandidate.score > best.score) best = windowsCandidate;
+                // A book's profile selects one OCR model. Keep it for every page; low confidence is reported, never used to switch engines.
 
                 progressBar.style.width = '100%';
                 const conf = Number.isFinite(best.data.confidence) ? ` (${Math.round(best.data.confidence)}% engine confidence)` : '';
