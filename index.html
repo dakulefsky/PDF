@@ -2925,7 +2925,8 @@
 
                     statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
                     const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
-                    if (winNativeText && winNativeText.length >= 2) {
+                    const nativeHebrewCount = (String(winNativeText || '').match(/[\u0590-\u05FF]/g) || []).length;
+                    if (nativeHebrewCount >= 3) {
                         const cleanedWin = cleanHebrewSeforimText(winNativeText);
                         progressBar.style.width = '100%';
                         statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
