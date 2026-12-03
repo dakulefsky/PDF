@@ -149,7 +149,7 @@
         let score = (structural ? 0.46 : 0) + (numbered ? 0.30 : 0) + (prominent ? 0.20 : 0) + (upper ? 0.06 : 0) + (isolated ? 0.14 : 0);
         if (line.text.length > 72) score -= 0.12;
         if (line.source === 'ocr' && structural && numbered) score += 0.04;
-        if (score >= 0.54) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
+        if (score >= 0.50) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
       }
     }
     const deduped = [];
