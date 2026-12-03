@@ -1029,7 +1029,7 @@
             <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
                 <div class="seg-pill-group ocr-engine-group">
                     <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
-                        אוטומטי (OneOCR + HeOCR + בדיקת איכות)
+                        אוטומטי (מודל קבוע לספר)
                     </button>
                     <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">
                         עברית רגילה (Standard)
@@ -3132,20 +3132,6 @@
             const punctuationNoise = (compact.match(/[A-Za-z@#$%^*_+=<>~]/g) || []).length;
             const noiseRatio = punctuationNoise / Math.max(1, compact.length);
             return Math.max(0, Math.min(100, Number(confidence || 0) * 0.62 + hebrewRatio * 22 + wordRatio * 16 - noiseRatio * 35 + Math.min(4, words.length / 20)));
-        }
-
-        function scoreNativeOcrCandidate(text) {
-            const value = String(text || '').trim();
-            if (!value) return 0;
-            const compact = value.replace(/\s/g, '');
-            const hebrew = (compact.match(/[\u05D0-\u05EA]/g) || []).length;
-            const marks = (compact.match(/[\u0591-\u05C7]/g) || []).length;
-            const hebrewRatio = (hebrew + marks) / Math.max(1, compact.length);
-            const words = value.split(/\s+/).filter(Boolean);
-            const plausibleWords = words.filter(word => /[\u05D0-\u05EA]/.test(word) && word.length <= 18).length;
-            const wordRatio = plausibleWords / Math.max(1, words.length);
-            const noise = (compact.match(/[A-Za-z@#$%^*_+=<>~]/g) || []).length / Math.max(1, compact.length);
-            return Math.max(0, Math.min(100, hebrewRatio * 52 + wordRatio * 42 - noise * 35 + Math.min(6, words.length / 15)));
         }
 
         function isValidHebrewTextLayer(str) {
