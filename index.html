@@ -3814,12 +3814,22 @@
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
                 const serviceWorkerUrl = new URL('service-worker.js', appBaseUrl);
                 navigator.serviceWorker.register(serviceWorkerUrl, { scope: appBaseUrl.pathname })
-                    .then(() => checkForAppUpdate())
+                    .then((registration) => {
+                        const checkAndUpdate = () => {
+                            // The version JSON detects a release; update() makes the browser
+                            // actually fetch and install the new service worker for this PWA.
+                            if (navigator.onLine) {
+                                registration.update().catch((e) => console.warn('App update check failed:', e));
+                            }
+                            checkForAppUpdate();
+                        };
+                        checkAndUpdate();
+                        window.setInterval(checkAndUpdate, 5 * 60 * 1000);
+                        document.addEventListener('visibilitychange', () => {
+                            if (document.visibilityState === 'visible') checkAndUpdate();
+                        });
+                    })
                     .catch((e) => console.warn('App update support could not start:', e));
-                window.setInterval(checkForAppUpdate, 5 * 60 * 1000);
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') checkForAppUpdate();
-                });
             }
 
             document.getElementById('btnApplyAppUpdate')?.addEventListener('click', () => window.location.reload());
