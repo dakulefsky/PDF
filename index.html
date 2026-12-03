@@ -2827,27 +2827,39 @@
                 status.textContent = 'מנוע תוכן העניינים לא נטען';
                 return;
             }
-            const existingPageRecords = await getPageIndexRecordsForSefer(state.seferId);
+            const targetPdfDoc = state.pdfDoc;
+            const targetSeferId = state.seferId;
+            const existingPageRecords = await getPageIndexRecordsForSefer(targetSeferId);
+            if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
             const ocrTexts = Object.fromEntries(existingPageRecords
                 .filter(record => record.source === 'ocr' && record.text && record.documentFingerprint === fingerprint)
                 .map(record => [record.pageNum, record.text]));
-            state.chapterIndexPromise = window.ChapterIndexer.build(state.pdfDoc, {
+            const buildPromise = window.ChapterIndexer.build(targetPdfDoc, {
                 ocrTexts,
-                onProgress: (done, total) => { status.textContent = `בודק עמודים ${done}/${total}…`; }
+                onProgress: (done, total) => {
+                    if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
+                        status.textContent = `בודק עמודים ${done}/${total}…`;
+                    }
+                }
             });
+            state.chapterIndexPromise = buildPromise;
             try {
-                const result = await state.chapterIndexPromise;
+                const result = await buildPromise;
+                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
                 state.chapterIndex = { ...result, fingerprint, generatedAt: Date.now() };
                 await saveSeferMetadata();
+                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
                 status.textContent = result.source === 'pdf-outline'
                     ? 'תוכן מקורי מה־PDF'
                     : `זוהו ${result.entries.length} כותרות${result.ocrPages ? ` · נעזר ב־OCR קיים ב־${result.ocrPages} עמודים` : ''}${result.scannedPages ? ` · ${result.scannedPages} עמודים סרוקים ללא טקסט או OCR` : ''}`;
                 renderEntries(result.entries);
             } catch (error) {
-                console.error('Chapter indexing failed:', error);
-                status.textContent = 'לא ניתן היה לבנות תוכן עניינים';
+                if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
+                    console.error('Chapter indexing failed:', error);
+                    status.textContent = 'לא ניתן היה לבנות תוכן עניינים';
+                }
             } finally {
-                state.chapterIndexPromise = null;
+                if (state.chapterIndexPromise === buildPromise) state.chapterIndexPromise = null;
             }
         }
 
