@@ -285,13 +285,26 @@ function createWindow() {
     });
 
     readerReadyPromise = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
+      const timeout = setTimeout(async () => {
         ipcMain.removeListener('desktop:reader-ready', onReaderReady);
+        let readerState = null;
+        try {
+          readerState = await mainWindow.webContents.executeJavaScript(`({
+            readyState: document.readyState,
+            initStage: window.__readerInitStage || 'not-started',
+            hasDesktopBridge: Boolean(window.desktopAPI),
+            hasPdfJs: Boolean(window.pdfjsLib),
+            hasPdfViewer: Boolean(window.pdfjsViewer?.PDFViewer)
+          })`);
+        } catch (error) {
+          readerState = { diagnosticError: error.message };
+        }
         const newline = String.fromCharCode(10);
         const diagnostics = smokeDiagnostics.length
           ? newline + 'Diagnostics:' + newline + '- ' + smokeDiagnostics.join(newline + '- ')
           : newline + 'No renderer, preload, or navigation errors were reported.';
-        reject(new Error('The reader did not finish initializing its native file-open listener after 60 seconds.' + diagnostics));
+        reject(new Error('The reader did not finish initializing its native file-open listener after 60 seconds.' +
+          newline + 'Reader startup state: ' + JSON.stringify(readerState) + diagnostics));
       }, 60_000);
       const onReaderReady = (event) => {
         if (event.sender !== mainWindow.webContents) return;
