@@ -512,8 +512,9 @@ function createWindow() {
         if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
 
-        const columnLayoutWorks = await mainWindow.webContents.executeJavaScript(`(() => {
-          if (typeof detectHebrewOcrColumns !== 'function') return false;
+        const columnLayoutResult = await mainWindow.webContents.executeJavaScript(`(() => {
+          const detect = window.__desktopTestHooks?.detectHebrewOcrColumns;
+          if (typeof detect !== 'function') return { ok: false, reason: 'desktop OCR test hook was not registered' };
           const makePage = (singleColumn) => {
             const canvas = document.createElement('canvas');
             canvas.width = 1200; canvas.height = 1200;
@@ -531,11 +532,15 @@ function createWindow() {
             }
             return canvas;
           };
-          const two = detectHebrewOcrColumns(makePage(false));
-          const one = detectHebrewOcrColumns(makePage(true));
-          return Array.isArray(two) && two.length === 2 && one === null;
+          const two = detect(makePage(false));
+          const one = detect(makePage(true));
+          return {
+            ok: Array.isArray(two) && two.length === 2 && one === null,
+            twoColumnRegions: Array.isArray(two) ? two.length : null,
+            singleColumnResult: one === null ? 'rejected' : Array.isArray(one) ? one.length + ' regions' : typeof one
+          };
         })()`);
-        if (!columnLayoutWorks) throw new Error('OCR layout detection failed its two-column versus single-column regression test.');
+        if (!columnLayoutResult?.ok) throw new Error('OCR layout detection failed its two-column versus single-column regression test: ' + JSON.stringify(columnLayoutResult));
 
         // Exercise the actual reader export button, not just the low-level preload bridge.
         lastSmokeExport = null;
