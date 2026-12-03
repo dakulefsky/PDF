@@ -88,7 +88,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (request.destination === 'script' || request.destination === 'style' || request.destination === 'image' || request.destination === 'font' || requestUrl.pathname.endsWith('.webmanifest') || requestUrl.pathname.endsWith('.wasm') || requestUrl.pathname.endsWith('.traineddata')) {
+  if (request.destination === 'script' || request.destination === 'worker' || request.destination === 'style' || request.destination === 'image' || request.destination === 'font' || requestUrl.pathname.endsWith('.webmanifest') || requestUrl.pathname.endsWith('.wasm') || requestUrl.pathname.endsWith('.traineddata')) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       try {
