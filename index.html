@@ -2940,11 +2940,11 @@
                 statusSub.textContent = `Loading ${modelMeta.label}...`;
 
                 const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
-                const countHebrew = (value) => (String(value || '').match(/[\\u0590-\\u05FF]/g) || []).length;
+                const countHebrew = (value) => (String(value || '').match(/[\u0590-\u05FF]/g) || []).length;
                 const rankOcr = (result) => {
                     const text = String(result?.text || '').trim();
                     const hebrew = countHebrew(text);
-                    const words = text.split(/\\s+/).filter(Boolean).length;
+                    const words = text.split(/\s+/).filter(Boolean).length;
                     const confidence = Number(result?.confidence) || 0;
                     // Favor actual Hebrew words, while using confidence as a tie-breaker.
                     return hebrew * 2 + Math.min(words, 250) * 0.12 + confidence * 0.18;
