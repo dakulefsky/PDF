@@ -121,6 +121,8 @@ async function main() {
   assert.match(main, /openPdfPath\(path\.resolve\(startupPdf\), \{ force: true \}\)/);
   assert.match(main, /Reader state:/);
   assert.match(main, /PDF\.js continuous viewer/);
+  assert.match(main, /initStage: window\.__readerInitStage/);
+  assert.match(html, /window\.__readerInitStage = 'reader-ready'/);
   assert.match(main, /Continuous scroll mode did not render the PDF/);
   assert.match(main, /OCR layout detection failed its two-column versus single-column regression test/);
 
