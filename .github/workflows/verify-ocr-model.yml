@@ -46,7 +46,7 @@ jobs:
           for asset in tesseract-core.wasm.js tesseract-core.wasm tesseract-core-simd.wasm.js tesseract-core-simd.wasm tesseract-core-lstm.wasm.js tesseract-core-lstm.wasm tesseract-core-simd-lstm.wasm.js tesseract-core-simd-lstm.wasm; do
             curl --fail --location --retry 3 "${CORE_BASE}/${asset}" -o "_site/vendor/tesseract-core/${asset}"
           done
-          curl --fail --location --retry 3 https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master/heb_rashi.traineddata -o _site/tessdata/heb_rashi.traineddata
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/AvtechScientific/tessdata_contrib/dfae088deccd8a1b2b16027f8ff4fec782099e4e/heb_rashi/fast/heb_rashi.traineddata -o _site/tessdata/heb_rashi.traineddata
           HEB_REV=e12c65a915945e4c28e237a9b52bc4a8f39a0cec
           curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/${HEB_REV}/heb.traineddata" -o _site/tessdata/heb.traineddata
           npm pack @phosphor-icons/web@2.1.1 --pack-destination /tmp
