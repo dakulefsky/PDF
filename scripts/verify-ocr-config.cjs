@@ -31,9 +31,11 @@ async function main() {
   assert.match(appSource, /state\.ocrModelOverride = selectedOcrEngine/);
   assert.match(appSource, /ChapterIndexer\.build\(targetPdfDoc/);
   assert.equal((appSource.match(/pdfjsLib\.getDocument\(/g) || []).length, 2);
-  assert.equal((html.match(/isEvalSupported: false/g) || []).length, 2);
+  assert.equal((appSource.match(/isEvalSupported: false/g) || []).length, 2);
   assert.match(appSource, /scriptingManager: null/);
   assert.match(appSource, /const pdfjsVersion = '6\.5\.438'/);
+  assert.match(html, /reader-app\.mjs/);
+  assert.ok(packageJson.build.files.includes('reader-app.mjs'));
   assert.match(appSource, /const initializeReader = async \(\) =>/);
   assert.match(appSource, /document\.readyState === 'loading'/);
   assert.match(appSource, /void initializeReader\(\)/);
@@ -104,7 +106,7 @@ async function main() {
   assert.match(appSource, /if \(!ocrSelectionGlobalListenersAttached\)/);
   assert.match(appSource, /window\.addEventListener\('mousemove'/);
   assert.match(appSource, /window\.addEventListener\('mouseup'/);
-  assert.doesNotMatch(html, /ocrCanvas\.addEventListener\('mouseup'/);
+  assert.doesNotMatch(appSource, /ocrCanvas\.addEventListener\('mouseup'/);
   assert.match(appSource, /continuousPdfEventBus\.on\('pagechanging'/);
   assert.match(appSource, /continuousPdfEventBus\.on\('pagerendered'/);
   assert.match(appSource, /continuousPdfEventBus\.on\('textlayerrendered'/);
