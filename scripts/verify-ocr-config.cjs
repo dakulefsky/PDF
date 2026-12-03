@@ -25,6 +25,9 @@ async function main() {
   assert.match(html, /'\.\/chapter-indexer\.js'/);
   assert.match(html, /state\.chapterIndex = savedMeta\.chapterIndex \|\| null/);
   assert.match(html, /ChapterIndexer\.build\(state\.pdfDoc/);
+  assert.match(html, /const targetPdfDoc = state\.pdfDoc/);
+  assert.match(html, /if \(state\.pdfDoc !== targetPdfDoc \|\| state\.seferId !== targetSeferId\) return/);
+  assert.match(html, /if \(state\.chapterIndexPromise === buildPromise\) state\.chapterIndexPromise = null/);
   assert.match(html, /source === 'pdf-outline'/);
   assert.match(html, /זוהו /);
   assert.match(chapterIndexer, /pdfDoc\.getOutline\(\)/);
