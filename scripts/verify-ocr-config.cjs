@@ -32,6 +32,9 @@ async function main() {
   assert.equal((html.match(/isEvalSupported: false/g) || []).length, 2);
   assert.match(html, /scriptingManager: null/);
   assert.match(html, /const pdfjsVersion = '6\.5\.438'/);
+  assert.match(html, /const initializeReader = async \(\) =>/);
+  assert.match(html, /document\.readyState === 'loading'/);
+  assert.match(html, /void initializeReader\(\)/);
   assert.match(html, /const targetPdfDoc = state\.pdfDoc/);
   assert.match(html, /if \(state\.pdfDoc !== targetPdfDoc \|\| state\.seferId !== targetSeferId\) return/);
   assert.match(html, /if \(state\.chapterIndexPromise === buildPromise\) state\.chapterIndexPromise = null/);
