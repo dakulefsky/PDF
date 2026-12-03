@@ -1,31 +1,88 @@
 # Otzar Seforim (אוצר הספרים)
 
-A PDF reader for studying Seforim that runs in a browser. The app is served from [`index.html`](index.html); the Pages workflow stamps each deployment with its commit ID and packages the static files.
+A PDF study reader for Seforim, available as a browser/PWA and as a standalone Windows desktop application.
 
-## Run it
+## Windows desktop app
 
-The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). Open it in a modern browser and choose **Open a Sefer (PDF)**. Use **Install App** in the toolbar, or the browser's Add to Home Screen command on mobile. The app can also accept multiple PDFs, but it opens the first selected file immediately and adds the others to Recents.
+The Windows edition is a self-contained desktop application. Once installed, its reader and built-in tools work without an internet connection. The installer includes the application runtime, PDF engines and workers, interface CSS, icons, fonts, OCR engine, WebAssembly binaries, and OCR language models.
 
-## Features
+### Fully offline features
 
-- Daf navigation, one or two page spreads, zoom, and reading preferences
-- Bookmarks, highlights, and Ha'aros (study notes)
-- Hebrew OCR and an indexed text search for opened books
-- Export and print annotated pages
-- Study data export/import for bookmarks, highlights, notes, and per book reading metadata
+- PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, 50–600% zoom, Fit Width/Fit Height, pinch-to-zoom, and pan
+- Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
+- PDF text-layer extraction and fully bundled local Hebrew OCR using Tesseract.js and the selected offline language model
+- Full-book search indexes every usable embedded PDF text layer first; scanned pages and broken/garbled hidden text layers are left for OCR instead of being treated as reliable text The index is cached against the PDF's own fingerprint, so reopening an unchanged book does not rebuild it.
+- Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
+- Annotated PNG and PDF export, printing, and study-data import/export
+- Native Windows File → Open Sefer (Ctrl+O), PDF file association, and opening PDFs from Windows Explorer
+- Annotated PNG/PDF, Ha'aros Markdown, study-data JSON, and standalone HTML exports use a native Windows Save As dialog
 
-## Storage and internet access
+The reader uses Mozilla PDF.js 6.5.438 (not the vulnerable 3.11.174 line), with its matching module worker and local WASM/ICC assets. PDF.js document loading disables its eval-based font path, and the custom viewer is deliberately constructed without a scripting manager, so PDF-provided JavaScript actions are not executed. These settings are covered by the Windows smoke and configuration checks. This includes the upstream fixes for CVE-2024-4367 and CVE-2026-16633.\n\nThe installer packages HeOCR Literature v1.0 for modern unpointed Hebrew book print, HeOCR P-hist v1.1 for historical unpointed Hebrew print, HeOCR Pointed v1.0 for vowelled print (all Apache-2.0, SHA-256 verified), the standard Hebrew model from the pinned `@tesseract.js-data/heb` npm dependency, Rivok Hebrew OCR v2.0 (SHA-256 verified), and DictaRashi for Rashi script (CC BY-NC 4.0). The desktop reader selects one OCR model for a book using reliable PDF metadata, embedded font names, and actual text-layer evidence where available; it keeps that model fixed across the book. Manual model choices are saved per sefer. Low-confidence output is flagged for review instead of silently switching models page by page. Model files are prepared at build time and installed locally; no model download occurs when the desktop app runs. The Windows app uses a local-only Content Security Policy and a loopback asset server, with no runtime CDN fallback.
 
-PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in browser storage for the site. They are not synchronized between browsers or computers. Clearing the browser's site data can remove them.
+### Build on Windows
 
-The app downloads PDF.js, PDF-Lib, Tesseract.js, icons, and fonts from third party CDNs. Tesseract language data and some OCR engines are also fetched when needed. The app therefore needs an internet connection to load these dependencies or download OCR data. The service worker keeps an app shell available for offline launch, but opening PDFs and OCR still depends on the required libraries/models being available in the browser cache.
+Install Node.js 24, then run:
 
-## Updates
+```powershell
+npm install
+npm start
+```
 
-GitHub Pages publishes the `main` branch. The Pages workflow builds each commit with its commit ID and deploys it automatically. An installed app checks for a newer published version on launch, when it returns to the foreground, and every five minutes while open. It shows a **Reload to update** button so a new version won't interrupt an active study session. Merge or push changes to `main` to publish them; edits on other branches do not change the live app.
+Create the installer:
 
-**Export Study Data** creates a JSON file containing study metadata. It does not include PDF files or the OCR search index. Keep the original PDFs separately and re-open/re-index them in the same browser after restoring study data.
+```powershell
+npm run dist:win
+```
+
+The build needs internet once to fetch the pinned OCR model files and restore the .NET helper build. It then generates local Tailwind CSS, verifies the model checksums, initializes each Tesseract model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.3.0.exe`. The installed app itself does not need internet.
+
+GitHub Actions builds a test installer on pushes to the `windows-desktop-app` branch. A version tag such as `v1.3.0` publishes a GitHub Release containing the installer and update metadata. In the installed app, choose **Help → Check for Updates**; it checks GitHub Releases, downloads a newer version, and offers to restart and install it. Update checks need internet, but the installed reader and OCR remain fully offline.
+
+### Display quality
+
+PDF pages are rendered to high-density canvases with an adaptive pixel budget to keep text and fine print sharp without allowing very large pages to exhaust memory. Annotated PDF export uses lossless PNG image data instead of JPEG compression. The source PDF's scan resolution still sets the ultimate detail available: software cannot restore detail that is absent from a low-resolution scan.
+
+### Data and backups
+
+PDFs, recent books, notes, bookmarks, highlights, preferences, and indexed text are stored in the Windows user-data profile. They are not synchronized between computers. Export Study Data creates a JSON backup of study metadata; it does not include the PDF files themselves. Keep original PDFs separately.
+
+## Browser/PWA version
+
+The browser version remains available at [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). It remains a separate web/PWA build and continues to use its browser-hosted dependencies and online OCR model sources.
+
+## OCR model credits
+
+- HeOCR P-hist v1.1 historical Hebrew print model: [HeOCR/heocr-p-hist-measured](https://huggingface.co/HeOCR/heocr-p-hist-measured), Apache-2.0
+- HeOCR Pointed v1.0 vowelled Hebrew print model: [HeOCR/heocr-pointed-measured](https://huggingface.co/HeOCR/heocr-pointed-measured), Apache-2.0
+- Standard Hebrew model: `@tesseract.js-data/heb`
+- Rivok Hebrew OCR v2.0: [RivoksLab/tesseract-heb-rivok](https://github.com/RivoksLab/tesseract-heb-rivok), Apache-2.0
+- Rashi-script OCR: **DictaRashi**, © Ometz Shmidman, Yonah Taurog, Aryeh Sanders, Shlomo Bluth, Moshe Koppel, Joshua Geudalia, and Avi Shmidman. The model is bundled unchanged from [Dicta-Israel-Center-for-Text-Analysis/dicta_ocr](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Commercial use requires permission from the model authors.
 
 ## Development
 
-Edit `index.html` and reload the served page. The application has no package manager or automated test setup at this time.
+The desktop build compiles Tailwind CSS locally and prepares all OCR data before packaging. The browser/PWA deployment remains independent.
+
+
+## OCR accuracy testing
+
+The Windows build bundles HeOCR Literature MEASURED v1.0 as the modern-print default, HeOCR P-hist MEASURED v1.1 for historical unpointed print, HeOCR Pointed MEASURED v1.0 for pointed print, Rivok 2.0, standard Hebrew, and DictaRashi for Rashi script. The automatic mode inspects PDF subject/keyword metadata, embedded font names, and actual text-layer evidence: a clearly identified Rashi font routes to DictaRashi (or the combined Hebrew/Rashi model when both scripts are present), and reliable evidence of pointed Hebrew routes to HeOCR Pointed. A title containing the word “Rashi” is not treated as proof of Rashi typography. If the PDF provides no reliable evidence, the desktop default is HeOCR Literature for modern Hebrew book print. Manual model choices are saved per sefer, and the selected model remains fixed for that book; low-confidence output is flagged for review rather than triggering a page-by-page model switch. The quality score is a routing heuristic, not a certified accuracy percentage; review OCR output before relying on it. Scanned books with no embedded text cannot yet be reliably classified automatically as modern versus historical, so choose the historical model manually for older scans.
+
+The OCR render targets 300 DPI where the page size permits, with a 16-megapixel cap to protect memory. Automatic character substitutions that previously changed final Hebrew letters or Latin lookalikes into ו have been removed; the OCR result now preserves recognized letters instead of silently rewriting them.
+
+To compare models on a page with a known correct transcription, put the scan and a UTF-8 reference text on disk and run:
+
+```bash
+npm run prepare:offline-assets
+npm run benchmark:ocr -- ./samples/page.png ./samples/page.txt
+```
+
+The benchmark reports character error rate (CER), word error rate (WER), engine confidence, and runtime, and saves each model's raw output beside the input image. To limit the comparison:
+
+```bash
+npm run benchmark:ocr -- ./samples/page.png ./samples/page.txt --models=phist_v2,heb_rivok
+```
+
+For a first public installer, open Actions → Build Windows desktop app → Run workflow, select the windows-desktop-app branch, and enable Publish a versioned GitHub Release. A successful release build publishes the installer and latest.yml to GitHub Releases. In the installed app, use Help → Check for Updates; future releases can then be downloaded and installed in-app. Update checks require internet; reading and OCR remain offline.
+
+
+The OCR workflow now performs a conservative page-layout pass before recognition: when a clear central gutter and substantial text on both sides are detected, it recognizes the right column and then the left column separately, instead of asking Tesseract to interleave both columns. Selected-area OCR is not split. Ambiguous or single-column pages continue through the normal full-page layout mode. This follows the same layout-first principle used by the Otzaria PDF+OCR viewer, implemented independently in this app.

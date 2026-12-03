@@ -10,25 +10,55 @@
     <link rel="apple-touch-icon" href="./icons/otzar-icon-192.png">
     <title>Otzar Seforim — אוצר הספרים</title>
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-
-    <!-- Google Fonts: Frank Ruhl Libre & Heebo (Hebrew), Newsreader & Inter (UI) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
-
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
-
-    <!-- PDF.js (Mozilla PDF Engine) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
-    <!-- PDF-Lib (For Built-In Sample Masechet Berachot Generator) -->
-    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-
-    <!-- Tesseract.js (Offline-Capable WASM Hebrew OCR Engine) -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Runtime assets: bundled locally in the Windows app; CDN-backed in the browser/PWA build. -->
+    <script>
+        (function () {
+            const desktop = !!window.desktopAPI;
+            const localStyles = [
+                './desktop/vendor/tailwind.css',
+                './node_modules/pdfjs-dist/web/pdf_viewer.css',
+                './node_modules/@fontsource/frank-ruhl-libre/400.css',
+                './node_modules/@fontsource/frank-ruhl-libre/500.css',
+                './node_modules/@fontsource/frank-ruhl-libre/600.css',
+                './node_modules/@fontsource/frank-ruhl-libre/700.css',
+                './node_modules/@fontsource/heebo/400.css',
+                './node_modules/@fontsource/heebo/500.css',
+                './node_modules/@fontsource/heebo/600.css',
+                './node_modules/@fontsource/inter/400.css',
+                './node_modules/@fontsource/inter/500.css',
+                './node_modules/@fontsource/inter/600.css',
+                './node_modules/@fontsource/newsreader/400.css',
+                './node_modules/@fontsource/newsreader/500.css',
+                './node_modules/@fontsource/newsreader/600.css',
+                './node_modules/@phosphor-icons/web/src/regular/style.css'
+            ];
+            if (desktop) {
+                localStyles.forEach((href) => {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = href;
+                    document.head.appendChild(link);
+                });
+            } else {
+                document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
+                document.write('<link rel="stylesheet" href="https://unpkg.com/pdfjs-dist@6.5.438/web/pdf_viewer.css">');
+                document.write('<link rel="preconnect" href="https://fonts.googleapis.com">');
+                document.write('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+                document.write('<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">');
+            }
+            const scripts = desktop ? [
+                './chapter-indexer.js',
+                './node_modules/pdf-lib/dist/pdf-lib.min.js',
+                './node_modules/tesseract.js/dist/tesseract.min.js'
+            ] : [
+                './chapter-indexer.js',
+                'https://unpkg.com/@phosphor-icons/web',
+                'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+                'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+            ];
+            scripts.forEach((src) => document.write('<script src="' + src + '"><\/script>'));
+        })();
+    </script>
 
     <style>
         :root {
@@ -123,6 +153,22 @@
             max-width: calc(100vw - 2rem);
         }
 
+        #bookViewport { position: relative; }
+        #continuousScrollContainer { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #f1efe9; padding: 22px 0 84px; }
+        #continuousPdfViewer { direction: ltr; min-width: 100%; }
+        #btnToggleScroll.active { background: #1c1917; border-color: #1c1917; color: #fff; }
+        #btnToggleScroll.active i { color: #fbbf24; }
+        #continuousPdfViewer .page { margin: 0 auto 18px; border: 0; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,.08), 0 10px 28px rgba(28,25,23,.13); overflow: hidden; }
+        #continuousPdfViewer .textLayer { user-select: text; }
+        .otzar-scroll-highlight-layer, .otzar-scroll-ocr-layer, .otzar-scroll-pins-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .otzar-scroll-highlight-layer { z-index: 20; pointer-events: none; }
+        .otzar-scroll-ocr-layer { z-index: 25; pointer-events: none; }
+        .otzar-scroll-pins-layer { z-index: 30; pointer-events: none; }
+        .otzar-scroll-page.trim-margins .canvasWrapper,
+        .otzar-scroll-page.trim-margins .textLayer,
+        .otzar-scroll-page.trim-margins .annotationLayer,
+        .otzar-scroll-page.trim-margins .otzar-scroll-annotation-layers { transform: scale(1.14); transform-origin: center center; }
+
         /* Subtle Spine Crease for 2-Page Spread */
         .spine-crease-left::after {
             content: '';
@@ -194,6 +240,16 @@
             transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
             cursor: pointer;
         }
+        .ocr-engine-group {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            width: 100%;
+            gap: 3px;
+        }
+        .ocr-engine-group .ocr-engine-btn {
+            width: 100%;
+            text-align: center;
+        }
         .seg-pill-btn.active {
             background: #ffffff;
             color: #1c1917;
@@ -228,31 +284,6 @@
         }
         .modern-toggle.active::after {
             transform: translateX(16px);
-        }
-
-        /* Bookmark Silk Ribbon */
-        .bookmark-ribbon {
-            position: absolute;
-            top: -2px;
-            left: 28px;
-            width: 20px;
-            height: 36px;
-            background: linear-gradient(180deg, #991b1b 0%, #b91c1c 100%);
-            clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-            z-index: 35;
-            cursor: pointer;
-            opacity: 0.22;
-            transform: translateY(-18px);
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
-        }
-        .bookmark-ribbon:hover {
-            opacity: 0.75;
-            transform: translateY(-6px);
-        }
-        .bookmark-ribbon.active {
-            opacity: 1;
-            transform: translateY(0);
         }
 
         /* Margin Ha'arah Pin */
@@ -452,6 +483,10 @@
                     <span id="spreadText" class="hidden sm:inline">1-Page</span>
                 </button>
 
+                <button id="btnToggleScroll" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="Continuous vertical scrolling" aria-pressed="false">
+                    <i class="ph ph-scroll text-sm"></i><span class="hidden sm:inline">Scroll</span>
+                </button>
+
                 <!-- Simple Mode Selector -->
                 <div class="seg-pill-group">
                     <button id="btnToolRead" class="seg-pill-btn active">
@@ -487,10 +522,6 @@
                     <button id="btnUndoHighlight" class="text-[11px] font-medium text-stone-600 hover:text-stone-900 px-1">Undo</button>
                     <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
                 </div>
-
-                <button id="btnAddBookmark" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Bookmark Page">
-                    <i id="bookmarkIcon" class="ph ph-bookmark-simple text-base"></i>
-                </button>
 
                 <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
                     <i class="ph ph-printer text-base"></i>
@@ -549,11 +580,11 @@
     <div class="flex-1 flex overflow-hidden relative">
 
         <!-- ======================================================================
-             LEFT SIDEBAR: LIBRARY, BOOKMARKS, SEARCH & LEXICON
+             LEFT SIDEBAR: LIBRARY, BOOKMARKS & SEARCH
              ====================================================================== -->
         <aside id="leftSidebar" class="sidebar-drawer w-68 bg-white border-r border-stone-200/80 flex flex-col z-30 shrink-0">
             <!-- Sidebar Tabs -->
-            <div class="p-2 border-b border-stone-100 grid grid-cols-4 gap-1 bg-stone-50/50">
+            <div class="p-2 border-b border-stone-100 grid grid-cols-3 gap-1 bg-stone-50/50">
                 <button data-left-tab="recents" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium bg-white text-stone-900 shadow-sm transition">
                     ספרים
                 </button>
@@ -562,9 +593,6 @@
                 </button>
                 <button data-left-tab="search" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition">
                     חיפוש
-                </button>
-                <button data-left-tab="lexicon" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition" title="Roshei Teivos & Aramaic Gemara Lexicon">
-                    ר״ת
                 </button>
             </div>
 
@@ -633,20 +661,6 @@
                 </div>
             </div>
 
-            <!-- TAB 4: ROSHEI TEIVOS & ARAMAIC GEMARA LEXICON -->
-            <div id="tabPanelLexicon" class="hidden flex-1 flex flex-col overflow-hidden">
-                <div class="p-3 border-b border-stone-100 space-y-2 bg-stone-50/40">
-                    <div class="relative">
-                        <i class="ph ph-translate absolute left-2.5 top-2.5 text-stone-400 text-xs"></i>
-                        <input id="lexiconSearchInput" type="text" dir="rtl" placeholder="חפש ראשי תיבות או מילה בארמית..." class="w-full bg-white border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:border-stone-400 hebrew-serif" />
-                    </div>
-                    <div class="flex items-center justify-between text-[10.5px] text-stone-400">
-                        <span>ראשי תיבות ומילון ארמי-עברי</span>
-                        <span id="lexiconCountLabel" class="font-mono">100+ terms</span>
-                    </div>
-                </div>
-                <div id="lexiconResultsList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
-            </div>
         </aside>
 
         <!-- ======================================================================
@@ -698,7 +712,6 @@
 
                     <!-- Page Slot A (Single Page OR Right Page in RTL 2-Page Spread) -->
                     <div id="pageSlotA" class="page-sheet relative select-none">
-                        <div id="silkRibbonA" class="bookmark-ribbon" title="Click to toggle Bookmark on this Daf (Ctrl+D)"></div>
                         <canvas id="pdfCanvasA" class="block"></canvas>
                         <canvas id="hlCanvasA" class="absolute inset-0 pointer-events-none z-20"></canvas>
                         <canvas id="ocrCanvasA" class="absolute inset-0 pointer-events-none z-25"></canvas>
@@ -710,7 +723,6 @@
 
                     <!-- Page Slot B (Second Page in 2-Page Spread) -->
                     <div id="pageSlotB" class="page-sheet relative select-none hidden">
-                        <div id="silkRibbonB" class="bookmark-ribbon" title="Click to toggle Bookmark on this Daf"></div>
                         <canvas id="pdfCanvasB" class="block"></canvas>
                         <canvas id="hlCanvasB" class="absolute inset-0 pointer-events-none z-20"></canvas>
                         <canvas id="ocrCanvasB" class="absolute inset-0 pointer-events-none z-25"></canvas>
@@ -720,6 +732,10 @@
                         </div>
                     </div>
 
+                </div>
+
+                <div id="continuousScrollContainer" class="hidden" aria-label="Continuous PDF pages">
+                    <div id="continuousPdfViewer" class="pdfViewer"></div>
                 </div>
 
                 <!-- Chavrusa Secondary Sefer Split-View Pane -->
@@ -757,17 +773,20 @@
             <div id="bottomHud" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 bg-white/90 hover:bg-white backdrop-blur-md border border-stone-200/90 px-3.5 py-1.5 rounded-full shadow-sm opacity-80 hover:opacity-100 transition-opacity duration-200">
                 <!-- Zoom Controls -->
                 <div class="flex items-center gap-1">
-                    <button id="btnZoomOut" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Smaller">
+                    <button id="btnZoomOut" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom out (−)">
                         <i class="ph ph-minus text-xs"></i>
                     </button>
-                    <span id="zoomPercentLabel" class="text-[11px] font-mono text-stone-700 w-10 text-center">100%</span>
-                    <button id="btnZoomIn" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Larger">
+                    <span id="zoomPercentLabel" class="text-[11px] font-mono text-stone-700 w-10 text-center tabular-nums">100%</span>
+                    <input id="zoomSlider" type="range" min="50" max="600" step="5" value="100" class="w-24 sm:w-32 h-1.5 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
+                    <button id="btnZoomIn" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom in (+)">
                         <i class="ph ph-plus text-xs"></i>
                     </button>
-                    <button id="btnFitPage" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-0.5 rounded-full hover:bg-stone-100 transition">
-                        Fit
+                    <button id="btnFitPage" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-1 rounded-full hover:bg-stone-100 transition" title="Fit page height">
+                        Fit Height
                     </button>
-                    <button id="btnFitWidth" class="hidden"></button>
+                    <button id="btnFitWidth" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-1 rounded-full hover:bg-stone-100 transition" title="Fit page width">
+                        Fit Width
+                    </button>
                     <button id="btnTrimMargins" class="hidden"></button>
                 </div>
 
@@ -1002,24 +1021,41 @@
                 </button>
             </div>
 
-            <!-- Simple 2-Choice Bar: Regular Print vs Rashi Script -->
-            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex items-center justify-between gap-2">
-                <div class="seg-pill-group">
+            <!-- OCR engines: automatic old-print recognition, pointed print, Rivok, and Rashi script -->
+            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
+                <div class="seg-pill-group ocr-engine-group">
                     <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
-                        כתב רגיל (Regular)
+                        אוטומטי (מודל קבוע לספר)
+                    </button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">
+                        עברית רגילה (Standard)
+                    </button>
+                    <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
+                        דפוס ישן (Rivok)
+                    </button>
+                    <button data-engine="heocr_literature" class="ocr-engine-btn seg-pill-btn">
+                        ספרים מודרניים (HeOCR)
+                    </button>
+                    <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">
+                        ספרים ישנים (HeOCR)
+                    </button>
+                    <button data-engine="heocr_pointed" class="ocr-engine-btn seg-pill-btn">
+                        טקסט מנוקד (HeOCR)
                     </button>
                     <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
-                        כתב רש״י (Rashi)
+                        כתב רש״י (DictaRashi)
+                    </button>
+                    <button data-engine="heb_combined" class="ocr-engine-btn seg-pill-btn">
+                        מעורב (Hebrew + Rashi)
                     </button>
                 </div>
 
-                <button id="btnOcrFullPage" class="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
+                <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
                     סרוק עמוד שלם
                 </button>
 
                 <!-- Hidden advanced controls -->
                 <div class="hidden">
-                    <input id="chkCleanRosheiTeivos" type="checkbox" checked />
                     <input id="customTrainedDataInput" type="file" accept=".traineddata" />
                     <button id="btnRerunOcr"></button>
                     <div id="ocrCropPreviewBox"><img id="ocrCropPreviewImg" alt="" /></div>
@@ -1042,7 +1078,6 @@
                         <i class="ph ph-copy"></i>
                         <span>העתק (Copy)</span>
                     </button>
-                    <button id="btnOcrExpandRosheiTeivos" class="hidden"></button>
                     <button id="btnOcrSaveToIndex" class="hidden"></button>
                 </div>
             </div>
@@ -1173,11 +1208,35 @@
     <!-- ==========================================================================
          APPLICATION LOGIC
          ========================================================================== -->
-    <script>
-        // Configure PDF.js worker
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
+    <script type="module">
+        // Load the exact same patched PDF.js release and matching viewer/worker in desktop and browser builds.
+        const pdfjsVersion = '6.5.438';
+        const pdfjsBase = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/build/pdf.mjs`;
+        const pdfjsViewerBase = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/web/pdf_viewer.mjs`;
+        const [pdfjsLib, pdfjsViewer] = await Promise.all([import(pdfjsBase), import(pdfjsViewerBase)]);
+        window.pdfjsLib = pdfjsLib;
+        window.pdfjsViewer = pdfjsViewer;
+        pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/build/pdf.worker.mjs`;
+        // Keep CMaps, fonts, ICC profiles and image-decoder WASM local in the installed app.
+        const pdfResourceOptions = window.desktopAPI ? {
+            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', import.meta.url).href,
+            cMapPacked: true,
+            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+            iccUrl: new URL('./node_modules/pdfjs-dist/iccs/', import.meta.url).href,
+            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', import.meta.url).href
+        } : {
+            cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/cmaps/`,
+            cMapPacked: true,
+            standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/standard_fonts/`,
+            iccUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/iccs/`,
+            wasmUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/wasm/`
+        };
 
         // =========================================================================
         // 1. GLOBAL PREFERENCES & READER STATE
@@ -1200,10 +1259,18 @@
             rawPdfBytes: null,
             seferId: null,
             seferTitle: '',
+            textIndexFingerprint: null,
+            textIndexVersion: 0,
+            chapterIndex: null,
+            chapterIndexPromise: null,
+            ocrModelOverride: null,
+            pdfOcrProfile: null,
+            pdfOcrProfilePromise: null,
             totalPages: 1,
             currentPage: 1,
             previousJumpPage: null,
             spreadMode: savedPrefs.spreadMode || 1,
+            readingMode: savedPrefs.readingMode === 'scroll' ? 'scroll' : 'pages',
             isRTL: savedPrefs.isRTL !== undefined ? savedPrefs.isRTL : true,
             zoom: 1.0,
             panX: 0,
@@ -1237,10 +1304,11 @@
             try {
                 localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({
                     spreadMode: state.spreadMode,
+                    readingMode: state.readingMode,
                     isRTL: state.isRTL,
                     paperTone: state.paperTone,
                     autoHideSidebar: state.autoHideSidebar,
-                    defaultOcrEngine: typeof selectedOcrEngine !== 'undefined' ? selectedOcrEngine : 'otzaria_hybrid'
+                    defaultOcrEngine: savedPrefs.defaultOcrEngine || 'otzaria_hybrid'
                 }));
             } catch (e) {}
         }
@@ -1326,7 +1394,7 @@
             state.paperTone = tone || 'none';
             savePreferences();
             const toneClasses = ['page-tint-sepia', 'page-tint-contrast', 'page-tint-dark'];
-            [els.pageSlotA, els.pageSlotB, document.getElementById('splitPageSheet')].forEach(el => {
+            [els.pageSlotA, els.pageSlotB, document.getElementById('splitPageSheet'), ...document.querySelectorAll('#continuousPdfViewer .page')].forEach(el => {
                 if (!el) return;
                 el.classList.remove(...toneClasses);
                 if (state.paperTone === 'sepia') el.classList.add('page-tint-sepia');
@@ -1342,45 +1410,6 @@
                     ? 'paper-tone-card p-2.5 rounded-xl border-2 border-stone-900 bg-white text-center cursor-pointer'
                     : 'paper-tone-card p-2.5 rounded-xl border border-stone-200 bg-white text-center cursor-pointer';
             });
-        }
-
-        const TORAH_LEXICON = [
-            { term: 'רש״י', expansion: 'רבי שלמה יצחקי', meaning: 'Leading commentator on Tanach and Talmud (1040–1105)' },
-            { term: 'תוס׳', expansion: 'תוספות', meaning: 'Medieval French & German Tosafist commentators on the Talmud' },
-            { term: 'רמב״ם', expansion: 'רבי משה בן מימון', meaning: 'Maimonides, author of Mishneh Torah' },
-            { term: 'שו״ע', expansion: 'שולחן ערוך', meaning: 'Code of Jewish Law by R. Yosef Karo' },
-            { term: 'קמ״ל', expansion: 'קא משמע לן', meaning: 'This is what it comes to teach us' },
-            { term: 'אע״פ', expansion: 'אף על פי', meaning: 'Even though / Although' },
-            { term: 'אע״ג', expansion: 'אף על גב', meaning: 'Even though (Aramaic)' },
-            { term: 'מנא ה״מ', expansion: 'מנא הני מילי', meaning: 'From where in Scripture are these words derived?' },
-            { term: 'ת״ש', expansion: 'תא שמע', meaning: 'Come and hear (introducing a proof)' },
-            { term: 'א״ל', expansion: 'אמר ליה', meaning: 'He said to him' },
-            { term: 'א״ר', expansion: 'אמר רבי', meaning: 'Rabbi ... said' },
-            { term: 'ב״ה / ב״ש', expansion: 'בית הלל / בית שמאי', meaning: 'House of Hillel / House of Shammai' },
-            { term: 'יו״ט', expansion: 'יום טוב', meaning: 'Festival / Holiday' },
-            { term: 'ע״ז', expansion: 'עבודה זרה', meaning: 'Idolatry / Tractate Avodah Zarah' },
-            { term: 'סה״כ', expansion: 'סך הכל', meaning: 'Total / Altogether' },
-            { term: 'לכאו׳', expansion: 'לכאורה', meaning: 'Seemingly / At first glance' },
-            { term: 'דו״ק', expansion: 'דוק ותשכח', meaning: 'Examine carefully and you will find' },
-            { term: 'עכ״ל', expansion: 'עד כאן לשונו', meaning: 'End of quote' },
-            { term: 'ועי׳', expansion: 'ועיין', meaning: 'And see / refer to' },
-            { term: 'משא״כ', expansion: 'מה שאין כן', meaning: 'Which is not the case for...' }
-        ];
-
-        function expandHebrewRosheiTeivosInText(text) {
-            let out = text;
-            const replacements = [
-                [/קמ[״"]ל/g, 'קא משמע לן'],
-                [/אע[״"]פ/g, 'אף על פי'],
-                [/אע[״"]ג/g, 'אף על גב'],
-                [/ת[״"]ש/g, 'תא שמע'],
-                [/א[״"]ל/g, 'אמר ליה'],
-                [/לכאו[׳']/g, 'לכאורה'],
-                [/עכ[״"]ל/g, 'עד כאן לשונו'],
-                [/משא[״"]כ/g, 'מה שאין כן']
-            ];
-            for (const [rx, full] of replacements) out = out.replace(rx, full);
-            return out;
         }
 
         // IndexedDB Offline Storage
@@ -1448,6 +1477,14 @@
             } catch (e) {}
         }
 
+        function waitForIndexedDbTransaction(tx) {
+            return new Promise((resolve, reject) => {
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed.'));
+                tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction was aborted.'));
+            });
+        }
+
         async function saveSeferMetadata() {
             if (!state.seferId) return;
             try {
@@ -1457,14 +1494,20 @@
                     seferId: state.seferId,
                     currentPage: state.currentPage,
                     spreadMode: state.spreadMode,
+                    readingMode: state.readingMode,
                     isRTL: state.isRTL,
                     zoom: state.zoom,
                     bookmarks: state.bookmarks,
                     haaros: state.haaros,
                     highlights: state.highlights,
                     dafStartOffset: state.dafStartOffset,
-                    trimMargins: state.trimMargins
+                    trimMargins: state.trimMargins,
+                    textIndexFingerprint: state.textIndexFingerprint,
+                    textIndexVersion: state.textIndexVersion,
+                    chapterIndex: state.chapterIndex,
+                    ocrModelOverride: state.ocrModelOverride
                 });
+                await waitForIndexedDbTransaction(tx);
             } catch (e) {}
         }
 
@@ -1482,18 +1525,74 @@
             }
         }
 
-        async function savePageIndexRecord(seferId, seferTitle, pageNum, text) {
+        async function savePageIndexRecord(seferId, seferTitle, pageNum, text, source = 'pdf-text-layer', fingerprint = null) {
             try {
                 const db = await openDatabase();
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
-                tx.objectStore(STORE_INDEX).put({
+                const store = tx.objectStore(STORE_INDEX);
+                const recordFingerprint = fingerprint || (state.seferId === seferId && state.pdfDoc ? state.pdfDoc.fingerprints?.[0] || null : null);
+                const record = {
                     key: `${seferId}::${pageNum}`,
                     seferId,
                     seferTitle,
                     pageNum,
-                    text
+                    text,
+                    source,
+                    documentFingerprint: recordFingerprint,
+                    indexVersion: 2,
+                    indexedAt: Date.now()
+                };
+                const request = store.get(record.key);
+                request.onsuccess = () => {
+                    const existing = request.result;
+                    const preserveOcr = source !== 'ocr'
+                        && existing?.source === 'ocr'
+                        && existing.documentFingerprint === recordFingerprint;
+                    if (!preserveOcr) store.put(record);
+                };
+                await waitForIndexedDbTransaction(tx);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function getPageIndexRecordsForSefer(seferId) {
+            try {
+                const db = await openDatabase();
+                return await new Promise(resolve => {
+                    const tx = db.transaction(STORE_INDEX, 'readonly');
+                    const range = IDBKeyRange.bound(seferId + '::', seferId + '::' + String.fromCharCode(65535));
+                    const request = tx.objectStore(STORE_INDEX).getAll(range);
+                    request.onsuccess = () => resolve(request.result || []);
+                    request.onerror = () => resolve([]);
                 });
-            } catch (e) {}
+            } catch (e) {
+                return [];
+            }
+        }
+
+        async function clearPageIndexRecordsForSefer(seferId, preserveOcrFingerprint = null) {
+            try {
+                const db = await openDatabase();
+                const tx = db.transaction(STORE_INDEX, 'readwrite');
+                const range = IDBKeyRange.bound(seferId + '::', seferId + '::' + String.fromCharCode(65535));
+                const request = tx.objectStore(STORE_INDEX).openCursor(range);
+                request.onsuccess = () => {
+                    const cursor = request.result;
+                    if (!cursor) return;
+                    const record = cursor.value;
+                    const preserveOcr = preserveOcrFingerprint
+                        && record.source === 'ocr'
+                        && record.documentFingerprint === preserveOcrFingerprint;
+                    if (!preserveOcr) cursor.delete();
+                    cursor.continue();
+                };
+                await waitForIndexedDbTransaction(tx);
+                return true;
+            } catch (e) {
+                return false;
+            }
         }
 
         async function getAllIndexedPages() {
@@ -1510,10 +1609,116 @@
             }
         }
 
+        async function detectPdfTypographyProfile(pdfDoc) {
+            const fallbackModel = window.desktopAPI ? 'heocr_literature' : 'heb_best';
+            const fallback = {
+                modelKey: fallbackModel,
+                reason: 'No reliable embedded typography metadata; use the platform default Hebrew model',
+                confidence: 'fallback',
+                fontNames: []
+            };
+            if (!pdfDoc) return fallback;
+
+            try {
+                const metadata = await pdfDoc.getMetadata().catch(() => null);
+                const info = metadata?.info || {};
+                const xmp = metadata?.metadata;
+                const xmpValues = xmp && typeof xmp.getAll === 'function' ? xmp.getAll() : {};
+                const metadataHints = Object.entries(xmpValues || {})
+                    .filter(([key]) => /subject|description|type|format|script|font|keyword/i.test(key))
+                    .flatMap(([, value]) => Array.isArray(value) ? value.flat(Infinity) : [value]);
+                // Do not classify a sefer from its title or author's name: "Rashi" in a title
+                // does not prove the scan itself uses Rashi script.
+                const metadataText = [info.Subject, info.Keywords, ...metadataHints]
+                    .filter(value => typeof value === 'string').join(' ').toLowerCase();
+
+                const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(metadataText);
+                const explicitPointed = /pointed|vowelled|vocalized|nikud|ניקוד|מנוקד/.test(metadataText);
+                const fontHebrewCounts = new Map();
+                let sampleHebrew = 0;
+                let sampleMarks = 0;
+
+                // Inspect a few real PDF text runs. PDF.js exposes the actual embedded font
+                // objects here; this is stronger evidence than a filename or guessed book title.
+                const totalPages = Math.max(0, Number(pdfDoc.numPages) || 0);
+                // Sample across the document rather than only its opening pages: title pages and
+                // introductions can use typography that differs from the actual sefer text.
+                const sampleCount = Math.min(5, totalPages);
+                const samplePageNumbers = [...new Set(Array.from(
+                    { length: sampleCount },
+                    (_, index) => sampleCount <= 1
+                        ? 1
+                        : 1 + Math.round(index * (totalPages - 1) / (sampleCount - 1))
+                ))];
+                for (const pageNumber of samplePageNumbers) {
+                    const page = await pdfDoc.getPage(pageNumber);
+                    const content = await page.getTextContent();
+                    for (const item of content.items || []) {
+                        const value = String(item.str || '');
+                        const hebrewCount = (value.match(/[\u05D0-\u05EA]/g) || []).length;
+                        if (!hebrewCount) continue;
+                        sampleHebrew += hebrewCount;
+                        sampleMarks += (value.match(/[\u0591-\u05AF\u05B0-\u05BC\u05C7]/g) || []).length;
+
+                        let fontLabel = String(item.fontName || '');
+                        try {
+                            const font = item.fontName && page.commonObjs ? page.commonObjs.get(item.fontName) : null;
+                            fontLabel += ' ' + String(font?.name || '') + ' ' + String(font?.fontFamily || '') + ' ' + String(font?.loadedName || '');
+                        } catch (error) {
+                            // A font may not be available in the shared object cache yet.
+                        }
+                        const normalizedFont = fontLabel.replace(/^[^\s]+\s*/, '').toLowerCase();
+                        const previous = fontHebrewCounts.get(normalizedFont) || 0;
+                        fontHebrewCounts.set(normalizedFont, previous + hebrewCount);
+                    }
+                }
+
+                const fontNames = [...fontHebrewCounts.entries()]
+                    .filter(([, count]) => count >= 4)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([name]) => name)
+                    .filter(Boolean);
+                const fontText = fontNames.join(' ');
+                const rashiFont = /rashi|rashiscript|כתב.?רש/.test(fontText);
+                const otherHebrewFontCount = [...fontHebrewCounts.entries()]
+                    .filter(([name, count]) => count >= 8 && !/rashi|rashiscript|כתב.?רש/.test(name))
+                    .reduce((sum, [, count]) => sum + count, 0);
+
+                if (explicitRashi || rashiFont) {
+                    const mixedScript = rashiFont && otherHebrewFontCount >= 8;
+                    return {
+                        modelKey: mixedScript ? 'heb_combined' : 'heb_rashi',
+                        reason: explicitRashi
+                            ? 'PDF document metadata identifies Rashi script'
+                            : mixedScript
+                                ? 'Embedded PDF fonts identify both Rashi and standard Hebrew'
+                                : 'Embedded PDF font identifies Rashi script',
+                        confidence: 'high',
+                        fontNames
+                    };
+                }
+
+                const pointedRatio = sampleHebrew ? sampleMarks / sampleHebrew : 0;
+                if (explicitPointed || (sampleHebrew >= 40 && pointedRatio >= 0.035)) {
+                    return {
+                        modelKey: 'heocr_pointed',
+                        reason: explicitPointed ? 'PDF metadata identifies pointed Hebrew' : 'Embedded text contains substantial Hebrew vowel marks',
+                        confidence: explicitPointed ? 'high' : 'medium',
+                        fontNames
+                    };
+                }
+
+                return { ...fallback, fontNames };
+            } catch (error) {
+                console.info('Could not inspect PDF typography metadata; using the default Hebrew OCR model.', error);
+                return fallback;
+            }
+        }
+
         // =========================================================================
         // 4. PDF LOADING & RENDERING ENGINE
         // =========================================================================
-        async function loadPdfFromBytes(uint8Array, title, customId = null) {
+        async function loadPdfFromBytes(uint8Array, title, customId = null, options = {}) {
             try {
                 const safeCopy = new Uint8Array(uint8Array.byteLength);
                 safeCopy.set(uint8Array);
@@ -1522,23 +1727,40 @@
                 const id = customId || `sefer_${title.replace(/\s+/g, '_')}_${safeCopy.byteLength}`;
                 state.seferId = id;
                 state.seferTitle = title.replace(/\.pdf$/i, '');
+                if (options.forcePageMode) state.readingMode = 'pages';
 
                 const workerCopy = safeCopy.slice(0);
-                const loadingTask = pdfjsLib.getDocument({ data: workerCopy });
+                const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions, isEvalSupported: false });
                 state.pdfDoc = await loadingTask.promise;
                 state.totalPages = state.pdfDoc.numPages;
+                state.pdfOcrProfile = null;
+                state.pdfOcrProfilePromise = detectPdfTypographyProfile(state.pdfDoc);
+                const currentTextIndexFingerprint = state.pdfDoc.fingerprints?.[0] || null;
+                state.textIndexFingerprint = null;
+                state.textIndexVersion = 0;
 
                 const savedMeta = await loadSeferMetadata(id);
                 if (savedMeta) {
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
                     state.spreadMode = savedMeta.spreadMode || state.spreadMode;
+                    if (!options.forcePageMode && (savedMeta.readingMode === 'scroll' || savedMeta.readingMode === 'pages')) state.readingMode = savedMeta.readingMode;
                     state.isRTL = savedMeta.isRTL !== undefined ? savedMeta.isRTL : state.isRTL;
-                    state.zoom = savedMeta.zoom || 1.0;
+                    state.zoom = Math.min(6, Math.max(0.5, Number(savedMeta.zoom) || 1.0));
                     state.bookmarks = savedMeta.bookmarks || [];
                     state.haaros = savedMeta.haaros || [];
                     state.highlights = savedMeta.highlights || {};
                     state.dafStartOffset = savedMeta.dafStartOffset || 0;
                     state.trimMargins = Boolean(savedMeta.trimMargins);
+                    state.chapterIndex = savedMeta.chapterIndex || null;
+                    state.ocrModelOverride = savedMeta.ocrModelOverride || null;
+                    selectedOcrEngine = state.ocrModelOverride || savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    document.querySelectorAll('.ocr-engine-btn').forEach(button => {
+                        button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
+                    });
+                    if (currentTextIndexFingerprint && savedMeta.textIndexFingerprint === currentTextIndexFingerprint && savedMeta.textIndexVersion === 2) {
+                        state.textIndexFingerprint = currentTextIndexFingerprint;
+                        state.textIndexVersion = 2;
+                    }
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -1546,7 +1768,14 @@
                     state.highlights = {};
                     state.dafStartOffset = 0;
                     state.trimMargins = false;
+                    state.chapterIndex = null;
+                    state.ocrModelOverride = null;
+                    selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    document.querySelectorAll('.ocr-engine-btn').forEach(button => {
+                        button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
+                    });
                 }
+                state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
                 document.getElementById('btnReturnJump')?.classList.add('hidden');
 
@@ -1582,7 +1811,13 @@
                     els.leftSidebar.classList.add('collapsed');
                 }
 
-                await autoFitPageHeight();
+                if (savedMeta && Number.isFinite(Number(savedMeta.zoom)) && Number(savedMeta.zoom) > 0) {
+                    // A saved reading zoom is intentional; don't overwrite it with Fit Page on reopen.
+                    updateZoomControls();
+                    resetPanOffset();
+                } else {
+                    await autoFitPageHeight();
+                }
 
                 els.activeSeferTitle.textContent = state.seferTitle;
                 els.totalPagesLabel.textContent = state.totalPages;
@@ -1590,6 +1825,7 @@
 
                 updateDirectionUI();
                 updateSpreadUI();
+                updateReadingModeUI();
                 applyTrimMarginsUI();
                 applyPaperTone(state.paperTone);
                 await renderSpread();
@@ -1607,9 +1843,198 @@
 
         let pendingSpreadTurnDirection = undefined;
         const activePdfRenderTasks = { A: null, B: null };
+        let continuousPdfViewer = null;
+        let continuousPdfEventBus = null;
+        let continuousPdfDocument = null;
+        let continuousPageSaveTimer = null;
+
+        function initContinuousPdfViewer() {
+            if (continuousPdfViewer) return continuousPdfViewer;
+            if (!window.pdfjsViewer || !window.pdfjsViewer.PDFViewer || !window.pdfjsViewer.EventBus) {
+                throw new Error('The bundled PDF.js continuous viewer did not load.');
+            }
+            continuousPdfEventBus = new window.pdfjsViewer.EventBus();
+            const linkService = new window.pdfjsViewer.PDFLinkService({ eventBus: continuousPdfEventBus });
+            continuousPdfViewer = new window.pdfjsViewer.PDFViewer({
+                container: els.continuousScrollContainer,
+                viewer: els.continuousPdfViewer,
+                eventBus: continuousPdfEventBus,
+                linkService: linkService,
+                textLayerMode: 1,
+                scriptingManager: null,
+                removePageBorders: false,
+                maxCanvasPixels: 16 * 1024 * 1024
+            });
+            linkService.setViewer(continuousPdfViewer);
+
+            continuousPdfEventBus.on('pagesinit', () => {
+                if (state.readingMode !== 'scroll' || !state.pdfDoc) return;
+                continuousPdfViewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                continuousPdfViewer.currentPageNumber = state.currentPage;
+            });
+            continuousPdfEventBus.on('pagechanging', event => {
+                if (state.readingMode === 'scroll' && state.pdfDoc && Number.isFinite(event.pageNumber)) {
+                    updateCurrentPageChrome(event.pageNumber);
+                }
+            });
+            continuousPdfEventBus.on('pagerendered', event => {
+                if (state.readingMode === 'scroll' && state.pdfDoc) {
+                    requestAnimationFrame(() => renderContinuousPageLayers(event.pageNumber));
+                }
+            });
+            continuousPdfEventBus.on('textlayerrendered', event => {
+                if (state.readingMode !== 'scroll' || !continuousPdfViewer) return;
+                const pageView = continuousPdfViewer.getPageView(event.pageNumber - 1);
+                const pageDiv = pageView && pageView.div;
+                if (pageDiv && pageDiv.dataset.invalidEmbeddedText === 'true') {
+                    const textLayer = pageDiv.querySelector('.textLayer');
+                    if (textLayer) textLayer.style.display = 'none';
+                }
+            });
+            return continuousPdfViewer;
+        }
+
+        function updateCurrentPageChrome(pageNumber) {
+            const target = Math.min(state.totalPages, Math.max(1, Math.floor(pageNumber)));
+            state.currentPage = target;
+            els.pageNumberInput.value = target;
+            els.pageScrubber.value = target;
+            const dafText = pageToDafLabel(target);
+            els.dafBadgeHebrew.textContent = dafText;
+            els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
+            const progress = document.getElementById('readingProgressBar');
+            if (progress) progress.style.width = (state.totalPages > 1 ? Math.round(target / state.totalPages * 100) : 100) + '%';
+            const activeTab = state.openTabs.find(tab => tab.id === state.seferId);
+            if (activeTab) {
+                activeTab.currentPage = target;
+                renderOpenSeforimTabs();
+            }
+            renderHaarosList();
+            if (continuousPageSaveTimer) clearTimeout(continuousPageSaveTimer);
+            continuousPageSaveTimer = setTimeout(() => {
+                continuousPageSaveTimer = null;
+                saveSeferMetadata();
+            }, 450);
+        }
+
+        function renderContinuousPageLayers(pageNumber) {
+            if (!continuousPdfViewer) return;
+            const pageView = continuousPdfViewer.getPageView(pageNumber - 1);
+            const pageDiv = pageView && pageView.div;
+            const pdfCanvas = pageDiv && pageDiv.querySelector('canvas');
+            if (!pageDiv || !pdfCanvas || !pdfCanvas.width || !pdfCanvas.height) return;
+
+            // Keep PDF.js text selection only when the embedded text is real and usable.
+            if (!pageDiv.dataset.embeddedTextChecked && pageView.pdfPage) {
+                pageDiv.dataset.embeddedTextChecked = 'pending';
+                pageView.pdfPage.getTextContent().then(content => {
+                    const rawText = (content.items || []).map(item => item.str || '').join(' ');
+                    if (!isUsableEmbeddedPdfText(rawText)) {
+                        pageDiv.dataset.invalidEmbeddedText = 'true';
+                        const textLayer = pageDiv.querySelector('.textLayer');
+                        if (textLayer) textLayer.style.display = 'none';
+                    }
+                    pageDiv.dataset.embeddedTextChecked = 'true';
+                }).catch(() => { pageDiv.dataset.embeddedTextChecked = 'error'; });
+            }
+
+            pageDiv.classList.add('otzar-scroll-page');
+            pageDiv.classList.toggle('trim-margins', Boolean(state.trimMargins));
+            pageDiv.classList.remove('page-tint-sepia', 'page-tint-contrast', 'page-tint-dark');
+            if (state.paperTone === 'sepia') pageDiv.classList.add('page-tint-sepia');
+            else if (state.paperTone === 'contrast') pageDiv.classList.add('page-tint-contrast');
+            else if (state.paperTone === 'dark') pageDiv.classList.add('page-tint-dark');
+            pageDiv.style.position = 'relative';
+            let layers = pageDiv.querySelector('.otzar-scroll-annotation-layers');
+            if (!layers) {
+                layers = document.createElement('div');
+                layers.className = 'otzar-scroll-annotation-layers';
+                Object.assign(layers.style, { position: 'absolute', inset: '0', zIndex: '20', pointerEvents: 'none' });
+
+                const highlightCanvas = document.createElement('canvas');
+                highlightCanvas.className = 'otzar-scroll-highlight-layer';
+                const ocrCanvas = document.createElement('canvas');
+                ocrCanvas.className = 'otzar-scroll-ocr-layer';
+                const pinsLayer = document.createElement('div');
+                pinsLayer.className = 'otzar-scroll-pins-layer';
+                layers.append(highlightCanvas, ocrCanvas, pinsLayer);
+                pageDiv.appendChild(layers);
+
+                attachHighlighterEvents(highlightCanvas);
+                attachOcrSelectionEvents(ocrCanvas, null);
+                attachPinPlacementEvents(pageDiv, highlightCanvas);
+            }
+
+            const highlightCanvas = layers.querySelector('.otzar-scroll-highlight-layer');
+            const ocrCanvas = layers.querySelector('.otzar-scroll-ocr-layer');
+            const pinsLayer = layers.querySelector('.otzar-scroll-pins-layer');
+            for (const canvas of [highlightCanvas, ocrCanvas]) {
+                canvas.width = pdfCanvas.width;
+                canvas.height = pdfCanvas.height;
+                canvas.style.width = '100%';
+                canvas.style.height = '100%';
+                canvas.dataset.pageNumber = String(pageNumber);
+            }
+            drawHighlightsForSlot(pageNumber, highlightCanvas);
+            renderPinsForSlot(pageNumber, pinsLayer);
+            const highlightActive = state.activeTool === 'highlight';
+            highlightCanvas.style.pointerEvents = highlightActive ? 'auto' : 'none';
+            highlightCanvas.style.cursor = highlightActive ? 'crosshair' : 'default';
+            const ocrActive = state.activeTool === 'ocr';
+            ocrCanvas.style.pointerEvents = ocrActive ? 'auto' : 'none';
+            ocrCanvas.style.cursor = ocrActive ? 'crosshair' : 'default';
+            pageDiv.style.cursor = state.activeTool === 'note' ? 'copy' : 'default';
+        }
+
+        function updateReadingModeUI() {
+            let scrollMode = state.readingMode === 'scroll';
+            if (scrollMode && state.pdfDoc) {
+                try {
+                    const viewer = initContinuousPdfViewer();
+                    if (continuousPdfDocument !== state.pdfDoc) {
+                        viewer.setDocument(state.pdfDoc);
+                        continuousPdfDocument = state.pdfDoc;
+                    } else {
+                        viewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                        viewer.currentPageNumber = state.currentPage;
+                    }
+                } catch (error) {
+                    state.readingMode = 'pages';
+                    scrollMode = false;
+                    showToast('Continuous scrolling could not load. The normal page reader is still available.');
+                }
+            }
+            els.seferSpreadContainer.classList.toggle('hidden', scrollMode);
+            els.continuousScrollContainer.classList.toggle('hidden', !scrollMode);
+            els.btnToggleScroll.classList.toggle('active', scrollMode);
+            els.btnToggleScroll.setAttribute('aria-pressed', String(scrollMode));
+            els.chavrusaSplitPane.classList.toggle('hidden', scrollMode || !state.splitViewActive);
+            els.chavrusaSplitPane.classList.toggle('flex', !scrollMode && state.splitViewActive);
+            if (!scrollMode) {
+                if (continuousPdfViewer && continuousPdfDocument) {
+                    continuousPdfViewer.setDocument(null);
+                    continuousPdfDocument = null;
+                }
+                els.edgeFlipLeft.classList.remove('hidden');
+                els.edgeFlipRight.classList.remove('hidden');
+            } else {
+                els.edgeFlipLeft.classList.add('hidden');
+                els.edgeFlipRight.classList.add('hidden');
+            }
+        }
 
         async function renderSpread(turnDirection = null) {
             if (!state.pdfDoc) return;
+            if (state.readingMode === 'scroll') {
+                updateZoomControls();
+                if (continuousPdfViewer && continuousPdfDocument === state.pdfDoc) {
+                    continuousPdfViewer.currentScale = Math.max(0.5, state.zoom * 1.15);
+                    if (continuousPdfViewer.currentPageNumber !== state.currentPage) {
+                        continuousPdfViewer.currentPageNumber = state.currentPage;
+                    }
+                }
+                return;
+            }
             if (state.isRendering) {
                 pendingSpreadTurnDirection = turnDirection;
                 return;
@@ -1636,18 +2061,6 @@
                     progBar.style.float = state.isRTL ? 'right' : 'left';
                 }
 
-                const isBookmarkedA = state.bookmarks.some(b => b.page === pageA);
-                const isBookmarkedB = pageB ? state.bookmarks.some(b => b.page === pageB) : false;
-                const isSpreadBookmarked = isBookmarkedA || isBookmarkedB;
-                els.bookmarkIcon.className = isSpreadBookmarked
-                    ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
-                    : 'ph ph-bookmark-simple text-base';
-                if (els.silkRibbonA) {
-                    els.silkRibbonA.classList.toggle('active', isBookmarkedA);
-                }
-                if (els.silkRibbonB) {
-                    els.silkRibbonB.classList.toggle('active', isBookmarkedB);
-                }
 
                 els.seferSpreadContainer.style.flexDirection = (state.spreadMode === 2 && state.isRTL) ? 'row-reverse' : 'row';
 
@@ -1693,12 +2106,15 @@
 
             const page = await state.pdfDoc.getPage(pageNum);
             // High-DPI supersampling (minimum 2.5x) so small Rashi & Gemara print renders razor-sharp
-            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
             const baseScale = (isTwoPage ? 0.92 : 1.15) * state.zoom;
             const viewport = page.getViewport({ scale: baseScale });
 
             const cssWidth = Math.floor(viewport.width);
             const cssHeight = Math.floor(viewport.height);
+            const requestedDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
+            const pixelBudgetDpr = Math.sqrt((48 * 1024 * 1024) / Math.max(1, viewport.width * viewport.height));
+            const dimensionBudgetDpr = 16000 / Math.max(viewport.width, viewport.height);
+            const dpr = Math.max(1, Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr));
 
             slotEl.style.width = `${cssWidth}px`;
             slotEl.style.height = `${cssHeight}px`;
@@ -1764,6 +2180,7 @@
         // =========================================================================
         function stepForward() {
             if (!state.pdfDoc) return;
+            if (state.readingMode === 'scroll') { goToPage(state.currentPage + 1); return; }
             const step = state.spreadMode === 2 ? 2 : 1;
             if (state.currentPage + step <= state.totalPages) {
                 state.currentPage += step;
@@ -1778,6 +2195,7 @@
 
         function stepBackward() {
             if (!state.pdfDoc) return;
+            if (state.readingMode === 'scroll') { goToPage(state.currentPage - 1); return; }
             const step = state.spreadMode === 2 ? 2 : 1;
             if (state.currentPage - step >= 1) {
                 state.currentPage -= step;
@@ -1803,7 +2221,10 @@
         function goToPage(pageNum, recordJumpHistory = true) {
             if (!state.pdfDoc) return;
             const target = Math.min(Math.max(1, Math.floor(pageNum)), state.totalPages);
-            if (target === state.currentPage) return;
+            if (target === state.currentPage) {
+                if (state.readingMode === 'scroll' && continuousPdfViewer) continuousPdfViewer.currentPageNumber = target;
+                return;
+            }
 
             if (recordJumpHistory && Math.abs(target - state.currentPage) > 1) {
                 state.previousJumpPage = state.currentPage;
@@ -1818,6 +2239,11 @@
 
             const dir = target > state.currentPage ? (state.isRTL ? 'left' : 'right') : (state.isRTL ? 'right' : 'left');
             state.currentPage = target;
+            if (state.readingMode === 'scroll' && continuousPdfViewer) {
+                continuousPdfViewer.currentPageNumber = target;
+                saveSeferMetadata();
+                return;
+            }
             resetPanOffset();
             renderSpread(dir);
         }
@@ -1899,6 +2325,12 @@
 
         async function toggleChavrusaSplitView(forceState = null) {
             const nextState = forceState !== null ? forceState : !state.splitViewActive;
+            if (nextState && state.readingMode === 'scroll') {
+                state.readingMode = 'pages';
+                updateReadingModeUI();
+                savePreferences();
+                saveSeferMetadata();
+            }
             const splitPane = document.getElementById('chavrusaSplitPane');
             const splitBtn = document.getElementById('btnToggleSplitChavrusa');
             if (!splitPane) return;
@@ -1947,7 +2379,7 @@
             state.splitCurrentPage = tab.currentPage || 1;
 
             const workerCopy = tab.pdfBytes.slice(0);
-            state.splitPdfDoc = await pdfjsLib.getDocument({ data: workerCopy }).promise;
+            state.splitPdfDoc = await pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions, isEvalSupported: false }).promise;
             state.splitTotalPages = state.splitPdfDoc.numPages;
             await renderCompanionSplitPage();
         }
@@ -1960,12 +2392,15 @@
             if (!canvas || !sheet) return;
 
             const page = await state.splitPdfDoc.getPage(state.splitCurrentPage);
-            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
             const scale = 0.92 * state.zoom;
             const viewport = page.getViewport({ scale });
 
             const cssW = Math.floor(viewport.width);
             const cssH = Math.floor(viewport.height);
+            const requestedDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
+            const pixelBudgetDpr = Math.sqrt((48 * 1024 * 1024) / Math.max(1, viewport.width * viewport.height));
+            const dimensionBudgetDpr = 16000 / Math.max(viewport.width, viewport.height);
+            const dpr = Math.max(1, Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr));
             sheet.style.width = `${cssW}px`;
             sheet.style.height = `${cssH}px`;
             canvas.width = Math.floor(viewport.width * dpr);
@@ -2041,39 +2476,6 @@
             }
         }
 
-        function renderLexiconList(query = '') {
-            const listEl = document.getElementById('lexiconResultsList');
-            const countLbl = document.getElementById('lexiconCountLabel');
-            if (!listEl) return;
-            listEl.innerHTML = '';
-
-            const q = query.trim().toLowerCase();
-            const cleanQ = q.replace(/["״']/g, '');
-            const matches = TORAH_LEXICON.filter(item => {
-                if (!q) return true;
-                const tClean = item.term.replace(/["״']/g, '').toLowerCase();
-                return item.term.toLowerCase().includes(q) ||
-                       tClean.includes(cleanQ) ||
-                       item.expansion.toLowerCase().includes(q) ||
-                       item.meaning.toLowerCase().includes(q);
-            });
-
-            if (countLbl) countLbl.textContent = `${matches.length} terms`;
-
-            matches.forEach(item => {
-                const row = document.createElement('div');
-                row.className = 'p-2.5 rounded-lg bg-stone-50/80 hover:bg-stone-100 border border-stone-200/60 transition space-y-0.5';
-                row.innerHTML = `
-                    <div class="flex items-center justify-between gap-2" dir="rtl">
-                        <span class="hebrew-serif text-sm font-bold text-amber-900">${escapeHtml(item.term)}</span>
-                        <span class="hebrew-serif text-xs font-semibold text-stone-800">${escapeHtml(item.expansion)}</span>
-                    </div>
-                    <div class="text-[11px] text-stone-500">${escapeHtml(item.meaning)}</div>
-                `;
-                listEl.appendChild(row);
-            });
-        }
-
         // =========================================================================
         // 7. STUDY TOOLS: FREEHAND HIGHLIGHTER & MARGIN HA'AROS
         // =========================================================================
@@ -2107,6 +2509,17 @@
 
             const ocrCanvasA = document.getElementById('ocrCanvasA');
             const ocrCanvasB = document.getElementById('ocrCanvasB');
+            document.querySelectorAll('.otzar-scroll-ocr-layer').forEach(canvas => {
+                canvas.style.pointerEvents = tool === 'ocr' ? 'auto' : 'none';
+                canvas.style.cursor = tool === 'ocr' ? 'crosshair' : 'default';
+            });
+            document.querySelectorAll('.otzar-scroll-highlight-layer').forEach(canvas => {
+                canvas.style.pointerEvents = tool === 'highlight' ? 'auto' : 'none';
+                canvas.style.cursor = tool === 'highlight' ? 'crosshair' : 'default';
+            });
+            document.querySelectorAll('.otzar-scroll-page').forEach(page => {
+                page.style.cursor = tool === 'note' ? 'copy' : 'default';
+            });
             if (ocrCanvasA && ocrCanvasB) {
                 const ocrPointer = tool === 'ocr' ? 'auto' : 'none';
                 ocrCanvasA.style.pointerEvents = ocrPointer;
@@ -2120,63 +2533,69 @@
             els.pageSlotB.style.cursor = pinCursor;
         }
 
-        function attachHighlighterEvents(hlCanvas) {
-            let isDrawing = false;
-            let currentStroke = null;
+        let activeHighlightDrawing = null;
+        let highlightGlobalListenersAttached = false;
 
-            const getNormCoords = (e) => {
-                const rect = hlCanvas.getBoundingClientRect();
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        function attachHighlighterEvents(hlCanvas) {
+            const getNormCoords = (e, canvas) => {
+                const point = e.touches?.[0] || e.changedTouches?.[0] || e;
+                const rect = canvas.getBoundingClientRect();
                 return {
-                    x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
-                    y: Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)),
-                    shiftKey: e.shiftKey
+                    x: Math.min(1, Math.max(0, (point.clientX - rect.left) / Math.max(1, rect.width))),
+                    y: Math.min(1, Math.max(0, (point.clientY - rect.top) / Math.max(1, rect.height))),
+                    shiftKey: Boolean(e.shiftKey)
                 };
             };
 
             const startDraw = (e) => {
                 if (state.activeTool !== 'highlight') return;
                 e.preventDefault();
-                isDrawing = true;
-                const pt = getNormCoords(e);
-                currentStroke = {
-                    color: state.highlightColor,
-                    size: 0.022,
-                    points: [{ x: pt.x, y: pt.y }]
+                const pt = getNormCoords(e, hlCanvas);
+                activeHighlightDrawing = {
+                    canvas: hlCanvas,
+                    pageNum: parseInt(hlCanvas.dataset.pageNumber || state.currentPage, 10),
+                    currentStroke: {
+                        color: state.highlightColor,
+                        size: 0.022,
+                        points: [{ x: pt.x, y: pt.y }]
+                    }
                 };
             };
 
-            const moveDraw = (e) => {
-                if (!isDrawing || !currentStroke) return;
-                e.preventDefault();
-                const pt = getNormCoords(e);
-                if (pt.shiftKey && currentStroke.points.length > 0) {
-                    pt.y = currentStroke.points[0].y;
-                }
-                currentStroke.points.push({ x: pt.x, y: pt.y });
-                const pageNum = parseInt(hlCanvas.dataset.pageNumber || state.currentPage, 10);
-                drawHighlightsForSlot(pageNum, hlCanvas, currentStroke);
-            };
-
-            const endDraw = () => {
-                if (!isDrawing || !currentStroke) return;
-                isDrawing = false;
-                const pageNum = parseInt(hlCanvas.dataset.pageNumber || state.currentPage, 10);
-                state.lastHighlightedPage = pageNum;
-                if (!state.highlights[pageNum]) state.highlights[pageNum] = [];
-                state.highlights[pageNum].push(currentStroke);
-                currentStroke = null;
-                drawHighlightsForSlot(pageNum, hlCanvas);
-                saveSeferMetadata();
-            };
-
             hlCanvas.addEventListener('mousedown', startDraw);
-            hlCanvas.addEventListener('mousemove', moveDraw);
-            window.addEventListener('mouseup', endDraw);
             hlCanvas.addEventListener('touchstart', startDraw, { passive: false });
-            hlCanvas.addEventListener('touchmove', moveDraw, { passive: false });
-            window.addEventListener('touchend', endDraw);
+
+            if (!highlightGlobalListenersAttached) {
+                const moveDrawing = (e) => {
+                    const drawing = activeHighlightDrawing;
+                    if (!drawing || !drawing.currentStroke) return;
+                    if (e.cancelable) e.preventDefault();
+                    const pt = getNormCoords(e, drawing.canvas);
+                    if (pt.shiftKey && drawing.currentStroke.points.length > 0) {
+                        pt.y = drawing.currentStroke.points[0].y;
+                    }
+                    drawing.currentStroke.points.push({ x: pt.x, y: pt.y });
+                    drawHighlightsForSlot(drawing.pageNum, drawing.canvas, drawing.currentStroke);
+                };
+
+                const finishDrawing = () => {
+                    const drawing = activeHighlightDrawing;
+                    if (!drawing || !drawing.currentStroke) return;
+                    activeHighlightDrawing = null;
+                    state.lastHighlightedPage = drawing.pageNum;
+                    if (!state.highlights[drawing.pageNum]) state.highlights[drawing.pageNum] = [];
+                    state.highlights[drawing.pageNum].push(drawing.currentStroke);
+                    drawHighlightsForSlot(drawing.pageNum, drawing.canvas);
+                    saveSeferMetadata();
+                };
+
+                window.addEventListener('mousemove', moveDrawing);
+                window.addEventListener('touchmove', moveDrawing, { passive: false });
+                window.addEventListener('mouseup', finishDrawing);
+                window.addEventListener('touchend', finishDrawing);
+                window.addEventListener('touchcancel', finishDrawing);
+                highlightGlobalListenersAttached = true;
+            }
         }
 
         function drawHighlightsForSlot(pageNum, canvas, activeStroke = null) {
@@ -2372,58 +2791,113 @@
             });
         }
 
-        async function renderPdfOutline() {
+        async function renderPdfOutline(forceRebuild = false) {
             const outlineEl = document.getElementById('outlineList');
-            if (!outlineEl) return;
+            if (!outlineEl || !state.pdfDoc) return;
+            const fingerprint = state.pdfDoc.fingerprints?.[0] || null;
+            const saved = !forceRebuild && state.chapterIndex?.fingerprint === fingerprint
+                ? state.chapterIndex : null;
             outlineEl.innerHTML = '';
-            if (!state.pdfDoc) return;
+            const header = document.createElement('div');
+            header.className = 'sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-stone-100 px-2 py-2 flex items-center justify-between gap-2';
+            const status = document.createElement('span');
+            status.className = 'text-[10px] text-stone-400';
+            status.textContent = saved
+                ? (saved.source === 'pdf-outline' ? 'תוכן מקורי מה־PDF' : 'תוכן שזוהה אוטומטית')
+                : 'מכין תוכן עניינים…';
+            const rebuild = document.createElement('button');
+            rebuild.type = 'button';
+            rebuild.className = 'text-[10px] font-semibold text-amber-800 hover:text-amber-950 px-2 py-1 rounded hover:bg-amber-50';
+            rebuild.textContent = saved ? 'סרוק מחדש' : 'סרוק';
+            rebuild.addEventListener('click', () => renderPdfOutline(true));
+            header.append(status, rebuild);
+            const list = document.createElement('div');
+            list.className = 'p-2 space-y-0.5';
+            outlineEl.append(header, list);
 
-            try {
-                const outline = await state.pdfDoc.getOutline();
-                if (!outline || outline.length === 0) {
-                    outlineEl.innerHTML = `
-                        <div class="text-center py-8 px-3 text-xs text-stone-400">
-                            No embedded Table of Contents found in this PDF.
-                        </div>
-                    `;
+            const renderEntries = entries => {
+                list.innerHTML = '';
+                if (!entries?.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'text-center py-8 px-3 text-xs text-stone-400';
+                    empty.textContent = 'לא נמצאו כותרות ברורות. אפשר לנסות סריקה מחדש.';
+                    list.appendChild(empty);
                     return;
                 }
+                entries.forEach(entry => {
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full text-right p-2 rounded-lg hover:bg-stone-100 transition flex items-center justify-between gap-2 text-xs text-stone-700 hebrew-serif';
+                    row.style.paddingRight = `${Math.min((entry.depth || 0) * 12, 36) + 8}px`;
+                    row.dir = 'auto';
+                    const title = document.createElement('span');
+                    title.className = 'truncate font-medium';
+                    title.textContent = entry.title;
+                    const page = document.createElement('span');
+                    page.className = 'text-[10px] text-stone-400 shrink-0';
+                    page.textContent = String(entry.page);
+                    row.append(title, page);
+                    row.addEventListener('click', () => goToPage(entry.page));
+                    list.appendChild(row);
+                });
+            };
 
-                const appendItems = (items, depth = 0) => {
-                    items.forEach(item => {
-                        const row = document.createElement('div');
-                        row.className = 'p-2 rounded-lg hover:bg-stone-100 cursor-pointer transition flex items-center justify-between gap-2 text-xs text-stone-700 hebrew-serif';
-                        row.style.paddingRight = `${Math.min(depth * 12, 36) + 8}px`;
-                        row.dir = 'auto';
-                        row.innerHTML = `<span class="truncate font-medium">${escapeHtml(item.title)}</span><i class="ph ph-caret-left text-[10px] text-stone-400 shrink-0"></i>`;
-                        row.addEventListener('click', async () => {
-                            try {
-                                let dest = item.dest;
-                                if (typeof dest === 'string') {
-                                    dest = await state.pdfDoc.getDestination(dest);
-                                }
-                                if (Array.isArray(dest) && dest[0]) {
-                                    const pageIndex = await state.pdfDoc.getPageIndex(dest[0]);
-                                    goToPage(pageIndex + 1);
-                                }
-                            } catch (e) {}
-                        });
-                        outlineEl.appendChild(row);
-                        if (item.items && item.items.length > 0) {
-                            appendItems(item.items, depth + 1);
+            if (saved) {
+                renderEntries(saved.entries);
+                return;
+            }
+            if (!window.ChapterIndexer?.build) {
+                status.textContent = 'מנוע תוכן העניינים לא נטען';
+                return;
+            }
+            const targetPdfDoc = state.pdfDoc;
+            const targetSeferId = state.seferId;
+            let buildPromise = state.chapterIndexPromise;
+            if (!buildPromise) {
+                const existingPageRecords = await getPageIndexRecordsForSefer(targetSeferId);
+                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
+                buildPromise = state.chapterIndexPromise;
+                if (!buildPromise) {
+                    const ocrTexts = Object.fromEntries(existingPageRecords
+                        .filter(record => record.source === 'ocr' && record.text && record.documentFingerprint === fingerprint)
+                        .map(record => [record.pageNum, record.text]));
+                    buildPromise = window.ChapterIndexer.build(targetPdfDoc, {
+                        ocrTexts,
+                        onProgress: (done, total) => {
+                            if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
+                                status.textContent = `בודק עמודים ${done}/${total}…`;
+                            }
                         }
                     });
-                };
-
-                appendItems(outline, 0);
-            } catch (e) {
-                outlineEl.innerHTML = `<div class="text-center py-8 px-3 text-xs text-stone-400">No table of contents available.</div>`;
+                    state.chapterIndexPromise = buildPromise;
+                }
+            }
+            try {
+                const result = await buildPromise;
+                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
+                state.chapterIndex = { ...result, fingerprint, generatedAt: Date.now() };
+                await saveSeferMetadata();
+                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
+                status.textContent = result.source === 'pdf-outline'
+                    ? 'תוכן מקורי מה־PDF'
+                    : `זוהו ${result.entries.length} כותרות${result.ocrPages ? ` · נעזר ב־OCR קיים ב־${result.ocrPages} עמודים` : ''}${result.scannedPages ? ` · ${result.scannedPages} עמודים סרוקים ללא טקסט או OCR` : ''}`;
+                renderEntries(result.entries);
+            } catch (error) {
+                if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
+                    console.error('Chapter indexing failed:', error);
+                    status.textContent = 'לא ניתן היה לבנות תוכן עניינים';
+                }
+            } finally {
+                if (state.chapterIndexPromise === buildPromise) state.chapterIndexPromise = null;
             }
         }
 
         function applyTrimMarginsUI() {
             els.pageSlotA.classList.toggle('trim-margins', Boolean(state.trimMargins));
             els.pageSlotB.classList.toggle('trim-margins', Boolean(state.trimMargins));
+            document.querySelectorAll('#continuousPdfViewer .page').forEach(page => {
+                page.classList.toggle('trim-margins', Boolean(state.trimMargins));
+            });
             const btn = document.getElementById('btnTrimMargins');
             if (btn) {
                 btn.className = state.trimMargins
@@ -2486,7 +2960,8 @@
             });
         }
 
-        // Background Full-Text Sefer Indexer
+        // Background full-document indexer: prefer real, selectable PDF text.
+        // Scanned pages are recorded as empty instead of indexing corrupt hidden OCR layers.
         let currentIndexingJobId = 0;
 
         async function indexActiveSeferInBackground() {
@@ -2495,29 +2970,78 @@
             const targetSeferId = state.seferId;
             const targetSeferTitle = state.seferTitle;
             const targetPdfDoc = state.pdfDoc;
+            const maxToIndex = state.totalPages;
+            const targetFingerprint = targetPdfDoc.fingerprints?.[0] || null;
+            let pagesWithText = 0;
+            let saveFailed = false;
+
+            if (targetFingerprint && state.textIndexFingerprint === targetFingerprint && state.textIndexVersion === 2) {
+                const existingRecords = await getPageIndexRecordsForSefer(targetSeferId);
+                if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                const indexIsComplete = existingRecords.length === maxToIndex
+                    && existingRecords.every(record => record.indexVersion === 2 && record.documentFingerprint === targetFingerprint);
+                if (indexIsComplete) {
+                    pagesWithText = existingRecords.filter(record => record.source === 'pdf-text-layer' && record.text).length;
+                    els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
+                    els.indexProgressWrapper.classList.add('hidden');
+                    return;
+                }
+            }
+
+            const cleared = await clearPageIndexRecordsForSefer(targetSeferId, targetFingerprint);
+            if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+            if (!cleared) {
+                els.indexStatusLabel.textContent = 'Could not refresh the full-book search index.';
+                return;
+            }
 
             els.indexProgressWrapper.classList.remove('hidden');
-            const maxToIndex = Math.min(state.totalPages, 150);
-
             for (let p = 1; p <= maxToIndex; p++) {
                 if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                let pageText = '';
                 try {
                     const page = await targetPdfDoc.getPage(p);
                     const content = await page.getTextContent();
-                    const pageText = content.items.map(it => it.str).join(' ');
+                    const rawText = content.items.map(it => it.str || '').join(' ');
+                    if (isUsableEmbeddedPdfText(rawText)) {
+                        pageText = cleanHebrewSeforimText(rawText);
+                        pagesWithText++;
+                    }
+                    if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                    const saved = await savePageIndexRecord(
+                        targetSeferId,
+                        targetSeferTitle,
+                        p,
+                        pageText,
+                        pageText ? 'pdf-text-layer' : 'no-usable-text-layer',
+                        targetFingerprint
+                    );
+                    if (!saved) saveFailed = true;
+                } catch (error) {
+                    if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                    saveFailed = true;
+                    const saved = await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error', targetFingerprint);
+                    if (!saved) saveFailed = true;
+                }
 
-                    if (jobId !== currentIndexingJobId) return;
-                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, pageText);
-
-                    const pct = Math.round((p / maxToIndex) * 100);
-                    els.indexProgressBar.style.width = `${pct}%`;
-                    els.indexStatusLabel.textContent = `Indexing ${p}/${maxToIndex}...`;
-                } catch (e) {}
+                const pct = Math.round((p / maxToIndex) * 100);
+                els.indexProgressBar.style.width = pct + '%';
+                els.indexStatusLabel.textContent = 'Reading embedded text ' + p + '/' + maxToIndex + '...';
+                if (p % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
             }
 
-            if (jobId === currentIndexingJobId) {
-                els.indexStatusLabel.textContent = `Indexed (${maxToIndex} p.)`;
-                setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 1000);
+            if (jobId === currentIndexingJobId && state.seferId === targetSeferId) {
+                if (saveFailed) {
+                    state.textIndexFingerprint = null;
+                    state.textIndexVersion = 0;
+                    els.indexStatusLabel.textContent = 'Some pages could not be indexed. The app will retry on the next open.';
+                } else {
+                    state.textIndexFingerprint = targetFingerprint;
+                    state.textIndexVersion = 2;
+                    els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
+                }
+                await saveSeferMetadata();
+                setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 2600);
             }
         }
 
@@ -2527,31 +3051,56 @@
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
         let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
         let lastOcrSelectionRect = null;
         let lastOcrPageNumber = null;
 
+        const desktopTessdataPath = new URL('./desktop/vendor/tessdata/', location.href).href;
         const OPEN_SOURCE_OCR_MODELS = {
             heb_best: {
                 lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
+                gzip: !window.desktopAPI,
+                label: 'Standard Hebrew OCR'
+            },
+            heocr_literature: {
+                lang: 'heocr_literature',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-literature-measured/resolve/v1.0',
                 gzip: false,
-                label: 'Unquantized Classical Hebrew (tessdata_best)'
+                label: 'HeOCR Literature v1.0 — modern Hebrew book print'
+            },
+            heocr_phist: {
+                lang: 'phist_v2',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-p-hist-measured/resolve/v1.1',
+                gzip: false,
+                label: 'HeOCR P-hist v1.1 — historical Hebrew print'
+            },
+            heocr_pointed: {
+                lang: 'heocr_pointed',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://huggingface.co/HeOCR/heocr-pointed-measured/resolve/v1.0',
+                gzip: false,
+                label: 'HeOCR pointed v1.0 — vowelled Hebrew print'
             },
             heb_rivok: {
-                lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
-                directUrl: 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@main/heb_rivok.traineddata',
+                lang: 'heb_rivok',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@v2.0/tessdata',
                 gzip: false,
-                label: 'Rivok Classical Seforim Print (heb_rivok)'
+                label: 'Rivok 2.0 — old Hebrew print'
             },
             heb_rashi: {
-                lang: 'heb_rashi',
-                langPath: 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
+                lang: window.desktopAPI ? 'DictaRashi' : 'heb_rashi',
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
                 gzip: false,
-                label: 'Open-Source Rashi & Tosafos Script (heb_rashi)'
+                label: 'DictaRashi — Rashi & Tosafos script'
+            },
+            heb_combined: {
+                lang: window.desktopAPI ? ['heb', 'DictaRashi'] : ['heb', 'heb_rashi'],
+                langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
+                gzip: false,
+                label: 'Mixed Hebrew and Rashi'
             }
         };
 
@@ -2569,42 +3118,17 @@
                 }
             };
 
-            if (tesseractWorkers[modelKey]) {
-                return tesseractWorkers[modelKey];
-            }
-
-            if (modelKey === 'heb_rashi') {
-                try {
-                    const rashiWorker = await Tesseract.createWorker('heb_rashi', 1, {
-                        langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
-                        gzip: false,
-                        logger
-                    });
-                    tesseractWorkers[modelKey] = rashiWorker;
-                    return rashiWorker;
-                } catch (err) {
-                    console.warn('Could not fetch remote heb_rashi model, falling back to heb_best:', err);
-                }
-            }
-
-            if (modelKey === 'heb_combined') {
-                try {
-                    const comboWorker = await Tesseract.createWorker(['heb', 'heb_rashi'], 1, {
-                        langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
-                        gzip: false,
-                        logger
-                    });
-                    tesseractWorkers[modelKey] = comboWorker;
-                    return comboWorker;
-                } catch (err) {
-                    console.warn('Combo worker fallback to heb_best:', err);
-                }
-            }
+            if (tesseractWorkers[modelKey]) return tesseractWorkers[modelKey];
 
             const cfg = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
             const worker = await Tesseract.createWorker(cfg.lang, 1, {
                 langPath: cfg.langPath,
-                gzip: cfg.gzip,
+                gzip: window.desktopAPI ? false : cfg.gzip,
+                ...(window.desktopAPI ? {
+                    workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
+                    corePath: new URL('./node_modules/tesseract.js-core/', location.href).href,
+                    cacheMethod: 'write'
+                } : {}),
                 logger
             });
 
@@ -2614,17 +3138,9 @@
 
         function cleanHebrewSeforimText(rawText) {
             if (!rawText) return '';
-            let text = rawText;
+            const text = String(rawText);
 
-            const shouldClean = document.getElementById('chkCleanRosheiTeivos')?.checked ?? true;
-            if (shouldClean) {
-                text = text.replace(/([א-ת])(?:''|""|"|״)([א-ת])/g, '$1״$2');
-                text = text.replace(/([א-ת])'(?=\s|$|[.,:;])/g, '$1׳');
-                text = text.replace(/([א-ת])[|lI1]([א-ת])/g, '$1ו$2');
-                text = text.replace(/([א-ת])[ךםןףץ]([א-ת])/g, (m, a, b) => `${a}ו${b}`);
-                text = text.replace(/(?<=^|\s)[|lI](?=[א-ת])/g, 'ו');
-            }
-
+            // Preserve the recognized source text; only normalize whitespace.
             return text
                 .split('\n')
                 .map(line => line.replace(/\s+/g, ' ').trim())
@@ -2632,12 +3148,42 @@
                 .join('\n');
         }
 
+        function scoreHebrewOcrCandidate(text, confidence = 0) {
+            const value = String(text || '').trim();
+            if (!value) return 0;
+            const compact = value.replace(/\s/g, '');
+            const hebrew = (compact.match(/[\u05D0-\u05EA]/g) || []).length;
+            const marks = (compact.match(/[\u0591-\u05C7]/g) || []).length;
+            const hebrewRatio = (hebrew + marks) / Math.max(1, compact.length);
+            const words = value.split(/\s+/).filter(Boolean);
+            const plausibleWords = words.filter(word => /[\u05D0-\u05EA]/.test(word) && word.length <= 18).length;
+            const wordRatio = plausibleWords / Math.max(1, words.length);
+            const punctuationNoise = (compact.match(/[A-Za-z@#$%^*_+=<>~]/g) || []).length;
+            const noiseRatio = punctuationNoise / Math.max(1, compact.length);
+            return Math.max(0, Math.min(100, Number(confidence || 0) * 0.62 + hebrewRatio * 22 + wordRatio * 16 - noiseRatio * 35 + Math.min(4, words.length / 20)));
+        }
+
         function isValidHebrewTextLayer(str) {
-            if (!str || str.trim().length < 2) return false;
-            const hebrewMatches = str.match(/[\u0590-\u05FF]/g) || [];
-            const nonSpace = str.replace(/\s+/g, '');
-            if (hebrewMatches.length === 0) return false;
-            return (hebrewMatches.length / Math.max(1, nonSpace.length)) >= 0.35;
+            if (!str) return false;
+            const compact = String(str).replace(/\s+/g, '');
+            if (compact.length < 4) return false;
+            const hebrewMatches = compact.match(/[\u0590-\u05FF]/g) || [];
+            const replacementChars = (compact.match(/\uFFFD/g) || []).length;
+            return hebrewMatches.length >= 2
+                && (hebrewMatches.length / compact.length) >= 0.35
+                && (replacementChars / compact.length) < 0.01;
+        }
+
+        function isUsableEmbeddedPdfText(str) {
+            const value = String(str || '').trim();
+            const compact = value.replace(/\s+/g, '');
+            if (compact.length < 12) return false;
+            const words = value.split(/\s+/).filter(Boolean);
+            const letters = compact.match(/[A-Za-z\u0590-\u05FF]/g) || [];
+            const replacementChars = (compact.match(/\uFFFD/g) || []).length;
+            return words.length >= 3
+                && (letters.length / compact.length) >= 0.55
+                && (replacementChars / compact.length) < 0.01;
         }
 
         function reverseVisualHebrewLine(str) {
@@ -2647,43 +3193,56 @@
         }
 
         async function renderHighDpiPdfCrop(pageNumber, cropRect, fallbackCanvas, logicalCanvas) {
-            const targetScale = 3.2;
             const pad = 24;
+            let pageAtOne = null;
+            let targetScale = 300 / 72;
+            if (state.pdfDoc && pageNumber) {
+                try {
+                    pageAtOne = await state.pdfDoc.getPage(pageNumber);
+                    const baseViewport = pageAtOne.getViewport({ scale: 1 });
+                    const pagePixelsAtOne = baseViewport.width * baseViewport.height;
+                    const normW = (logicalCanvas && logicalCanvas.width) ? logicalCanvas.width : fallbackCanvas.width;
+                    const normH = (logicalCanvas && logicalCanvas.height) ? logicalCanvas.height : fallbackCanvas.height;
+                    const cropWidthRatio = cropRect ? Math.min(1, Math.max(0.01, cropRect.w / normW)) : 1;
+                    const cropHeightRatio = cropRect ? Math.min(1, Math.max(0.01, cropRect.h / normH)) : 1;
+                    const cropPixelsAtOne = pagePixelsAtOne * cropWidthRatio * cropHeightRatio;
+                    // Target 300 DPI when possible, but cap both full-page and large selections at 16 megapixels.
+                    targetScale = Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, cropPixelsAtOne)));
+                } catch (error) {
+                    console.warn('Could not inspect PDF page size for OCR:', error);
+                }
+            }
 
             if (state.pdfDoc && pageNumber) {
                 try {
-                    const page = await state.pdfDoc.getPage(pageNumber);
+                    const page = pageAtOne || await state.pdfDoc.getPage(pageNumber);
                     const hiViewport = page.getViewport({ scale: targetScale });
 
                     const normW = (logicalCanvas && logicalCanvas.width) ? logicalCanvas.width : fallbackCanvas.width;
                     const normH = (logicalCanvas && logicalCanvas.height) ? logicalCanvas.height : fallbackCanvas.height;
-
                     const normX = cropRect ? (cropRect.x / normW) : 0;
                     const normY = cropRect ? (cropRect.y / normH) : 0;
                     const normCropW = cropRect ? (cropRect.w / normW) : 1;
                     const normCropH = cropRect ? (cropRect.h / normH) : 1;
-
                     const sx = Math.max(0, Math.floor(normX * hiViewport.width));
                     const sy = Math.max(0, Math.floor(normY * hiViewport.height));
-                    const sw = Math.max(40, Math.floor(normCropW * hiViewport.width));
-                    const sh = Math.max(40, Math.floor(normCropH * hiViewport.height));
+                    const sw = Math.max(40, Math.min(Math.floor(hiViewport.width) - sx, Math.floor(normCropW * hiViewport.width)));
+                    const sh = Math.max(40, Math.min(Math.floor(hiViewport.height) - sy, Math.floor(normCropH * hiViewport.height)));
 
-                    const fullHiCanvas = document.createElement('canvas');
-                    fullHiCanvas.width = Math.floor(hiViewport.width);
-                    fullHiCanvas.height = Math.floor(hiViewport.height);
-                    const fullCtx = fullHiCanvas.getContext('2d');
-                    fullCtx.fillStyle = '#ffffff';
-                    fullCtx.fillRect(0, 0, fullHiCanvas.width, fullHiCanvas.height);
-
-                    await page.render({ canvasContext: fullCtx, viewport: hiViewport }).promise;
-
+                    // Render directly into the crop-sized canvas. A small selection still gets 300 DPI
+                    // without allocating a full-page 300-DPI bitmap first.
                     const outCanvas = document.createElement('canvas');
                     outCanvas.width = sw + pad * 2;
                     outCanvas.height = sh + pad * 2;
                     const outCtx = outCanvas.getContext('2d');
                     outCtx.fillStyle = '#ffffff';
                     outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
-                    outCtx.drawImage(fullHiCanvas, sx, sy, sw, sh, pad, pad, sw, sh);
+                    const cropViewport = page.getViewport({
+                        scale: targetScale,
+                        offsetX: pad - sx,
+                        offsetY: pad - sy
+                    });
+                    await page.render({ canvasContext: outCtx, viewport: cropViewport }).promise;
                     return outCanvas;
                 } catch (e) {
                     console.warn('High-DPI direct PDF render fallback:', e);
@@ -2882,6 +3441,140 @@
             return outCanvas;
         }
 
+        // Conservative two-column detector inspired by the layout-first PDF+OCR workflow.
+        function hasReliableTwoColumnComponents(gray, width, height, threshold, gutterX) {
+            const total = width * height;
+            const visited = new Uint8Array(total);
+            const stack = new Int32Array(total);
+            const componentHeights = [];
+            let leftComponents = 0, rightComponents = 0;
+            let minTextY = height, maxTextY = 0;
+
+            for (let start = 0; start < total; start++) {
+                if (visited[start] || gray[start] >= threshold) continue;
+                let stackSize = 0;
+                stack[stackSize++] = start;
+                visited[start] = 1;
+                let minX = width, maxX = 0, minY = height, maxY = 0, pixels = 0;
+
+                while (stackSize > 0) {
+                    const index = stack[--stackSize];
+                    const x = index % width;
+                    const y = (index - x) / width;
+                    pixels++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const yy = y + dy;
+                        if (yy < 0 || yy >= height) continue;
+                        for (let dx = -1; dx <= 1; dx++) {
+                            if (dx === 0 && dy === 0) continue;
+                            const xx = x + dx;
+                            if (xx < 0 || xx >= width) continue;
+                            const next = yy * width + xx;
+                            if (!visited[next] && gray[next] < threshold) {
+                                visited[next] = 1;
+                                stack[stackSize++] = next;
+                            }
+                        }
+                    }
+                }
+
+                const componentWidth = maxX - minX + 1;
+                const componentHeight = maxY - minY + 1;
+                const longRule = (componentHeight > height * 0.25 && componentWidth <= Math.max(6, width * 0.01))
+                    || componentHeight > height * 0.6;
+                const speck = componentWidth * componentHeight <= 4 && pixels <= 2;
+                const largeBlob = pixels > total * 0.001;
+                if (longRule || speck || largeBlob || componentHeight < 3) continue;
+
+                componentHeights.push(componentHeight);
+                if ((minX + maxX) / 2 < gutterX) leftComponents++;
+                else rightComponents++;
+                minTextY = Math.min(minTextY, minY);
+                maxTextY = Math.max(maxTextY, maxY);
+            }
+
+            if (leftComponents < 20 || rightComponents < 20 || componentHeights.length < 40) return false;
+            componentHeights.sort((a, b) => a - b);
+            const middle = Math.floor(componentHeights.length / 2);
+            const medianHeight = componentHeights.length % 2
+                ? componentHeights[middle]
+                : (componentHeights[middle - 1] + componentHeights[middle]) / 2;
+            return medianHeight > 0 && (maxTextY - minTextY + 1) >= medianHeight * 12;
+        }
+
+        function detectHebrewOcrColumns(source) {
+            if (!source || source.width < 700 || source.height < 700) return null;
+            const scale = Math.min(1, 1400 / Math.max(source.width, source.height));
+            const width = Math.max(1, Math.round(source.width * scale));
+            const height = Math.max(1, Math.round(source.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = width; canvas.height = height;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(source, 0, 0, width, height);
+            const pixels = ctx.getImageData(0, 0, width, height).data;
+            const histogram = new Uint32Array(256), gray = new Uint8Array(width * height);
+            for (let i = 0, p = 0; i < pixels.length; i += 4, p++) {
+                const v = Math.round(0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]);
+                gray[p] = v; histogram[v]++;
+            }
+            let count = 0, background = 255;
+            for (let v = 0; v < 256; v++) { count += histogram[v]; if (count >= gray.length * 0.9) { background = v; break; } }
+            const threshold = Math.min(175, Math.max(95, Math.round(background * 0.72)));
+            const ink = new Float64Array(width), activeRows = new Uint8Array(height);
+            for (let y = 0; y < height; y++) {
+                const offset = y * width;
+                for (let x = 0; x < width; x++) if (gray[offset + x] < threshold) { ink[x]++; activeRows[y] = 1; }
+            }
+            let active = 0;
+            for (let y = 0; y < height; y++) active += activeRows[y];
+            if (active < height * 0.12) return null;
+            const smooth = new Float64Array(width);
+            for (let x = 0; x < width; x++) {
+                let total = 0, n = 0;
+                for (let k = Math.max(0, x - 3); k <= Math.min(width - 1, x + 3); k++) { total += ink[k]; n++; }
+                smooth[x] = total / n / Math.max(1, active);
+            }
+            const lo = Math.floor(width * 0.28), hi = Math.ceil(width * 0.72);
+            let min = Infinity, cut = -1;
+            for (let x = lo; x < hi; x++) if (smooth[x] < min) { min = smooth[x]; cut = x; }
+            if (cut < 0 || !hasReliableTwoColumnComponents(gray, width, height, threshold, cut)) return null;
+            const sample = Array.from(smooth.slice(lo, hi)).sort((a, b) => a - b);
+            const typical = sample[Math.floor(sample.length * 0.55)] || 0;
+            if (typical <= 0 || min > typical * 0.18) return null;
+            let left = cut, right = cut + 1;
+            while (left > lo && smooth[left - 1] <= typical * 0.24) left--;
+            while (right < hi && smooth[right] <= typical * 0.24) right++;
+            if (right - left < Math.max(3, Math.round(width * 0.006))) return null;
+            const sideInk = (a, b) => {
+                let sum = 0;
+                for (let x = a; x < b; x++) sum += smooth[x];
+                return sum / Math.max(1, b - a);
+            };
+            if (sideInk(Math.floor(width * 0.05), left) < typical * 0.42 ||
+                sideInk(right, Math.ceil(width * 0.95)) < typical * 0.42) return null;
+            const x = Math.round(((left + right) / 2) / scale);
+            if (x < source.width * 0.32 || x > source.width * 0.68) return null;
+            const margin = Math.round(source.width * 0.012);
+            return [
+                { x: x, y: 0, w: source.width - x - margin, h: source.height, label: 'right column' },
+                { x: 0, y: 0, w: x - margin, h: source.height, label: 'left column' }
+            ];
+        }
+
+        function cropOcrCanvas(source, rect) {
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.floor(rect.w));
+            canvas.height = Math.max(1, Math.floor(rect.h));
+            canvas.getContext('2d').drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, canvas.width, canvas.height);
+            return canvas;
+        }
+
         async function runHebrewOcrOnCanvasRegion(sourcePdfCanvas, cropRect = null, pageNumber = null, logicalCanvas = null) {
             lastOcrSourceCanvas = sourcePdfCanvas;
             lastOcrLogicalCanvas = logicalCanvas || lastOcrLogicalCanvas || document.getElementById('ocrCanvasA');
@@ -2904,10 +3597,8 @@
 
             try {
                 const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
-                const processedCanvas = preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
-
                 if (previewBox && previewImg) {
-                    previewImg.src = processedCanvas.toDataURL('image/png');
+                    previewImg.src = hiDpiRawCanvas.toDataURL('image/png');
                     previewBox.classList.remove('hidden');
                 }
 
@@ -2921,7 +3612,10 @@
                         normW,
                         normH
                     );
-                    if (isValidHebrewTextLayer(embeddedText)) {
+                    const embeddedTextIsValid = cropRect
+                        ? isValidHebrewTextLayer(embeddedText)
+                        : (isValidHebrewTextLayer(embeddedText) && isUsableEmbeddedPdfText(embeddedText));
+                    if (embeddedTextIsValid) {
                         progressBar.style.width = '100%';
                         statusSub.textContent = 'Extracted directly from PDF text layer (100% Exact)';
                         ocrTextarea.value = embeddedText;
@@ -2929,64 +3623,112 @@
                         return embeddedText;
                     }
 
-                    statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
-                    const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
-                    if (winNativeText && winNativeText.length >= 2) {
-                        const cleanedWin = cleanHebrewSeforimText(winNativeText);
-                        progressBar.style.width = '100%';
-                        statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
-                        ocrTextarea.value = cleanedWin;
-                        setTimeout(() => progressWrap.classList.add('hidden'), 350);
-                        return cleanedWin;
+                    if (!window.desktopAPI) {
+                        statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
+                        const winNativeText = await tryWindowsNativeMediaOcr(hiDpiRawCanvas);
+                        if (winNativeText && winNativeText.length >= 2) {
+                            const cleanedWin = cleanHebrewSeforimText(winNativeText);
+                            progressBar.style.width = '100%';
+                            statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
+                            ocrTextarea.value = cleanedWin;
+                            setTimeout(() => progressWrap.classList.add('hidden'), 350);
+                            return cleanedWin;
+                        }
                     }
                 }
 
-                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? 'heb_best' : selectedOcrEngine;
-                const modelMeta = OPEN_SOURCE_OCR_MODELS[modelToLoad] || OPEN_SOURCE_OCR_MODELS.heb_best;
-                statusSub.textContent = `Running ${modelMeta.label} at 300 DPI...`;
+                const isHybrid = selectedOcrEngine === 'otzaria_hybrid';
+                let detectedTypography = state.pdfOcrProfile;
+                if (isHybrid && state.pdfOcrProfilePromise) {
+                    statusSub.textContent = 'Checking embedded PDF font and document metadata...';
+                    detectedTypography = await state.pdfOcrProfilePromise;
+                    state.pdfOcrProfile = detectedTypography;
+                }
+                const primaryModel = isHybrid
+                    ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_literature' : 'heb_best'))
+                    : selectedOcrEngine;
+                const runModel = async (modelKey, inputCanvas, pageSegMode) => {
+                    const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
+                    statusSub.textContent = 'Running ' + meta.label + ' — high-resolution scan...';
+                    const worker = await getOrCreateSeforimTesseractWorker(modelKey);
+                    await worker.setParameters({
+                        tessedit_pageseg_mode: pageSegMode || (cropRect ? '6' : '3'),
+                        preserve_interword_spaces: '1',
+                        user_defined_dpi: '300'
+                    });
+                    const result = await worker.recognize(inputCanvas);
+                    const text = cleanHebrewSeforimText(result.data.text || '');
+                    return { modelKey, meta, data: result.data, text, score: scoreHebrewOcrCandidate(text, result.data.confidence) };
+                };
 
-                const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
-                await worker.setParameters({
-                    tessedit_pageseg_mode: '6',
-                    preserve_interword_spaces: '1'
-                });
+                const runPageModel = async (modelKey, inputCanvas) => {
+                    const regions = cropRect ? null : detectHebrewOcrColumns(hiDpiRawCanvas);
+                    if (!regions) return runModel(modelKey, inputCanvas, cropRect ? '6' : '3');
+                    const parts = [];
+                    for (let i = 0; i < regions.length; i++) {
+                        const part = await runModel(modelKey, cropOcrCanvas(inputCanvas, regions[i]), '6');
+                        parts.push(part);
+                        progressBar.style.width = Math.round(((i + 1) / regions.length) * 75) + '%';
+                        statusSub.textContent = 'Reading ' + regions[i].label + ' (' + (i + 1) + '/' + regions.length + ')...';
+                    }
+                    const text = parts.map(part => part.text).filter(Boolean).join('\n\n');
+                    const totalChars = parts.reduce((sum, part) => sum + part.text.length, 0);
+                    const confidence = totalChars
+                        ? parts.reduce((sum, part) => sum + (Number(part.data.confidence) || 0) * part.text.length, 0) / totalChars
+                        : 0;
+                    return {
+                        modelKey,
+                        meta: parts[0]?.meta || OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best,
+                        data: { confidence },
+                        text,
+                        score: scoreHebrewOcrCandidate(text, confidence),
+                        splitColumns: true
+                    };
+                };
 
-                const { data } = await worker.recognize(processedCanvas);
-                const cleaned = cleanHebrewSeforimText(data.text || '');
+                const primaryInput = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(primaryModel)
+                    ? hiDpiRawCanvas
+                    : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
+                if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
+                let best = await runPageModel(primaryModel, primaryInput);
+
+                // A book's profile selects one OCR model. Keep it for every page; low confidence is reported, never used to switch engines.
 
                 progressBar.style.width = '100%';
-                const conf = data.confidence ? ` (${Math.round(data.confidence)}% conf)` : '';
-                statusSub.textContent = `Completed — ${modelMeta.label}${conf}`;
-                ocrTextarea.value = cleaned || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף פילטר.';
+                const conf = Number.isFinite(best.data.confidence) ? ` (${Math.round(best.data.confidence)}% engine confidence)` : '';
+                const qualityNote = best.score < 62
+                    ? ' — low-confidence scan; try a tighter crop or another model'
+                    : best.score < 78 ? ' — review the result carefully' : '';
+                statusSub.textContent = `Completed — ${best.meta.label}${best.splitColumns ? ' (two columns, right then left)' : ''}${conf}${qualityNote}`;
+                ocrTextarea.value = best.text || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף מנוע.';
                 setTimeout(() => progressWrap.classList.add('hidden'), 500);
-                return cleaned;
+                return best.text;
             } catch (err) {
                 console.error('OCR Error:', err);
-                statusSub.textContent = 'OCR failed — check connection or load local .traineddata';
-                ocrTextarea.value = 'שגיאה בטעינת מנוע ה-OCR. ודא חיבור לאינטרנט בטעינה הראשונה או טען קובץ .traineddata מקומי.';
+                statusSub.textContent = window.desktopAPI ? 'Offline OCR failed — check the bundled model files' : 'OCR failed — check connection or load local .traineddata';
+                ocrTextarea.value = window.desktopAPI ? 'שגיאה בטעינת מנוע OCR הכלול באפליקציה. נסה לבחור מנוע OCR אחר.' : 'שגיאה בטעינת מנוע ה-OCR. בדוק את החיבור או טען קובץ .traineddata מקומי.';
                 progressWrap.classList.add('hidden');
                 return '';
             }
         }
 
-        function attachOcrSelectionEvents(ocrCanvas, pdfCanvas) {
-            let isSelecting = false;
-            let startPt = null;
-            let currentRect = null;
+        let activeOcrSelection = null;
+        let ocrSelectionGlobalListenersAttached = false;
 
-            const getCanvasPt = (e) => {
-                const rect = ocrCanvas.getBoundingClientRect();
-                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        function attachOcrSelectionEvents(ocrCanvas, pdfCanvas) {
+            const getCanvasPt = (e, canvas) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.clientX;
+                const clientY = e.clientY;
                 return {
-                    x: ((clientX - rect.left) / rect.width) * ocrCanvas.width,
-                    y: ((clientY - rect.top) / rect.height) * ocrCanvas.height
+                    x: Math.max(0, Math.min(canvas.width, ((clientX - rect.left) / Math.max(1, rect.width)) * canvas.width)),
+                    y: Math.max(0, Math.min(canvas.height, ((clientY - rect.top) / Math.max(1, rect.height)) * canvas.height))
                 };
             };
 
-            const drawSelectionBox = (rect) => {
-                const ctx = ocrCanvas.getContext('2d');
-                ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+            const drawSelectionBox = (selection, rect) => {
+                const ctx = selection.ocrCanvas.getContext('2d');
+                ctx.clearRect(0, 0, selection.ocrCanvas.width, selection.ocrCanvas.height);
                 if (!rect) return;
                 ctx.save();
                 ctx.fillStyle = 'rgba(180, 83, 9, 0.12)';
@@ -3001,38 +3743,53 @@
             ocrCanvas.addEventListener('mousedown', (e) => {
                 if (state.activeTool !== 'ocr') return;
                 e.preventDefault();
-                isSelecting = true;
-                startPt = getCanvasPt(e);
-                currentRect = null;
-            });
-
-            ocrCanvas.addEventListener('mousemove', (e) => {
-                if (!isSelecting || !startPt) return;
-                const pt = getCanvasPt(e);
-                currentRect = {
-                    x: Math.min(startPt.x, pt.x),
-                    y: Math.min(startPt.y, pt.y),
-                    w: Math.abs(pt.x - startPt.x),
-                    h: Math.abs(pt.y - startPt.y)
+                activeOcrSelection = {
+                    ocrCanvas,
+                    pdfCanvas,
+                    startPt: getCanvasPt(e, ocrCanvas),
+                    currentRect: null
                 };
-                drawSelectionBox(currentRect);
             });
 
-            window.addEventListener('mouseup', async () => {
-                if (!isSelecting) return;
-                isSelecting = false;
-                const ctx = ocrCanvas.getContext('2d');
-                ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+            // One global mouse listener pair serves every page. Do not attach a window
+            // listener per virtualized PDF page or scrolling through a long sefer leaks listeners.
+            if (!ocrSelectionGlobalListenersAttached) {
+                window.addEventListener('mousemove', (e) => {
+                    const selection = activeOcrSelection;
+                    if (!selection || !selection.startPt) return;
+                    const pt = getCanvasPt(e, selection.ocrCanvas);
+                    selection.currentRect = {
+                        x: Math.min(selection.startPt.x, pt.x),
+                        y: Math.min(selection.startPt.y, pt.y),
+                        w: Math.abs(pt.x - selection.startPt.x),
+                        h: Math.abs(pt.y - selection.startPt.y)
+                    };
+                    drawSelectionBox(selection, selection.currentRect);
+                });
 
-                const slotPage = parseInt(ocrCanvas.dataset.pageNumber || state.currentPage, 10);
-                if (currentRect && currentRect.w > 12 && currentRect.h > 12) {
-                    await runHebrewOcrOnCanvasRegion(pdfCanvas, currentRect, slotPage, ocrCanvas);
-                } else if (startPt) {
-                    await runHebrewOcrOnCanvasRegion(pdfCanvas, null, slotPage, ocrCanvas);
-                }
-                startPt = null;
-                currentRect = null;
-            });
+                window.addEventListener('mouseup', async () => {
+                    const selection = activeOcrSelection;
+                    if (!selection) return;
+                    activeOcrSelection = null;
+                    const ocrCanvas = selection.ocrCanvas;
+                    const ctx = ocrCanvas.getContext('2d');
+                    ctx.clearRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+
+                    const slotPage = parseInt(ocrCanvas.dataset.pageNumber || state.currentPage, 10);
+                    const pageView = !selection.pdfCanvas && continuousPdfViewer
+                        ? continuousPdfViewer.getPageView(slotPage - 1)
+                        : null;
+                    const sourceCanvas = selection.pdfCanvas || (pageView && pageView.div && pageView.div.querySelector('canvas'));
+                    if (!sourceCanvas) return;
+
+                    if (selection.currentRect && selection.currentRect.w > 12 && selection.currentRect.h > 12) {
+                        await runHebrewOcrOnCanvasRegion(sourceCanvas, selection.currentRect, slotPage, ocrCanvas);
+                    } else if (selection.startPt) {
+                        await runHebrewOcrOnCanvasRegion(sourceCanvas, null, slotPage, ocrCanvas);
+                    }
+                });
+                ocrSelectionGlobalListenersAttached = true;
+            }
         }
 
         // =========================================================================
@@ -3044,13 +3801,13 @@
             if (!state.pdfDoc) return;
             try {
                 const page = await state.pdfDoc.getPage(state.currentPage);
-                const baseScale = state.spreadMode === 2 ? 0.85 : 1.05;
+                const baseScale = state.readingMode === 'scroll' ? 1.15 : (state.spreadMode === 2 ? 0.85 : 1.05);
                 const unscaledViewport = page.getViewport({ scale: baseScale });
                 const availableHeight = Math.max(400, els.bookViewport.clientHeight - 48);
                 const idealZoom = availableHeight / unscaledViewport.height;
                 state.zoom = Math.min(2.2, Math.max(0.65, Math.round(idealZoom * 100) / 100));
                 resetPanOffset();
-                els.zoomPercentLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+                updateZoomControls();
             } catch (e) {}
         }
 
@@ -3058,13 +3815,19 @@
             if (!state.pdfDoc) return;
             try {
                 const page = await state.pdfDoc.getPage(state.currentPage);
-                const baseScale = state.spreadMode === 2 ? 0.85 : 1.05;
+                const baseScale = state.readingMode === 'scroll' ? 1.15 : (state.spreadMode === 2 ? 0.85 : 1.05);
                 const unscaledViewport = page.getViewport({ scale: baseScale });
-                const spreadFactor = state.spreadMode === 2 ? 2.04 : 1.0;
+                const spreadFactor = state.readingMode === 'scroll' ? 1.0 : (state.spreadMode === 2 ? 2.04 : 1.0);
                 const availableWidth = Math.max(360, els.bookViewport.clientWidth - 64);
                 const idealZoom = availableWidth / (unscaledViewport.width * spreadFactor);
                 setZoom(idealZoom);
             } catch (e) {}
+        }
+
+        function updateZoomControls(value = state.zoom) {
+            const percent = Math.round(value * 100);
+            if (els.zoomPercentLabel) els.zoomPercentLabel.textContent = `${percent}%`;
+            if (els.zoomSlider) els.zoomSlider.value = String(Math.min(600, Math.max(50, percent)));
         }
 
         function updateSpreadTransform(previewScale = 1) {
@@ -3078,18 +3841,18 @@
         }
 
         function setZoom(newZoom, immediateRender = true) {
-            const clamped = Math.min(3.5, Math.max(0.5, Math.round(newZoom * 100) / 100));
+            const clamped = Math.min(6, Math.max(0.5, Math.round(newZoom * 100) / 100));
             if (clamped === state.zoom && immediateRender) return;
             state.zoom = clamped;
             if (state.zoom <= 1.02) {
                 state.panX = 0;
                 state.panY = 0;
             }
-            els.zoomPercentLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+            updateZoomControls();
             if (immediateRender) {
                 updateSpreadTransform(1);
                 renderSpread();
-                if (state.splitViewActive) {
+                if (state.splitViewActive && state.readingMode !== 'scroll') {
                     renderCompanionSplitPage();
                 }
             }
@@ -3097,19 +3860,19 @@
 
         function schedulePinchSettleRender(targetZoom) {
             const ratio = targetZoom / state.zoom;
-            els.zoomPercentLabel.textContent = `${Math.round(targetZoom * 100)}%`;
+            updateZoomControls(targetZoom);
             updateSpreadTransform(ratio);
 
             if (pinchSettleTimer) clearTimeout(pinchSettleTimer);
             pinchSettleTimer = setTimeout(() => {
-                state.zoom = Math.min(3.5, Math.max(0.5, Math.round(targetZoom * 100) / 100));
+                state.zoom = Math.min(6, Math.max(0.5, Math.round(targetZoom * 100) / 100));
                 if (state.zoom <= 1.02) {
                     state.panX = 0;
                     state.panY = 0;
                 }
                 updateSpreadTransform(1);
                 renderSpread();
-                if (state.splitViewActive) {
+                if (state.splitViewActive && state.readingMode !== 'scroll') {
                     renderCompanionSplitPage();
                 }
             }, 140);
@@ -3126,7 +3889,7 @@
                     e.stopPropagation();
                     if (pendingPinchZoom === null) pendingPinchZoom = state.zoom;
                     const zoomFactor = Math.exp(-e.deltaY * 0.008);
-                    pendingPinchZoom = Math.min(3.5, Math.max(0.5, pendingPinchZoom * zoomFactor));
+                    pendingPinchZoom = Math.min(6, Math.max(0.5, pendingPinchZoom * zoomFactor));
                     schedulePinchSettleRender(pendingPinchZoom);
                     if (resetPinchTimer) clearTimeout(resetPinchTimer);
                     resetPinchTimer = setTimeout(() => { pendingPinchZoom = null; }, 180);
@@ -3165,7 +3928,7 @@
                     }
                     const dist = getTouchDist(e.touches);
                     const scaleFactor = dist / initialPinchDist;
-                    const targetZoom = Math.min(3.5, Math.max(0.5, startTouchZoom * scaleFactor));
+                    const targetZoom = Math.min(6, Math.max(0.5, startTouchZoom * scaleFactor));
                     schedulePinchSettleRender(targetZoom);
                 }
             };
@@ -3184,8 +3947,8 @@
             let panStartY = 0;
 
             els.bookViewport.addEventListener('mousedown', (e) => {
-                if (!state.pdfDoc || state.activeTool !== 'read' || state.zoom <= 1.02) return;
-                if (e.target.closest('.haarah-pin') || e.target.closest('.bookmark-ribbon')) return;
+                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || state.zoom <= 1.02) return;
+                if (e.target.closest('.haarah-pin')) return;
                 state.isPanning = true;
                 panStartX = e.clientX - state.panX;
                 panStartY = e.clientY - state.panY;
@@ -3303,7 +4066,7 @@
         async function renderAnnotatedPageCanvas(pageNum, opts = {}) {
             const includeHighlights = opts.includeHighlights !== undefined ? opts.includeHighlights : true;
             const includeNotes = opts.includeNotes !== undefined ? opts.includeNotes : true;
-            const renderScale = opts.scale || 2.1;
+            const renderScale = opts.scale || 3.0;
 
             const page = await state.pdfDoc.getPage(pageNum);
             const viewport = page.getViewport({ scale: renderScale });
@@ -3470,7 +4233,15 @@
             return list;
         }
 
-        function downloadFile(filename, content, mimeType) {
+        async function downloadFile(filename, content, mimeType) {
+            if (window.desktopAPI?.saveFile) {
+                let bytes;
+                if (content instanceof Blob) bytes = new Uint8Array(await content.arrayBuffer());
+                else if (content instanceof Uint8Array) bytes = content;
+                else if (content instanceof ArrayBuffer) bytes = new Uint8Array(content);
+                else bytes = new TextEncoder().encode(String(content));
+                return window.desktopAPI.saveFile(filename, bytes);
+            }
             const blob = new Blob([content], { type: mimeType });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -3480,6 +4251,7 @@
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1500);
+            return { canceled: false, filename };
         }
 
         function getCleanStandaloneHtmlSource() {
@@ -3517,9 +4289,14 @@
             return '<!DOCTYPE html>\n' + clone.outerHTML;
         }
 
-        function downloadStandaloneHtmlFile() {
-            downloadFile('OtzarSeforimReader.html', getCleanStandaloneHtmlSource(), 'text/html;charset=utf-8');
-            showToast('Saved OtzarSeforimReader.html');
+        async function downloadStandaloneHtmlFile() {
+            try {
+                const result = await downloadFile('OtzarSeforimReader.html', getCleanStandaloneHtmlSource(), 'text/html;charset=utf-8');
+                if (!result?.canceled) showToast('Saved OtzarSeforimReader.html');
+            } catch (error) {
+                console.error('Standalone HTML export failed:', error);
+                showToast('Could not save standalone HTML file.');
+            }
         }
 
         function createMinimalZipBlob(files) {
@@ -3678,7 +4455,17 @@
         }
 
         function initNativeAppIntegration() {
-            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            const isDesktopApp = Boolean(window.desktopAPI);
+            if (isDesktopApp) {
+                document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
+                window.desktopAPI.onOpenPdf(({ name, bytes, forcePageMode }) => {
+                    if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name, null, { forcePageMode: forcePageMode === true });
+                });
+            } else {
+                document.querySelector('[data-engine="heb_combined"]')?.classList.add('hidden');
+            }
+
+            if (!isDesktopApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
                 const serviceWorkerUrl = new URL('service-worker.js', appBaseUrl);
                 navigator.serviceWorker.register(serviceWorkerUrl, { scope: appBaseUrl.pathname })
                     .then(() => checkForAppUpdate())
@@ -3755,7 +4542,6 @@
         document.addEventListener('DOMContentLoaded', async () => {
             await openDatabase();
             await renderRecentsList();
-            initNativeAppIntegration();
 
             // Sync saved preferences to UI
             updateDirectionUI();
@@ -3766,11 +4552,6 @@
                 autoHideBtn.classList.toggle('active', state.autoHideSidebar);
                 autoHideBtn.setAttribute('aria-checked', String(state.autoHideSidebar));
             }
-            document.querySelectorAll('.pref-ocr-card').forEach(c => {
-                c.className = c.dataset.prefOcr === selectedOcrEngine
-                    ? 'pref-ocr-card p-3 rounded-xl border-2 border-stone-900 bg-white text-left transition cursor-pointer'
-                    : 'pref-ocr-card p-3 rounded-xl border border-stone-200 bg-white text-left transition cursor-pointer';
-            });
             document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                 b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
             });
@@ -3782,21 +4563,6 @@
             attachOcrSelectionEvents(document.getElementById('ocrCanvasA'), els.pdfCanvasA);
             attachOcrSelectionEvents(document.getElementById('ocrCanvasB'), els.pdfCanvasB);
             initPinchAndPanGestures();
-
-            if (els.silkRibbonA) {
-                els.silkRibbonA.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    toggleBookmarkOnCurrentPage(state.currentPage);
-                });
-            }
-            if (els.silkRibbonB) {
-                els.silkRibbonB.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (state.spreadMode === 2 && state.currentPage + 1 <= state.totalPages) {
-                        toggleBookmarkOnCurrentPage(state.currentPage + 1);
-                    }
-                });
-            }
 
             els.btnToggleLeftSidebar.addEventListener('click', () => {
                 els.leftSidebar.classList.toggle('collapsed');
@@ -3816,15 +4582,8 @@
                     document.getElementById('tabPanelRecents').classList.toggle('hidden', tab !== 'recents');
                     document.getElementById('tabPanelBookmarks').classList.toggle('hidden', tab !== 'bookmarks');
                     document.getElementById('tabPanelSearch').classList.toggle('hidden', tab !== 'search');
-                    document.getElementById('tabPanelLexicon')?.classList.toggle('hidden', tab !== 'lexicon');
                     if (tab === 'search') els.indexSearchInput.focus();
-                    if (tab === 'lexicon') document.getElementById('lexiconSearchInput')?.focus();
                 });
-            });
-
-            renderLexiconList('');
-            document.getElementById('lexiconSearchInput')?.addEventListener('input', (e) => {
-                renderLexiconList(e.target.value);
             });
 
             els.pdfFileInput.addEventListener('change', async (e) => {
@@ -3986,14 +4745,27 @@
                 renderSpread();
             });
             els.btnToggleSpread.addEventListener('click', () => {
+                state.readingMode = 'pages';
                 state.spreadMode = state.spreadMode === 1 ? 2 : 1;
+                updateReadingModeUI();
                 updateSpreadUI();
                 savePreferences();
+                saveSeferMetadata();
+                renderSpread();
+            });
+            els.btnToggleScroll.addEventListener('click', () => {
+                state.readingMode = state.readingMode === 'scroll' ? 'pages' : 'scroll';
+                updateReadingModeUI();
+                savePreferences();
+                saveSeferMetadata();
                 renderSpread();
             });
 
-            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.15));
-            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.15));
+            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.05));
+            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.05));
+            els.zoomSlider?.addEventListener('input', (e) => {
+                schedulePinchSettleRender(Number(e.target.value) / 100);
+            });
             els.btnFitPage.addEventListener('click', async () => {
                 await autoFitPageHeight();
                 renderSpread();
@@ -4048,7 +4820,8 @@
             document.querySelectorAll('.ocr-engine-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     selectedOcrEngine = btn.dataset.engine;
-                    savePreferences();
+                    state.ocrModelOverride = selectedOcrEngine;
+                    await saveSeferMetadata();
                     document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
@@ -4109,12 +4882,6 @@
                 if (!state.pdfDoc) return;
                 await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage, document.getElementById('ocrCanvasA'));
             });
-            document.getElementById('btnOcrExpandRosheiTeivos')?.addEventListener('click', () => {
-                const area = document.getElementById('ocrResultTextarea');
-                if (!area || !area.value.trim()) return;
-                area.value = expandHebrewRosheiTeivosInText(area.value);
-                showToast('ראשי תיבות פוענחו (Expanded Abbreviations)');
-            });
             document.getElementById('btnOcrCopy').addEventListener('click', () => {
                 const txt = document.getElementById('ocrResultTextarea').value;
                 if (!txt) return;
@@ -4147,7 +4914,7 @@
                 const txt = document.getElementById('ocrResultTextarea').value.trim();
                 if (!txt || !state.seferId) return;
                 const targetPage = lastOcrPageNumber || state.currentPage;
-                await savePageIndexRecord(state.seferId, state.seferTitle, targetPage, txt);
+                await savePageIndexRecord(state.seferId, state.seferTitle, targetPage, txt, 'ocr');
                 showToast(`Saved OCR text for ${pageToDafLabel(targetPage)} to offline search index`);
             });
 
@@ -4249,12 +5016,11 @@
                 if (!state.pdfDoc) return;
                 const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
                 if (text && state.seferId) {
-                    await savePageIndexRecord(state.seferId, state.seferTitle, state.currentPage, text);
+                    await savePageIndexRecord(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
                     showToast(`Indexed ${pageToDafLabel(state.currentPage)} via Hebrew OCR`);
                 }
             });
 
-            els.btnAddBookmark.addEventListener('click', () => toggleBookmarkOnCurrentPage());
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
 
             els.btnSaveQuickHaarah.addEventListener('click', () => {
@@ -4366,7 +5132,7 @@
                 if (e.key === 'Enter') document.getElementById('btnConfirmDafJump').click();
             });
 
-            document.getElementById('btnExportHaaros').addEventListener('click', () => {
+            document.getElementById('btnExportHaaros').addEventListener('click', async () => {
                 if (!state.pdfDoc || state.haaros.length === 0) {
                     showToast('No notes to export yet.');
                     return;
@@ -4378,8 +5144,13 @@
                     lines.push(h.text);
                     lines.push('');
                 });
-                downloadFile(`${state.seferTitle}_Haaros.md`, lines.join('\r\n'), 'text/markdown;charset=utf-8');
-                showToast('Exported notes');
+                try {
+                    const result = await downloadFile(`${state.seferTitle}_Haaros.md`, lines.join('\r\n'), 'text/markdown;charset=utf-8');
+                    if (!result?.canceled) showToast('Exported notes');
+                } catch (error) {
+                    console.error('Notes export failed:', error);
+                    showToast('Could not export notes.');
+                }
             });
 
             // Print & Export Annotated Daf Modal Wiring
@@ -4448,16 +5219,16 @@
                     const canvas = await renderAnnotatedPageCanvas(state.currentPage, {
                         includeHighlights: printIncludeHighlights,
                         includeNotes: printIncludeNotes,
-                        scale: 2.3
+                        scale: 3.2
                     });
-                    canvas.toBlob((blob) => {
-                        if (!blob) return;
-                        const dafClean = pageToDafLabel(state.currentPage).replace(/[:.]/g, '');
-                        downloadFile(`${state.seferTitle}_${dafClean}.png`, blob, 'image/png');
-                        setPrintBusy(false);
-                        printModal.classList.add('hidden');
-                        showToast('Saved annotated Daf image (.PNG)');
-                    }, 'image/png');
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    if (!blob) throw new Error('Could not encode the annotated page as PNG.');
+                    const dafClean = pageToDafLabel(state.currentPage).replace(/[:.]/g, '');
+                    const result = await downloadFile(`${state.seferTitle}_${dafClean}.png`, blob, 'image/png');
+                    setPrintBusy(false);
+                    if (result?.canceled) return;
+                    printModal.classList.add('hidden');
+                    showToast('Saved annotated Daf image (.PNG)');
                 } catch (err) {
                     setPrintBusy(false);
                     showToast('Could not export image.');
@@ -4480,24 +5251,27 @@
                         const canvas = await renderAnnotatedPageCanvas(pNum, {
                             includeHighlights: printIncludeHighlights,
                             includeNotes: printIncludeNotes,
-                            scale: 2.0
+                            scale: 3.0
                         });
-                        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-                        const jpgBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0));
-                        const jpgImage = await outPdf.embedJpg(jpgBytes);
-                        const pdfPage = outPdf.addPage([canvas.width * 0.5, canvas.height * 0.5]);
-                        pdfPage.drawImage(jpgImage, {
+                        const dataUrl = canvas.toDataURL('image/png');
+                        const pngBytes = Uint8Array.from(atob(dataUrl.split(',')[1]), c => c.charCodeAt(0));
+                        const pngImage = await outPdf.embedPng(pngBytes);
+                        const sourcePage = await state.pdfDoc.getPage(pNum);
+                        const pageSize = sourcePage.getViewport({ scale: 1 });
+                        const pdfPage = outPdf.addPage([pageSize.width, pageSize.height]);
+                        pdfPage.drawImage(pngImage, {
                             x: 0,
                             y: 0,
-                            width: canvas.width * 0.5,
-                            height: canvas.height * 0.5
+                            width: pageSize.width,
+                            height: pageSize.height
                         });
                     }
 
                     const pdfBytes = await outPdf.save();
                     const dafClean = pageToDafLabel(pages[0]).replace(/[:.]/g, '');
-                    downloadFile(`${state.seferTitle}_${dafClean}_Annotated.pdf`, pdfBytes, 'application/pdf');
+                    const result = await downloadFile(`${state.seferTitle}_${dafClean}_Annotated.pdf`, pdfBytes, 'application/pdf');
                     setPrintBusy(false);
+                    if (result?.canceled) return;
                     printModal.classList.add('hidden');
                     showToast('Exported annotated PDF');
                 } catch (err) {
@@ -4523,7 +5297,7 @@
                         const canvas = await renderAnnotatedPageCanvas(pNum, {
                             includeHighlights: printIncludeHighlights,
                             includeNotes: printIncludeNotes,
-                            scale: 2.0
+                            scale: 3.0
                         });
                         const pageWrap = document.createElement('div');
                         pageWrap.className = 'print-daf-page';
@@ -4540,22 +5314,6 @@
                     setPrintBusy(false);
                     showToast('Could not prepare print view.');
                 }
-            });
-
-            // 2026 Preferences & Studio Settings Wiring
-            document.querySelectorAll('.pref-tab-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const tab = btn.dataset.prefTab;
-                    document.querySelectorAll('.pref-tab-btn').forEach(b => {
-                        const active = b.dataset.prefTab === tab;
-                        b.className = active
-                            ? 'pref-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-stone-900 shadow-sm border border-stone-200/60 transition'
-                            : 'pref-tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-stone-500 hover:text-stone-900 transition';
-                    });
-                    document.getElementById('prefTabReading').classList.toggle('hidden', tab !== 'reading');
-                    document.getElementById('prefTabOcr').classList.toggle('hidden', tab !== 'ocr');
-                    document.getElementById('prefTabDesktop').classList.toggle('hidden', tab !== 'desktop');
-                });
             });
 
             document.querySelectorAll('.paper-tone-card').forEach(btn => {
@@ -4590,22 +5348,6 @@
                 e.currentTarget.classList.toggle('active', state.autoHideSidebar);
                 e.currentTarget.setAttribute('aria-checked', String(state.autoHideSidebar));
                 savePreferences();
-            });
-
-            document.querySelectorAll('.pref-ocr-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    const eng = card.dataset.prefOcr;
-                    selectedOcrEngine = eng;
-                    savePreferences();
-                    document.querySelectorAll('.pref-ocr-card').forEach(c => {
-                        c.className = c.dataset.prefOcr === eng
-                            ? 'pref-ocr-card p-3 rounded-xl border-2 border-stone-900 bg-white text-left transition cursor-pointer'
-                            : 'pref-ocr-card p-3 rounded-xl border border-stone-200 bg-white text-left transition cursor-pointer';
-                    });
-                    const matchingModalBtn = document.querySelector(`.ocr-engine-btn[data-engine="${eng}"]`);
-                    if (matchingModalBtn) matchingModalBtn.click();
-                    showToast('Default OCR Engine updated');
-                });
             });
 
             els.btnWindowsDefault?.addEventListener('click', () => {
@@ -4646,15 +5388,20 @@
                     const db = await openDatabase();
                     const tx = db.transaction(STORE_META, 'readonly');
                     const req = tx.objectStore(STORE_META).getAll();
-                    req.onsuccess = () => {
+                    req.onsuccess = async () => {
                         const payload = {
                             app: 'OtzarSeforim',
                             version: '2026.1',
                             exportedAt: new Date().toISOString(),
                             seforimMetadata: req.result || []
                         };
-                        downloadFile(`OtzarSeforim_Study_Data_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
-                        showToast('Exported study data. PDFs and search index are not included.');
+                        try {
+                            const result = await downloadFile(`OtzarSeforim_Study_Data_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+                            if (!result?.canceled) showToast('Exported study data. PDFs and search index are not included.');
+                        } catch (error) {
+                            console.error('Study data export failed:', error);
+                            showToast('Could not export backup');
+                        }
                     };
                 } catch (e) {
                     showToast('Could not export backup');
@@ -4793,10 +5540,10 @@
                     els.btnFitPage.click();
                 } else if (e.key === '=' || e.key === '+') {
                     e.preventDefault();
-                    setZoom(state.zoom + 0.15);
+                    setZoom(state.zoom + 0.05);
                 } else if (e.key === '-') {
                     e.preventDefault();
-                    setZoom(state.zoom - 0.15);
+                    setZoom(state.zoom - 0.05);
                 } else if (e.key === 'Escape') {
                     setTool('read');
                     els.pinNoteModal.classList.add('hidden');
@@ -4807,6 +5554,9 @@
                     document.getElementById('dafGridModal')?.classList.add('hidden');
                 }
             });
+
+            // Signal native readiness only after every reader control and export handler is wired.
+            initNativeAppIntegration();
         });
     </script>
 </body>

@@ -1,0 +1,735 @@
+const { app, BrowserWindow, Menu, dialog, shell, session, ipcMain } = require('electron');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const http = require('node:http');
+const { autoUpdater } = require('electron-updater');
+
+const APP_ID = 'com.dakulefsky.otzarseforim';
+const ASSET_SERVER_PORT = 49173;
+let mainWindow;
+let pendingPdfPath = null;
+let openingPdf = false;
+let openingPdfPath = null;
+let readerReadyHandler = null;
+let assetServer;
+let assetServerPort;
+const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
+const fileOpenSmokeTest = process.argv.includes('--smoke-test-file-open');
+const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest || fileOpenSmokeTest;
+const blockedExternalRequests = [];
+let lastSmokeExport = null;
+const exportFileTypes = {
+  '.html': { name: 'HTML document', extensions: ['html', 'htm'] },
+  '.json': { name: 'JSON file', extensions: ['json'] },
+  '.md': { name: 'Markdown document', extensions: ['md'] },
+  '.pdf': { name: 'PDF document', extensions: ['pdf'] },
+  '.png': { name: 'PNG image', extensions: ['png'] }
+};
+
+app.setAppUserModelId(APP_ID);
+// Smoke tests use a separate, repeatable profile so they never read or modify a real user's study data.
+const userDataPath = smokeTest
+  ? path.join(app.getPath('temp'), 'OtzarSeforim-SmokeTests')
+  : path.join(app.getPath('appData'), 'OtzarSeforim');
+app.setPath('userData', userDataPath);
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const pdfPath = argv.find((arg) => /\.pdf$/i.test(arg));
+    if (pdfPath) openPdfPath(pdfPath);
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    pendingPdfPath = filePath;
+    if (mainWindow && mainWindow.webContents.isLoading() === false) openPdfPath(filePath);
+  });
+
+  app.whenReady().then(async () => {
+    try {
+      installOfflineSmokeRequestGuard();
+      registerExportHandler();
+      await startAssetServer();
+      createWindow();
+      createMenu();
+      configureAutoUpdates();
+      if (!smokeTest) setTimeout(async () => {
+        silentUpdateCheck = true;
+        try { await autoUpdater.checkForUpdates(); }
+        catch (error) { console.warn('Background update check failed:', error.message || error); }
+        finally { silentUpdateCheck = false; }
+      }, 15000);
+      const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
+      if (startupPdf) pendingPdfPath = startupPdf;
+    } catch (error) {
+      const portInUse = error?.code === 'EADDRINUSE';
+      const detail = error?.message || String(error);
+      const message = portInUse
+        ? 'The local application port 49173 is already in use. Close the other application using that port and try again.'
+        : 'Otzar Seforim could not initialize its local reader service.';
+      dialog.showErrorBox('Otzar Seforim could not start', message + '\n\n' + detail);
+      app.quit();
+    }
+  });
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+
+  app.on('before-quit', () => {
+    if (assetServer) assetServer.close();
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+}
+
+function registerExportHandler() {
+  ipcMain.handle('desktop:save-file', async (event, request = {}) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents) {
+      throw new Error('File export is only available from the Otzar Seforim window.');
+    }
+    if (typeof request.filename !== 'string' || !(request.bytes instanceof Uint8Array)) {
+      throw new Error('The exported file data is invalid.');
+    }
+
+    const filename = path.basename(request.filename)
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+      .replace(/[. ]+$/g, '') || 'OtzarSeforim-Export';
+    const extension = path.extname(filename).toLowerCase();
+    const fileType = exportFileTypes[extension];
+    if (!fileType) throw new Error(`Unsupported export type: ${extension || '(none)'}`);
+
+    if (smokeTest) {
+      const smokePath = path.join(app.getPath('temp'), `otzar-export-${process.pid}${extension}`);
+      const expected = Buffer.from(request.bytes);
+      try {
+        await fs.writeFile(smokePath, expected);
+        const saved = await fs.readFile(smokePath);
+        if (!saved.equals(expected)) throw new Error('Exported bytes did not match the selected file data.');
+      } finally {
+        await fs.rm(smokePath, { force: true });
+      }
+      lastSmokeExport = { filename, byteLength: expected.length };
+      return { canceled: false, filename };
+    }
+
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save Otzar Seforim export',
+      defaultPath: filename,
+      filters: [fileType]
+    });
+    if (result.canceled || !result.filePath) return { canceled: true };
+
+    await fs.writeFile(result.filePath, Buffer.from(request.bytes));
+    return { canceled: false, filename: path.basename(result.filePath) };
+  });
+}
+
+
+async function startAssetServer() {
+  const root = path.resolve(app.getAppPath());
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.cjs': 'text/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.wasm': 'application/wasm',
+    '.gz': 'application/gzip',
+    '.traineddata': 'application/octet-stream'
+  };
+
+  assetServer = http.createServer(async (req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end();
+      return;
+    }
+    try {
+      const requestUrl = new URL(req.url, 'http://127.0.0.1');
+      const relativePath = decodeURIComponent(requestUrl.pathname).replace(/^\/+/, '');
+      const filePath = path.resolve(root, relativePath || 'index.html');
+      if (filePath !== root && !filePath.startsWith(root + path.sep)) {
+        res.writeHead(403).end();
+        return;
+      }
+      const data = await fs.readFile(filePath);
+      const headers = {
+        'Content-Type': types[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+        'Content-Length': data.length,
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store'
+      };
+      if (path.extname(filePath).toLowerCase() === '.html') {
+        headers['Content-Security-Policy'] = [
+          "default-src 'self' data: blob:",
+          "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob:",
+          "font-src 'self' data: blob:",
+          "worker-src 'self' blob:",
+          "connect-src 'self' data: blob:",
+          "media-src 'self' blob:",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'"
+        ].join('; ');
+      }
+      res.writeHead(200, headers);
+      if (req.method === 'HEAD') res.end();
+      else res.end(data);
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+    }
+  });
+
+  // A stable origin is essential: Chromium keys IndexedDB and localStorage by origin.
+  // Keep this port dedicated to the desktop app so study data survives every launch.
+  await new Promise((resolve, reject) => {
+    const onError = (error) => reject(error);
+    assetServer.once('error', onError);
+    assetServer.listen(ASSET_SERVER_PORT, '127.0.0.1', () => {
+      assetServer.removeListener('error', onError);
+      resolve();
+    });
+  });
+  assetServerPort = ASSET_SERVER_PORT;
+}
+
+function installOfflineSmokeRequestGuard() {
+  if (!smokeTest) return;
+  const localOrigin = `http://127.0.0.1:${ASSET_SERVER_PORT}/`;
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ['http://*/*', 'https://*/*'] },
+    (details, callback) => {
+      if (details.url.startsWith(localOrigin)) {
+        callback({});
+        return;
+      }
+      blockedExternalRequests.push(details.url);
+      callback({ cancel: true });
+    }
+  );
+}
+
+function assertNoExternalRequests() {
+  if (blockedExternalRequests.length) {
+    throw new Error('The desktop app attempted external web requests during its offline smoke test: ' + blockedExternalRequests.join(', '));
+  }
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1500,
+    height: 960,
+    minWidth: 980,
+    minHeight: 680,
+    show: !smokeTest,
+    backgroundColor: '#f6f5f2',
+    title: 'Otzar Seforim — אוצר הספרים',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  // Replace the previous window's listener if the app window is recreated.
+  if (readerReadyHandler) ipcMain.removeListener('desktop:reader-ready', readerReadyHandler);
+  readerReadyHandler = (event) => {
+    if (!mainWindow || event.sender !== mainWindow.webContents || fileOpenSmokeTest) return;
+    if (!pendingPdfPath || openingPdf) return;
+    const fileToOpen = pendingPdfPath;
+    pendingPdfPath = null;
+    setImmediate(() => openPdfPath(fileToOpen, { force: true }));
+  };
+  ipcMain.on('desktop:reader-ready', readerReadyHandler);
+
+  let readerReadyPromise = Promise.resolve();
+  if (smokeTest) {
+    const smokeDiagnostics = [];
+    const recordSmokeDiagnostic = (message) => {
+      smokeDiagnostics.push(String(message));
+      if (smokeDiagnostics.length > 20) smokeDiagnostics.shift();
+    };
+    mainWindow.webContents.on('console-message', (_event, details) => {
+      if (details && details.level >= 2) {
+        recordSmokeDiagnostic(`Renderer console error: ${details.message} (${details.sourceId || 'unknown source'}:${details.lineNumber || 0})`);
+      }
+    });
+    mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
+      recordSmokeDiagnostic(`Preload error in ${preloadPath}: ${error.message || error}`);
+    });
+    mainWindow.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      if (isMainFrame) recordSmokeDiagnostic(`Main-frame load failed (${code}): ${description} — ${url}`);
+    });
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      recordSmokeDiagnostic(`Renderer process exited: ${details.reason} (exit code ${details.exitCode})`);
+    });
+
+    readerReadyPromise = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        ipcMain.removeListener('desktop:reader-ready', onReaderReady);
+        const newline = String.fromCharCode(10);
+        const diagnostics = smokeDiagnostics.length
+          ? newline + 'Diagnostics:' + newline + '- ' + smokeDiagnostics.join(newline + '- ')
+          : newline + 'No renderer, preload, or navigation errors were reported.';
+        reject(new Error('The reader did not finish initializing its native file-open listener after 60 seconds.' + diagnostics));
+      }, 60_000);
+      const onReaderReady = (event) => {
+        if (event.sender !== mainWindow.webContents) return;
+        clearTimeout(timeout);
+        ipcMain.removeListener('desktop:reader-ready', onReaderReady);
+        resolve();
+      };
+      ipcMain.on('desktop:reader-ready', onReaderReady);
+    });
+  }
+
+  mainWindow.loadURL(`http://127.0.0.1:${assetServerPort}/index.html`);
+  if (smokeTest) {
+    mainWindow.webContents.once('did-finish-load', async () => {
+      try {
+        await readerReadyPromise;
+        if (fileOpenSmokeTest) {
+          const startupPdf = process.argv.find((arg) => /\.pdf$/i.test(arg));
+          if (!startupPdf) throw new Error('The packaged PDF launch test did not receive a PDF path.');
+          // Wait until the renderer has registered its native file-open listener before sending the PDF.
+          const openResult = await openPdfPath(path.resolve(startupPdf), { force: true });
+          if (!openResult?.sent) throw new Error('The packaged file-open request was not dispatched: ' + JSON.stringify(openResult));
+          const expectedTitle = path.basename(startupPdf).replace(/\.pdf$/i, '');
+          const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+            const deadline = Date.now() + 20000;
+            const check = () => {
+              const welcome = document.getElementById('welcomeScreen');
+              const title = document.getElementById('activeSeferTitle')?.textContent?.trim();
+              const canvas = document.getElementById('pdfCanvasA');
+              if (welcome?.classList.contains('hidden') && title === ${JSON.stringify(expectedTitle)} && canvas?.width > 300 && canvas?.height > 150) return resolve(true);
+              if (Date.now() > deadline) return resolve(false);
+              setTimeout(check, 100);
+            };
+            check();
+          })`);
+          if (!opened) {
+            const diagnostics = await mainWindow.webContents.executeJavaScript(`(() => ({
+              welcomeHidden: document.getElementById('welcomeScreen')?.classList.contains('hidden') || false,
+              title: document.getElementById('activeSeferTitle')?.textContent?.trim() || '',
+              canvasWidth: document.getElementById('pdfCanvasA')?.width || 0,
+              canvasHeight: document.getElementById('pdfCanvasA')?.height || 0,
+              pageNumber: document.getElementById('pageNumberInput')?.value || '',
+              toast: document.getElementById('toastContainer')?.textContent?.trim() || ''
+            }))()`);
+            throw new Error('The PDF passed on the Windows command line was not opened and rendered. Reader state: ' + JSON.stringify(diagnostics));
+          }
+          assertNoExternalRequests();
+          process.stdout.write('Windows PDF file-association launch smoke test passed.\\n');
+          app.quit();
+          return;
+        }
+        if (persistenceSmokeTest) {
+          const persisted = await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+            const request = indexedDB.open('OtzarSeforimOfflineDB', 1);
+            request.onupgradeneeded = () => {
+              const db = request.result;
+              if (!db.objectStoreNames.contains('recent_seforim')) db.createObjectStore('recent_seforim', { keyPath: 'id' });
+              if (!db.objectStoreNames.contains('sefer_metadata')) db.createObjectStore('sefer_metadata', { keyPath: 'seferId' });
+              if (!db.objectStoreNames.contains('search_index')) db.createObjectStore('search_index', { keyPath: 'key' });
+            };
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const db = request.result;
+              const tx = db.transaction('sefer_metadata', 'readwrite');
+              const store = tx.objectStore('sefer_metadata');
+              const get = store.get('__desktop_persistence_smoke__');
+              get.onsuccess = () => {
+                const ok = get.result?.persistenceSmoke === 'saved';
+                if (ok) store.delete('__desktop_persistence_smoke__');
+              };
+              tx.oncomplete = () => { db.close(); resolve(get.result?.persistenceSmoke === 'saved'); };
+              tx.onerror = () => { db.close(); reject(tx.error); };
+            };
+          })`);
+          if (!persisted) throw new Error('IndexedDB study metadata did not persist across app launches');
+          assertNoExternalRequests();
+          process.stdout.write('Desktop storage persistence smoke test passed.\\n');
+          app.quit();
+          return;
+        }
+        const result = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const failures = [];
+          if (!window.desktopAPI) failures.push('preload bridge');
+          if (typeof window.desktopAPI?.saveFile !== 'function') failures.push('native export bridge');
+          if (!window.pdfjsLib) failures.push('PDF.js');
+          if (!window.pdfjsViewer?.PDFViewer) failures.push('PDF.js continuous viewer');
+          if (!window.PDFLib) failures.push('PDF-Lib');
+          if (!window.Tesseract) failures.push('Tesseract.js');
+          if (failures.length) throw new Error('Missing runtime globals: ' + failures.join(', '));
+
+          await document.fonts.load('12px Inter');
+          if (!document.fonts.check('12px Inter')) throw new Error('Local Inter font did not load');
+
+          const sourcePdf = await PDFLib.PDFDocument.create();
+          const sourcePage = sourcePdf.addPage([320, 420]);
+          sourcePage.drawText('Selectable PDF text test', { x: 24, y: 380, size: 12 });
+          const sourceBytes = await sourcePdf.save();
+          const exportResult = await window.desktopAPI.saveFile(
+            'Offline Smoke Test.json',
+            new TextEncoder().encode('{"offline":true}')
+          );
+          if (exportResult?.canceled || exportResult?.filename !== 'Offline Smoke Test.json') {
+            throw new Error('Native export IPC did not save its test data');
+          }
+          const pdf = await pdfjsLib.getDocument({
+            data: new Uint8Array(sourceBytes),
+            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapPacked: true,
+            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href,
+            iccUrl: new URL('./node_modules/pdfjs-dist/iccs/', location.href).href,
+            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', location.href).href,
+            isEvalSupported: false
+          }).promise;
+          const page = await pdf.getPage(1);
+          const viewport = page.getViewport({ scale: 1 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+          if (canvas.width < 100 || canvas.height < 100) throw new Error('PDF.js rendered an invalid canvas');
+
+          const langPath = new URL('./desktop/vendor/tessdata/', location.href).href;
+          const workerPath = new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href;
+          const corePath = new URL('./node_modules/tesseract.js-core/', location.href).href;
+          for (const language of ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi']) {
+            const worker = await Tesseract.createWorker(language, 1, {
+              langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
+            });
+            await worker.terminate();
+          }
+          await document.fonts.load('96px "Frank Ruhl Libre"');
+          const ocrCanvas = document.createElement('canvas');
+          ocrCanvas.width = 1000;
+          ocrCanvas.height = 260;
+          const ocrContext = ocrCanvas.getContext('2d');
+          ocrContext.fillStyle = '#fff';
+          ocrContext.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+          ocrContext.fillStyle = '#111';
+          ocrContext.font = '96px "Frank Ruhl Libre"';
+          ocrContext.direction = 'rtl';
+          ocrContext.textAlign = 'center';
+          ocrContext.fillText('שלום עולם', 500, 165);
+          const ocrWorker = await Tesseract.createWorker('heocr_literature', 1, {
+            langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
+          });
+          let ocrResult;
+          try { ocrResult = await ocrWorker.recognize(ocrCanvas); }
+          finally { await ocrWorker.terminate(); }
+          if (!/[\u05D0-\u05EA]/.test(ocrResult?.data?.text || '')) {
+            throw new Error('Bundled HeOCR Literature model initialized but did not recognize the Hebrew OCR smoke sample.');
+          }
+          const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
+          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
+        })()`);
+        if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
+        mainWindow.webContents.send('desktop:open-pdf', {
+          name: 'Offline Smoke Test.pdf',
+          bytes: new Uint8Array(Buffer.from(result.pdfBase64, 'base64')),
+          forcePageMode: true
+        });
+        const opened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+          const deadline = Date.now() + 10000;
+          const check = () => {
+            const welcome = document.getElementById('welcomeScreen');
+            const title = document.getElementById('activeSeferTitle')?.textContent?.trim();
+            const canvas = document.getElementById('pdfCanvasA');
+            if (welcome?.classList.contains('hidden') && title === 'Offline Smoke Test' && canvas?.width > 300 && canvas?.height > 150) return resolve(true);
+            if (Date.now() > deadline) return resolve(false);
+            setTimeout(check, 100);
+          };
+          check();
+        })`);
+        if (!opened) {
+          const snapshot = await mainWindow.webContents.executeJavaScript(`(() => ({
+            welcomeHidden: document.getElementById('welcomeScreen')?.classList.contains('hidden'),
+            title: document.getElementById('activeSeferTitle')?.textContent?.trim(),
+            canvasWidth: document.getElementById('pdfCanvasA')?.width || 0,
+            canvasHeight: document.getElementById('pdfCanvasA')?.height || 0,
+            scrollPressed: document.getElementById('btnToggleScroll')?.getAttribute('aria-pressed'),
+            scrollContainerHidden: document.getElementById('continuousScrollContainer')?.classList.contains('hidden')
+          }))()`);
+          const diagnostics = smokeDiagnostics.length ? '\\nDiagnostics: ' + smokeDiagnostics.join(' | ') : '';
+          throw new Error('The native Open Sefer bridge did not render its test PDF. Snapshot: ' + JSON.stringify(snapshot) + diagnostics);
+        }
+
+        const continuousOpened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
+          const button = document.getElementById('btnToggleScroll');
+          if (!button) return resolve(false);
+          button.click();
+          const deadline = Date.now() + 15000;
+          const check = () => {
+            const container = document.getElementById('continuousScrollContainer');
+            const canvas = container?.querySelector('.page canvas');
+            const textLayer = container?.querySelector('.textLayer');
+            const hasSelectableText = textLayer?.textContent?.includes('Selectable PDF text test');
+            if (container && !container.classList.contains('hidden') && canvas?.width > 300 && canvas?.height > 300 && hasSelectableText) return resolve(true);
+            if (Date.now() > deadline) return resolve(false);
+            setTimeout(check, 100);
+          };
+          check();
+        })`);
+        if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
+        await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
+
+        const columnLayoutWorks = await mainWindow.webContents.executeJavaScript(`(() => {
+          if (typeof detectHebrewOcrColumns !== 'function') return false;
+          const makePage = (singleColumn) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200; canvas.height = 1200;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1200, 1200);
+            ctx.fillStyle = '#111';
+            for (let row = 0; row < 30; row++) {
+              const y = 60 + row * 35;
+              if (singleColumn) {
+                ctx.fillRect(80, y, 1040, 12);
+              } else {
+                for (let x = 80; x < 540; x += 22) ctx.fillRect(x, y, 18, 12);
+                for (let x = 660; x < 1120; x += 22) ctx.fillRect(x, y, 18, 12);
+              }
+            }
+            return canvas;
+          };
+          const two = detectHebrewOcrColumns(makePage(false));
+          const one = detectHebrewOcrColumns(makePage(true));
+          return Array.isArray(two) && two.length === 2 && one === null;
+        })()`);
+        if (!columnLayoutWorks) throw new Error('OCR layout detection failed its two-column versus single-column regression test.');
+
+        // Exercise the actual reader export button, not just the low-level preload bridge.
+        lastSmokeExport = null;
+        const expectedBackupName = `OtzarSeforim_Study_Data_${new Date().toISOString().slice(0, 10)}.json`;
+        await mainWindow.webContents.executeJavaScript(
+          `document.getElementById('btnExportBackupJson')?.click()`
+        );
+        const readerExport = await new Promise((resolve) => {
+          const deadline = Date.now() + 10000;
+          const check = () => {
+            if (lastSmokeExport?.filename === expectedBackupName) return resolve(lastSmokeExport);
+            if (Date.now() > deadline) return resolve(null);
+            setTimeout(check, 50);
+          };
+          check();
+        });
+        if (!readerExport || readerExport.byteLength === 0) {
+          throw new Error('The reader Study Data export did not reach the native Save As bridge');
+        }
+
+        await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+          const request = indexedDB.open('OtzarSeforimOfflineDB', 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('recent_seforim')) db.createObjectStore('recent_seforim', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('sefer_metadata')) db.createObjectStore('sefer_metadata', { keyPath: 'seferId' });
+            if (!db.objectStoreNames.contains('search_index')) db.createObjectStore('search_index', { keyPath: 'key' });
+          };
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('sefer_metadata', 'readwrite');
+            tx.objectStore('sefer_metadata').put({ seferId: '__desktop_persistence_smoke__', persistenceSmoke: 'saved' });
+            tx.oncomplete = () => { db.close(); resolve(true); };
+            tx.onerror = () => { db.close(); reject(tx.error); };
+          };
+        })`);
+        assertNoExternalRequests();
+        process.stdout.write(`Desktop offline smoke test passed: PDF rendering, native file-open IPC, fonts and OCR models ${JSON.stringify(result.ocr)}\\n`);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        app.quit();
+      } catch (error) {
+        console.error('Desktop offline smoke test failed:', error);
+        app.exit(1);
+      }
+    });
+  }
+  mainWindow.once('ready-to-show', () => {
+    if (!smokeTest) mainWindow.show();
+    if (pendingPdfPath && !fileOpenSmokeTest) {
+      const fileToOpen = pendingPdfPath;
+      pendingPdfPath = null;
+      openPdfPath(fileToOpen);
+    }
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const localOrigin = `http://127.0.0.1:${assetServerPort}`;
+    if (!url.startsWith(localOrigin + '/') && url !== localOrigin) {
+      event.preventDefault();
+      if (url.startsWith('https://')) shell.openExternal(url);
+    }
+  });
+
+  mainWindow.on('closed', () => { mainWindow = null; });
+}
+
+
+let updateCheckRunning = false;
+let silentUpdateCheck = false;
+
+function configureAutoUpdates() {
+  if (!app.isPackaged || smokeTest) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.allowDowngrade = false;
+  autoUpdater.allowPrerelease = false;
+  autoUpdater.on('update-available', (info) => {
+    console.info(`Otzar Seforim update ${info.version} is available; downloading in background.`);
+  });
+  autoUpdater.on('update-not-available', () => {
+    if (!silentUpdateCheck && mainWindow) dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'No updates available',
+      message: `You are using the latest version (${app.getVersion()}).`
+    });
+  });
+  autoUpdater.on('error', (error) => {
+    if (!silentUpdateCheck && mainWindow) dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Could not check for updates',
+      message: 'GitHub could not be reached or the update could not be verified.',
+      detail: error.message || String(error)
+    });
+  });
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (!mainWindow) return;
+    const choice = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Update ready',
+      message: `Otzar Seforim ${info.version} has been downloaded.`,
+      detail: 'Restart the app now to install the update. Your study data and PDFs will be kept.',
+      buttons: ['Restart and Install', 'Later'],
+      defaultId: 0,
+      cancelId: 1
+    });
+    if (choice.response === 0) autoUpdater.quitAndInstall();
+  });
+}
+
+async function checkForAppUpdates() {
+  if (!app.isPackaged) {
+    if (mainWindow) dialog.showMessageBox(mainWindow, { message: 'Updates are available in the installed Windows version.' });
+    return;
+  }
+  if (updateCheckRunning) return;
+  updateCheckRunning = true;
+  silentUpdateCheck = false;
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    if (mainWindow) dialog.showErrorBox('Update check failed', error.message || String(error));
+  } finally {
+    updateCheckRunning = false;
+  }
+}
+
+function createMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: 'File',
+      submenu: [
+        { label: 'Open Sefer…', accelerator: 'CmdOrCtrl+O', click: choosePdf },
+        { type: 'separator' },
+        { role: 'close' }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' },
+        { role: 'selectAll' }
+      ]
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' },
+        { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' },
+        { type: 'separator' }, { role: 'togglefullscreen' }
+      ]
+    },
+    {
+      label: 'Help',
+      submenu: [
+        { label: 'Check for Updates…', click: checkForAppUpdates },
+        { type: 'separator' },
+        { label: 'Open project on GitHub', click: () => shell.openExternal('https://github.com/dakulefsky/PDF') }
+      ]
+    }
+  ]));
+}
+
+async function choosePdf() {
+  if (!mainWindow) return;
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Open a Sefer',
+    properties: ['openFile'],
+    filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+  });
+  if (result.canceled) return;
+  for (const filePath of result.filePaths) await openPdfPath(filePath);
+}
+
+async function openPdfPath(filePath, options = {}) {
+  const force = options.force === true;
+  const normalizedPath = path.resolve(filePath);
+  if (pendingPdfPath && path.resolve(pendingPdfPath) === normalizedPath) {
+    pendingPdfPath = null;
+  }
+  if (openingPdfPath === normalizedPath) return { duplicate: true };
+  if (!mainWindow || openingPdf || (!force && mainWindow.webContents.isLoading())) {
+    pendingPdfPath = filePath;
+    return { queued: true, loading: Boolean(mainWindow?.webContents.isLoading()), openingPdf };
+  }
+  openingPdf = true;
+  openingPdfPath = normalizedPath;
+  try {
+    const data = await fs.readFile(filePath);
+    mainWindow.webContents.send('desktop:open-pdf', {
+      name: path.basename(filePath),
+      bytes: new Uint8Array(data),
+      forcePageMode: smokeTest
+    });
+    return { sent: true, path: normalizedPath };
+  } catch (error) {
+    if (!smokeTest) dialog.showErrorBox('Could not open PDF', error.message || String(error));
+    return { error: error.message || String(error) };
+  } finally {
+    openingPdf = false;
+    openingPdfPath = null;
+    if (pendingPdfPath && mainWindow && !mainWindow.webContents.isLoading()) {
+      const nextPath = pendingPdfPath;
+      pendingPdfPath = null;
+      setImmediate(() => openPdfPath(nextPath));
+    }
+  }
+}
