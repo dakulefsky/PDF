@@ -91,7 +91,7 @@
     "@fontsource/newsreader": "5.2.6",
     "@phosphor-icons/web": "2.1.1",
     "pdf-lib": "1.17.1",
-    "pdfjs-dist": "3.11.174",
+    "pdfjs-dist": "6.5.438",
     "tesseract.js": "5.1.1",
     "electron-updater": "6.6.2"
   }
