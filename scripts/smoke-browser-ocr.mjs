@@ -13,7 +13,7 @@ page.on('request', request => {
 
 try {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await page.waitForFunction(() => window.Tesseract?.createWorker && window.pdfjsLib && window.PDFLib, { timeout: 30000 });
+  await page.waitForFunction(() => window.Tesseract?.createWorker && window.pdfjsLib && window.PDFLib, null, { timeout: 30000 });
 
   const result = await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
@@ -84,14 +84,17 @@ try {
   // Wait until the service worker has cached the complete artifact and controls this tab.
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) throw new Error('Service workers are unavailable in this browser.');
-    await Promise.race([\n      navigator.serviceWorker.ready,\n      new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker did not finish caching the offline bundle within 60 seconds.')), 60000))\n    ]);
+    await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker did not finish caching the offline bundle within 60 seconds.')), 60000))
+    ]);
   });
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 60000 });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60000 });
 
   // Turn the browser network off, reload from the service-worker cache, and OCR again.
   await page.context().setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForFunction(() => window.Tesseract?.createWorker && window.pdfjsLib && window.PDFLib, { timeout: 30000 });
+  await page.waitForFunction(() => window.Tesseract?.createWorker && window.pdfjsLib && window.PDFLib, null, { timeout: 30000 });
   const offlineResult = await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 1500;
