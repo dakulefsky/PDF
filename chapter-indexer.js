@@ -6,7 +6,7 @@
   const NUMBERED = /^(?:(?:פרק|סימן|חלק|שער|מאמר|סעיף|הלכה)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
   const ENGLISH = /^(?:chapter|part|book|section|appendix|introduction|foreword)\s+(?:[\divxlcm]+|[a-z]+)\b/i;
   const PROSE_OPENERS = /^(?:פרק זה|בפרק|בפרקנו|הפרק|סימן זה|בסימן|חלק זה|בחלק|שער זה|בשער|מאמר זה|במאמר|הלכה למעשה|הלכה זו|בהלכה|סעיף זה|בסעיף)(?:\s|$)/;
-  const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/[\s\u05f3\u05f4]+/g, ' ').trim();
+  const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/\s+/g, ' ').trim();
   function headingDepth(text) {
     const t = normalize(text);
     if (/^(?:חלק|שער|ספר|חטיבה|part|book|appendix)(?:\s|$)/i.test(t)) return 0;
