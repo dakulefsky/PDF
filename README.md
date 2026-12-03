@@ -14,11 +14,13 @@ The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). O
 - Export and print annotated pages
 - Study data export/import for bookmarks, highlights, notes, and per book reading metadata
 
-## Storage and internet access
+## Storage and offline use
 
 PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in browser storage for the site. They are not synchronized between browsers or computers. Clearing the browser's site data can remove them.
 
-The Rivok old-print Hebrew OCR model (`heb_rivok.traineddata`) is included in each published app deployment and pre-cached by the service worker. Its Apache-2.0 license and notice are included beside the model in `tessdata/`, so the specialized OCR model itself no longer needs a CDN download. However, PDF.js, PDF-Lib, Tesseract.js, icons, and fonts are still loaded from third-party CDNs and are not yet bundled locally. This change therefore bundles the Hebrew OCR model; it does not yet make the whole reader reliably offline or provide a self-contained Windows installer.
+The Pages build bundles the reader's runtime locally: Tailwind, PDF.js and its worker, PDF-Lib, Tesseract.js and its worker, all four Tesseract WASM variants, Phosphor icon fonts, and the Hebrew OCR models. The Rivok old-print Hebrew model, standard Hebrew model, and Rashi model are included in the deployment. The service worker precaches the generated vendor asset manifest and all OCR models during installation.
+
+**Offline use requires one successful online installation/update first.** After the service worker has finished installing and caching the assets, the reader and its OCR engines can run without a network connection. Keep the site's storage intact; clearing browser data removes the offline cache. This is still the browser/PWA build, not yet a self-contained Windows installer.
 
 ## Updates
 
