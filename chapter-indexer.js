@@ -16,7 +16,7 @@
   }
   function isCandidate(text) {
     const t = normalize(text);
-    if (t.length < 3 || t.length > 100 || /[.!?]{2,}/.test(t)) return false;
+    if (t.length < 3 || t.length > 100 || /[.!?]{2,}/.test(t) || PROSE_OPENERS.test(t)) return false;
     return STRUCTURE.test(t) || NUMBERED.test(t) || ENGLISH.test(t);
   }
   function flattenOutline(items, pdfDoc) {
@@ -113,9 +113,9 @@
         const numbered = NUMBERED.test(line.text);
         const prominent = line.size >= line.median * 1.12;
         const upper = line.y > line.pageHeight * 0.52; // PDF coordinates start at the bottom; the upper half is a useful heading signal.
-        let score = (structural ? 0.50 : 0) + (numbered ? 0.20 : 0) + (prominent ? 0.22 : 0) + (upper ? 0.08 : 0);
+        let score = (structural ? 0.42 : 0) + (numbered ? 0.25 : 0) + (prominent ? 0.22 : 0) + (upper ? 0.08 : 0);
         if (line.text.length > 72) score -= 0.12;
-        if (score >= 0.48) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
+        if (score >= 0.54) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
       }
     }
     const deduped = [];
