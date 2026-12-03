@@ -21,7 +21,7 @@ async function main() {
 
   // The old roshei teivos / Aramaic lexicon feature is intentionally removed.
   for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
-    assert.equal(html.includes(removed), false, 'removed roshei teivos feature must not return: ' + removed);
+    assert.equal(appSource.includes(removed), false, 'removed roshei teivos feature must not return: ' + removed);
   }
   assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
   assert.match(appSource, /'\.\/chapter-indexer\.js'/);
