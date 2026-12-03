@@ -346,6 +346,12 @@ function createWindow() {
         if (persistenceSmokeTest) {
           const persisted = await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
             const request = indexedDB.open('OtzarSeforimOfflineDB', 1);
+            request.onupgradeneeded = () => {
+              const db = request.result;
+              if (!db.objectStoreNames.contains('recent_seforim')) db.createObjectStore('recent_seforim', { keyPath: 'id' });
+              if (!db.objectStoreNames.contains('sefer_metadata')) db.createObjectStore('sefer_metadata', { keyPath: 'seferId' });
+              if (!db.objectStoreNames.contains('search_index')) db.createObjectStore('search_index', { keyPath: 'key' });
+            };
             request.onerror = () => reject(request.error);
             request.onsuccess = () => {
               const db = request.result;
