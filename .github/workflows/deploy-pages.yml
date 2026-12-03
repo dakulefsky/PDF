@@ -32,8 +32,15 @@ jobs:
         env:
           APP_BUILD_ID: ${{ github.sha }}
         run: |
-          mkdir -p _site/icons
+          mkdir -p _site/icons _site/tessdata
           cp index.html manifest.webmanifest service-worker.js _site/
+          # Pin the OCR model to an immutable upstream commit so deployments are reproducible.
+          MODEL_REV=afb05c908baaa15c695cd599539a606df9d7afa6
+          MODEL_BASE="https://raw.githubusercontent.com/RivoksLab/tesseract-heb-rivok/${MODEL_REV}"
+          curl --fail --location --retry 3 "${MODEL_BASE}/tessdata/heb_rivok.traineddata" -o _site/tessdata/heb_rivok.traineddata
+          curl --fail --location --retry 3 "${MODEL_BASE}/LICENSE" -o _site/tessdata/LICENSE
+          curl --fail --location --retry 3 "${MODEL_BASE}/NOTICE" -o _site/tessdata/NOTICE
+          test "$(wc -c < _site/tessdata/heb_rivok.traineddata)" -gt 5000000
           cp icons/otzar-icon.svg icons/otzar-icon-192.png icons/otzar-icon-512.png _site/icons/
           touch _site/.nojekyll
           python3 - <<'PY'
