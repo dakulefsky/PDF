@@ -191,6 +191,7 @@ async function main() {
   assert.match(appSource, /continuousPdfViewer\.currentScale = Math\.max/);
   assert.match(appSource, /continuousPageSaveTimer/);
   assert.match(appSource, /detectHebrewOcrColumns/);
+  assert.match(appSource, /__desktopTestHooks/);
   assert.match(appSource, /function hasReliableTwoColumnComponents/);
   assert.match(appSource, /hasReliableTwoColumnComponents\(gray, width, height, threshold, cut\)/);
   assert.match(appSource, /right column/);
