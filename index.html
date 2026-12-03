@@ -470,9 +470,12 @@
                 <i class="ph ph-sidebar-simple text-lg"></i>
             </button>
 
-            <div class="flex items-center gap-2 pr-2 border-r border-stone-200">
-                <span class="hebrew-serif text-lg font-bold tracking-tight text-stone-900">אוצר הספרים</span>
-                <span class="text-xs text-stone-400 font-medium hidden sm:inline">Otzar Seforim</span>
+            <div class="flex items-center gap-2.5 pr-3 border-r border-stone-200">
+                <img src="./icons/otzar-icon.svg" alt="" class="h-7 w-7 shrink-0 rounded-lg shadow-sm" width="28" height="28">
+                <div class="flex flex-col leading-none gap-1">
+                    <span class="hebrew-serif text-[17px] font-bold tracking-tight text-stone-900">אוצר הספרים</span>
+                    <span class="text-[10px] tracking-[0.12em] uppercase text-stone-400 font-semibold hidden sm:inline">Otzar Seforim</span>
+                </div>
             </div>
 
             <!-- Open PDF -->
@@ -576,9 +579,7 @@
                     <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
                 </div>
 
-                <button id="btnAddBookmark" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Bookmark Page">
-                    <i id="bookmarkIcon" class="ph ph-bookmark-simple text-base"></i>
-                </button>
+                <span id="bookmarkIcon" class="hidden" aria-hidden="true"></span>
 
                 <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
                     <i class="ph ph-printer text-base"></i>
@@ -4471,7 +4472,6 @@
                 }
             });
 
-            els.btnAddBookmark.addEventListener('click', () => toggleBookmarkOnCurrentPage());
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
 
             els.btnSaveQuickHaarah.addEventListener('click', () => {
