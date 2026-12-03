@@ -295,7 +295,9 @@ function createWindow() {
             initStage: window.__readerInitStage || 'not-started',
             hasDesktopBridge: Boolean(window.desktopAPI),
             hasPdfJs: Boolean(window.pdfjsLib),
-            hasPdfViewer: Boolean(window.pdfjsViewer?.PDFViewer)
+            hasPdfViewer: Boolean(window.pdfjsViewer?.PDFViewer),
+            viewerExports: Object.keys(window.pdfjsViewer || {}).sort(),
+            initError: window.__readerInitError || null
           })`);
         } catch (error) {
           readerState = { diagnosticError: error.message };
