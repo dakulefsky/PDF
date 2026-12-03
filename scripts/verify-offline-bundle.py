@@ -82,7 +82,7 @@ for css in ROOT.rglob("*.css"):
 sw_path = ROOT / "service-worker.js"
 if sw_path.is_file():
     sw = sw_path.read_text()
-    for required in ("vendor-assets.json", "vendorAssets", "tessdata/heb_rivok.traineddata", ".traineddata"):
+    for required in ("vendor-assets.json", "vendorAssets", "tessdata/heb_rivok.traineddata", ".traineddata", "request.destination === 'worker'"):
         if required not in sw:
             errors.append(f"service worker does not cover required offline asset: {required}")
 
