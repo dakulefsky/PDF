@@ -9,10 +9,19 @@ async function main() {
     { file: 'otzar-icon-192.png', size: 192 },
     { file: 'otzar-icon-512.png', size: 512 }
   ];
-  const images = await Promise.all(sources.map(async source => ({
-    size: source.size,
-    bytes: await fs.readFile(path.join(iconsDir, source.file))
-  })));
+  const images = await Promise.all(sources.map(async source => {
+    const bytes = await fs.readFile(path.join(iconsDir, source.file));
+    const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    if (bytes.length < 24 || !bytes.subarray(0, 8).equals(pngSignature)) {
+      throw new Error('Invalid PNG app icon: ' + source.file);
+    }
+    const width = bytes.readUInt32BE(16);
+    const height = bytes.readUInt32BE(20);
+    if (width !== source.size || height !== source.size) {
+      throw new Error(source.file + ' must be ' + source.size + '×' + source.size + ' pixels; found ' + width + '×' + height + '.');
+    }
+    return { size: source.size, bytes };
+  }));
   const headerSize = 6 + images.length * 16;
   let offset = headerSize;
   const header = Buffer.alloc(headerSize);
