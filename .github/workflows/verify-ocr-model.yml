@@ -1,0 +1,39 @@
+name: Verify bundled Hebrew OCR model
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'service-worker.js'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/verify-ocr-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-model-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download the pinned Rivok model
+        run: |
+          set -euo pipefail
+          MODEL_REV=afb05c908baaa15c695cd599539a606df9d7afa6
+          MODEL_BASE="https://raw.githubusercontent.com/RivoksLab/tesseract-heb-rivok/${MODEL_REV}"
+          mkdir -p _site/tessdata
+          curl --fail --location --retry 3 "${MODEL_BASE}/tessdata/heb_rivok.traineddata" -o _site/tessdata/heb_rivok.traineddata
+          curl --fail --location --retry 3 "${MODEL_BASE}/LICENSE" -o _site/tessdata/LICENSE
+          curl --fail --location --retry 3 "${MODEL_BASE}/NOTICE" -o _site/tessdata/NOTICE
+          test "$(wc -c < _site/tessdata/heb_rivok.traineddata)" -gt 5000000
+          test -s _site/tessdata/LICENSE
+          test -s _site/tessdata/NOTICE
+
+      - name: Verify app uses and pre-caches the local model
+        run: |
+          grep -F "langPath: './tessdata'" index.html
+          grep -F "'./tessdata/heb_rivok.traineddata'" service-worker.js
+          grep -F "tessdata/heb_rivok.traineddata" service-worker.js
