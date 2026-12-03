@@ -1,0 +1,56 @@
+name: Verify offline runtime and Hebrew OCR
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'service-worker.js'
+      - 'manifest.webmanifest'
+      - 'icons/**'
+      - 'scripts/**'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/verify-offline-runtime.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the exact Pages artifact
+        env:
+          APP_BUILD_ID: ci-offline-test
+        run: bash scripts/prepare-pages.sh
+
+      - name: Verify every runtime dependency is local and present
+        run: python3 scripts/verify-offline-bundle.py _site
+
+      - name: Install headless browser and Hebrew font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Serve the generated artifact
+        run: |
+          nohup python3 -m http.server 4173 --directory _site >/tmp/otzar-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/otzar-http.log
+          exit 1
+
+      - name: Load local OCR worker, WASM and model and recognize Hebrew
+        run: node scripts/smoke-browser-ocr.mjs
