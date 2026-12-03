@@ -24,7 +24,7 @@ async function main() {
   assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
   assert.match(html, /'\.\/chapter-indexer\.js'/);
   assert.match(html, /state\.chapterIndex = savedMeta\.chapterIndex \|\| null/);
-  assert.match(html, /ChapterIndexer\.build\(state\.pdfDoc/);
+  assert.match(html, /ChapterIndexer\.build\(targetPdfDoc/);
   assert.match(html, /const targetPdfDoc = state\.pdfDoc/);
   assert.match(html, /if \(state\.pdfDoc !== targetPdfDoc \|\| state\.seferId !== targetSeferId\) return/);
   assert.match(html, /if \(state\.chapterIndexPromise === buildPromise\) state\.chapterIndexPromise = null/);
