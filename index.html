@@ -41,22 +41,18 @@
                 });
             } else {
                 document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
-                document.write('<link rel="stylesheet" href="https://unpkg.com/pdfjs-dist@3.11.174/web/pdf_viewer.css">');
+                document.write('<link rel="stylesheet" href="https://unpkg.com/pdfjs-dist@6.5.438/web/pdf_viewer.css">');
                 document.write('<link rel="preconnect" href="https://fonts.googleapis.com">');
                 document.write('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
                 document.write('<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">');
             }
             const scripts = desktop ? [
                 './chapter-indexer.js',
-                './node_modules/pdfjs-dist/legacy/build/pdf.min.js',
-                './node_modules/pdfjs-dist/web/pdf_viewer.js',
                 './node_modules/pdf-lib/dist/pdf-lib.min.js',
                 './node_modules/tesseract.js/dist/tesseract.min.js'
             ] : [
                 './chapter-indexer.js',
                 'https://unpkg.com/@phosphor-icons/web',
-                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-                'https://unpkg.com/pdfjs-dist@3.11.174/web/pdf_viewer.js',
                 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
                 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
             ];
@@ -1212,20 +1208,35 @@
     <!-- ==========================================================================
          APPLICATION LOGIC
          ========================================================================== -->
-    <script>
-        // Configure PDF.js worker
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
-                ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js', location.href).href
-                : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-        // PDF.js 3.11.174 ships its image decoders as JavaScript, not a /wasm directory.
-        // Only pass auxiliary resource URLs that exist in this pinned package version.
+    <script type="module">
+        // Load the exact same patched PDF.js release and matching viewer/worker in desktop and browser builds.
+        const pdfjsVersion = '6.5.438';
+        const pdfjsBase = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/build/pdf.mjs`;
+        const pdfjsViewerBase = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/web/pdf_viewer.mjs`;
+        const [pdfjsLib, pdfjsViewer] = await Promise.all([import(pdfjsBase), import(pdfjsViewerBase)]);
+        window.pdfjsLib = pdfjsLib;
+        window.pdfjsViewer = pdfjsViewer;
+        pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/build/pdf.worker.mjs`;
+        // Keep CMaps, fonts, ICC profiles and image-decoder WASM local in the installed app.
         const pdfResourceOptions = window.desktopAPI ? {
-            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', import.meta.url).href,
             cMapPacked: true,
-            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href
-        } : {};
+            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+            iccUrl: new URL('./node_modules/pdfjs-dist/iccs/', import.meta.url).href,
+            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', import.meta.url).href
+        } : {
+            cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/cmaps/`,
+            cMapPacked: true,
+            standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/standard_fonts/`,
+            iccUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/iccs/`,
+            wasmUrl: `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/wasm/`
+        };
 
         // =========================================================================
         // 1. GLOBAL PREFERENCES & READER STATE
@@ -2368,7 +2379,7 @@
             state.splitCurrentPage = tab.currentPage || 1;
 
             const workerCopy = tab.pdfBytes.slice(0);
-            state.splitPdfDoc = await pdfjsLib.getDocument({ data: workerCopy, isEvalSupported: false }).promise;
+            state.splitPdfDoc = await pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions, isEvalSupported: false }).promise;
             state.splitTotalPages = state.splitPdfDoc.numPages;
             await renderCompanionSplitPage();
         }
