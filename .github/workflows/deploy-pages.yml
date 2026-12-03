@@ -42,7 +42,7 @@ jobs:
           curl --fail --location --retry 3 https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js -o _site/vendor/tesseract.min.js
           curl --fail --location --retry 3 https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js -o _site/vendor/tesseract-worker.min.js
           CORE_BASE=https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0
-          for asset in tesseract-core.wasm.js tesseract-core.wasm.wasm tesseract-core-simd.wasm.js tesseract-core-simd.wasm.wasm tesseract-core-lstm.wasm.js tesseract-core-lstm.wasm.wasm tesseract-core-simd-lstm.wasm.js tesseract-core-simd-lstm.wasm.wasm; do
+          for asset in tesseract-core.wasm.js tesseract-core.wasm tesseract-core-simd.wasm.js tesseract-core-simd.wasm tesseract-core-lstm.wasm.js tesseract-core-lstm.wasm tesseract-core-simd-lstm.wasm.js tesseract-core-simd-lstm.wasm; do
             curl --fail --location --retry 3 "${CORE_BASE}/${asset}" -o "_site/vendor/tesseract-core/${asset}"
           done
           npm pack @phosphor-icons/web@2.1.1 --pack-destination /tmp
@@ -55,19 +55,19 @@ jobs:
           curl --fail --location --retry 3 "${MODEL_BASE}/tessdata/heb_rivok.traineddata" -o _site/tessdata/heb_rivok.traineddata
           curl --fail --location --retry 3 "${MODEL_BASE}/LICENSE" -o _site/tessdata/LICENSE
           curl --fail --location --retry 3 "${MODEL_BASE}/NOTICE" -o _site/tessdata/NOTICE
-                    curl --fail --location --retry 3 "https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master/heb_rashi.traineddata" -o _site/tessdata/heb_rashi.traineddata
+          curl --fail --location --retry 3 "https://gitlab.com/pninim.org/tessdata_heb_rashi/-/raw/main/heb_rashi.traineddata" -o _site/tessdata/heb_rashi.traineddata
           HEB_REV=e12c65a915945e4c28e237a9b52bc4a8f39a0cec
           curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/${HEB_REV}/heb.traineddata" -o _site/tessdata/heb.traineddata
           test "$(wc -c < _site/tessdata/heb_rivok.traineddata)" -gt 5000000
           test -s _site/tessdata/heb_rashi.traineddata
           test -s _site/tessdata/heb.traineddata
-          test -s _site/vendor/tesseract-core/tesseract-core-simd-lstm.wasm.wasm
+          test -s _site/vendor/tesseract-core/tesseract-core-simd-lstm.wasm
           python3 - <<'PY'
           import json
           from pathlib import Path
           root = Path("_site")
           assets = sorted("./" + p.relative_to(root).as_posix() for p in (root / "vendor").rglob("*") if p.is_file())
-          (root / "vendor-assets.json").write_text(json.dumps(assets) + "\\n")
+          (root / "vendor-assets.json").write_text(json.dumps(assets) + "\n")
           PY
           cp icons/otzar-icon.svg icons/otzar-icon-192.png icons/otzar-icon-512.png _site/icons/
           touch _site/.nojekyll
