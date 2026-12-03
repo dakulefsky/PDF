@@ -10,12 +10,14 @@ const requiredFiles = [
   'desktop/vendor/tessdata/heocr_literature.traineddata',
   'desktop/vendor/tessdata/heocr_pointed.traineddata',
   'desktop/vendor/tessdata/DictaRashi.traineddata',
-  'node_modules/pdfjs-dist/legacy/build/pdf.min.js',
-  'node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js',
+  'node_modules/pdfjs-dist/legacy/build/pdf.mjs',
+  'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
+  'node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs',
+  'node_modules/pdfjs-dist/web/pdf_viewer.css',
   'node_modules/pdf-lib/dist/pdf-lib.min.js',
   'node_modules/tesseract.js/dist/tesseract.min.js',
   'node_modules/tesseract.js/dist/worker.min.js',
-  'node_modules/pdfjs-dist/image_decoders/pdf.image_decoders.min.js',
+  
   'node_modules/@phosphor-icons/web/src/regular/style.css',
   'node_modules/@fontsource/frank-ruhl-libre/400.css',
   'node_modules/@fontsource/heebo/400.css',
@@ -40,7 +42,8 @@ async function main() {
   for (const directory of [
     'node_modules/pdfjs-dist/cmaps',
     'node_modules/pdfjs-dist/standard_fonts',
-    'node_modules/pdfjs-dist/image_decoders'
+    'node_modules/pdfjs-dist/iccs',
+    'node_modules/pdfjs-dist/wasm'
   ]) await assertDirectory(directory);
 
   const coreDir = path.join(root, 'node_modules', 'tesseract.js-core');
@@ -52,8 +55,7 @@ async function main() {
     throw new Error('Tesseract WebAssembly binary files are missing.');
   }
 
-  // PDF.js 3.11.174 uses its bundled JavaScript image decoders; its package has no /wasm folder.
-  // The WebAssembly files checked below belong to Tesseract.js and are required for offline OCR.
+  // PDF.js 6.5 uses bundled WASM image decoders; verify these alongside the offline OCR assets.
 
   // Initialize each packaged language model from disk; no CDN fallback is permitted.
   const { createWorker } = require('tesseract.js');
