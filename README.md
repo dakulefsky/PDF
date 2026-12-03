@@ -28,6 +28,8 @@ GitHub Pages publishes the `main` branch. The Pages workflow builds each commit 
 
 **Export Study Data** creates a JSON file containing study metadata. It does not include PDF files or the OCR search index. Keep the original PDFs separately and re-open/re-index them in the same browser after restoring study data.
 
-## Development
+## Development and verification
 
-Edit `index.html` and reload the served page. The application has no package manager or automated test setup at this time.
+Edit `index.html` and reload the served page. `scripts/prepare-pages.sh` builds the same static artifact used for GitHub Pages. `scripts/verify-offline-bundle.py _site` checks that every runtime script, stylesheet, font, OCR model, and worker dependency is present locally and included in the service-worker cache manifest. The `Verify offline runtime and Hebrew OCR` GitHub Actions workflow runs that build, then launches the published artifact in Chromium and checks that PDF.js, PDF-Lib, Tesseract.js, the local WASM core, and the bundled Hebrew model load and recognize a synthetic Hebrew sample without external requests.
+
+That browser smoke test is an integration check, not a seforim accuracy benchmark. Real scanned pages—especially two-column 1970s print such as Igros Moshe—still need comparison against a known-good transcription before OCR quality can be signed off.
