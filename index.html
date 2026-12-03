@@ -11,24 +11,22 @@
     <title>Otzar Seforim — אוצר הספרים</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./vendor/tailwindcss.js"></script>
 
     <!-- Google Fonts: Frank Ruhl Libre & Heebo (Hebrew), Newsreader & Inter (UI) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+    <!-- System font fallbacks keep typography available without a network connection. -->
 
     <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="./vendor/phosphor-icons.js"></script>
 
     <!-- PDF.js (Mozilla PDF Engine) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="./vendor/pdf.min.js"></script>
 
     <!-- PDF-Lib (For Built-In Sample Masechet Berachot Generator) -->
-    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="./vendor/pdf-lib.min.js"></script>
 
     <!-- Tesseract.js (Offline-Capable WASM Hebrew OCR Engine) -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="./vendor/tesseract.min.js"></script>
 
     <style>
         :root {
@@ -1177,7 +1175,7 @@
         // Security mitigation for CVE-2024-4367: never allow PDF-controlled font code to reach eval.
         // Configure PDF.js worker
         if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
         }
 
         // =========================================================================
@@ -2579,6 +2577,8 @@
                 try {
                     const rashiWorker = await Tesseract.createWorker('heb_rashi', 1, {
                         langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
+                        workerPath: './vendor/tesseract-worker.min.js',
+                        corePath: './vendor/tesseract-core',
                         gzip: false,
                         logger
                     });
@@ -2593,6 +2593,8 @@
                 try {
                     const comboWorker = await Tesseract.createWorker(['heb', 'heb_rashi'], 1, {
                         langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
+                        workerPath: './vendor/tesseract-worker.min.js',
+                        corePath: './vendor/tesseract-core',
                         gzip: false,
                         logger
                     });
@@ -2606,6 +2608,8 @@
             const cfg = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
             const worker = await Tesseract.createWorker(cfg.lang, 1, {
                 langPath: cfg.langPath,
+                workerPath: './vendor/tesseract-worker.min.js',
+                corePath: './vendor/tesseract-core',
                 gzip: cfg.gzip,
                 logger
             });
