@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:4173/';
+const baseUrl = process.env.BASE_URL || 'http://localhost:4173/';
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 const page = await browser.newPage();
 const externalRequests = [];
@@ -84,7 +84,7 @@ try {
   // Wait until the service worker has cached the complete artifact and controls this tab.
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) throw new Error('Service workers are unavailable in this browser.');
-    await navigator.serviceWorker.ready;
+    await Promise.race([\n      navigator.serviceWorker.ready,\n      new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker did not finish caching the offline bundle within 60 seconds.')), 60000))\n    ]);
   });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 60000 });
 
