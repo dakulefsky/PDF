@@ -4803,8 +4803,8 @@
             document.querySelectorAll('.ocr-engine-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
                     selectedOcrEngine = btn.dataset.engine;
-                    state.ocrModelOverride = selectedOcrEngine === 'otzaria_hybrid' ? null : selectedOcrEngine;
-                    saveSeferMetadata();
+                    state.ocrModelOverride = selectedOcrEngine;
+                    await saveSeferMetadata();
                     document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
