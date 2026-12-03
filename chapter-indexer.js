@@ -106,6 +106,19 @@
       const key = normalize(l.text).toLowerCase();
       occurrences.set(key, (occurrences.get(key) || 0) + 1);
     }
+    const lineSpacing = new Map();
+    for (const p of pages) {
+      const ys = [...new Set(p.lines.map(line => line.y))].sort((a, b) => b - a);
+      const gaps = ys.slice(1).map((y, index) => ys[index] - y).filter(gap => gap > 1);
+      const typicalGap = gaps.length
+        ? [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]
+        : 18;
+      ys.forEach((y, index) => {
+        const gapBefore = index === 0 ? typicalGap : ys[index - 1] - y;
+        const gapAfter = index === ys.length - 1 ? typicalGap : y - ys[index + 1];
+        lineSpacing.set(`${p.page}::${y}`, gapBefore > typicalGap * 1.5 || gapAfter > typicalGap * 1.5);
+      });
+    }
     const candidates = [];
     for (const p of pages) {
       const eligible = p.lines.filter(l => {
@@ -117,9 +130,10 @@
         const numbered = NUMBERED.test(line.text);
         const prominent = line.size >= line.median * 1.12;
         const upper = line.y > line.pageHeight * 0.52; // PDF coordinates start at the bottom; the upper half is a useful heading signal.
-        let score = (structural ? 0.42 : 0) + (numbered ? 0.25 : 0) + (prominent ? 0.22 : 0) + (upper ? 0.08 : 0);
+        const isolated = lineSpacing.get(`${p.page}::${line.y}`) === true;
+        let score = (structural ? 0.44 : 0) + (numbered ? 0.32 : 0) + (prominent ? 0.18 : 0) + (upper ? 0.08 : 0) + (isolated ? 0.14 : 0);
         if (line.text.length > 72) score -= 0.12;
-        if (score >= 0.54) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
+        if (score >= 0.52) candidates.push({ title: line.text, page: p.page, depth: headingDepth(line.text), source: 'detected-text', confidence: Math.min(0.98, score) });
       }
     }
     const deduped = [];
