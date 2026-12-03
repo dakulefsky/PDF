@@ -3037,7 +3037,7 @@
                 };
 
                 const recognizeBestForRegion = async (regionCanvas, regionLabel) => {
-                    let best = await recognizePass(regionCanvas, 6, `Recognizing ${regionLabel} (structured text)...`);
+                    let best = await recognizePass(regionCanvas, regionLabel === 'page' ? 3 : 6, `Recognizing ${regionLabel} (structured text)...`);
                     let score = rankOcr(best);
                     if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
                         const softCanvas = preprocessSeforimCanvas(regionCanvas, 'soft');
