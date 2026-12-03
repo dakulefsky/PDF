@@ -362,6 +362,60 @@
                 object-fit: contain;
             }
         }
+
+        /* Unified control language: consistent typography, focus, disabled and press states.
+           Intentional segmented controls, color swatches and toggles keep their own treatment. */
+        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn) {
+            font-family: inherit;
+            -webkit-tap-highlight-color: transparent;
+            transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+            transition-duration: 140ms;
+            transition-timing-function: ease-out;
+        }
+        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn):focus-visible {
+            outline: 2px solid rgba(180, 83, 9, 0.72);
+            outline-offset: 2px;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+        }
+        button:disabled, button[aria-disabled="true"] {
+            cursor: not-allowed !important;
+            opacity: 0.48;
+            box-shadow: none !important;
+        }
+        button:not(:disabled):not([aria-disabled="true"]):active {
+            transform: translateY(1px);
+        }
+        .seg-pill-group {
+            padding: 3px;
+            gap: 3px;
+            border-radius: 9px;
+            background: #f5f5f4;
+            border-color: #e7e5e4;
+        }
+        .seg-pill-btn {
+            min-height: 28px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .seg-pill-btn.active {
+            color: #1c1917;
+            background: #fff;
+            box-shadow: 0 1px 2px rgba(28,25,23,.10);
+        }
+        .left-tab-btn {
+            min-height: 34px;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            font-size: 12px;
+        }
+        .left-tab-btn:hover {
+            background: #f5f5f4;
+        }
+        .left-tab-btn:focus-visible {
+            outline-offset: 1px;
+        }
+
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
@@ -552,7 +606,7 @@
              ====================================================================== -->
         <aside id="leftSidebar" class="sidebar-drawer w-68 bg-white border-r border-stone-200/80 flex flex-col z-30 shrink-0">
             <!-- Sidebar Tabs -->
-            <div class="p-2 border-b border-stone-100 grid grid-cols-4 gap-1 bg-stone-50/50">
+            <div class="p-2 border-b border-stone-100 grid grid-cols-3 gap-1 bg-stone-50/50">
                 <button data-left-tab="recents" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium bg-white text-stone-900 shadow-sm transition">
                     ספרים
                 </button>
@@ -561,9 +615,6 @@
                 </button>
                 <button data-left-tab="search" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition">
                     חיפוש
-                </button>
-                <button data-left-tab="lexicon" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition" title="Roshei Teivos & Aramaic Gemara Lexicon">
-                    ר״ת
                 </button>
             </div>
 
@@ -632,20 +683,6 @@
                 </div>
             </div>
 
-            <!-- TAB 4: ROSHEI TEIVOS & ARAMAIC GEMARA LEXICON -->
-            <div id="tabPanelLexicon" class="hidden flex-1 flex flex-col overflow-hidden">
-                <div class="p-3 border-b border-stone-100 space-y-2 bg-stone-50/40">
-                    <div class="relative">
-                        <i class="ph ph-translate absolute left-2.5 top-2.5 text-stone-400 text-xs"></i>
-                        <input id="lexiconSearchInput" type="text" dir="rtl" placeholder="חפש ראשי תיבות או מילה בארמית..." class="w-full bg-white border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:border-stone-400 hebrew-serif" />
-                    </div>
-                    <div class="flex items-center justify-between text-[10.5px] text-stone-400">
-                        <span>ראשי תיבות ומילון ארמי-עברי</span>
-                        <span id="lexiconCountLabel" class="font-mono">100+ terms</span>
-                    </div>
-                </div>
-                <div id="lexiconResultsList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
-            </div>
         </aside>
 
         <!-- ======================================================================
