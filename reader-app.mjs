@@ -1,12 +1,36 @@
 // Load the exact same patched PDF.js release and matching viewer/worker in desktop and browser builds.
         const pdfjsVersion = '6.5.438';
+        window.__readerInitStage = 'loading-pdfjs-modules';
         const pdfjsBase = window.desktopAPI
             ? new URL('./node_modules/pdfjs-dist/legacy/build/pdf.mjs', import.meta.url).href
             : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/build/pdf.mjs`;
+        // Use the modern viewer build first (matching the bundled viewer CSS); some legacy
+        // distributions expose an incomplete viewer namespace even though the module imports.
         const pdfjsViewerBase = window.desktopAPI
+            ? new URL('./node_modules/pdfjs-dist/web/pdf_viewer.mjs', import.meta.url).href
+            : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/web/pdf_viewer.mjs`;
+        const pdfjsLegacyViewerBase = window.desktopAPI
             ? new URL('./node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs', import.meta.url).href
             : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/web/pdf_viewer.mjs`;
-        const [pdfjsLib, pdfjsViewer] = await Promise.all([import(pdfjsBase), import(pdfjsViewerBase)]);
+        const [pdfjsLib, pdfjsViewer] = await Promise.all([
+            import(pdfjsBase),
+            (async () => {
+                const candidates = [pdfjsViewerBase, pdfjsLegacyViewerBase];
+                const diagnostics = [];
+                for (const url of candidates) {
+                    try {
+                        const module = await import(url);
+                        if (typeof module.PDFViewer === 'function'
+                            && typeof module.EventBus === 'function'
+                            && typeof module.PDFLinkService === 'function') return module;
+                        diagnostics.push(url + ' exports: ' + Object.keys(module).sort().join(', '));
+                    } catch (error) {
+                        diagnostics.push(url + ' failed: ' + (error?.message || String(error)));
+                    }
+                }
+                throw new Error('No compatible PDF.js viewer module was found. ' + diagnostics.join(' | '));
+            })()
+        ]);
         window.pdfjsLib = pdfjsLib;
         window.pdfjsViewer = pdfjsViewer;
         window.__readerInitStage = 'pdfjs-modules-loaded';
