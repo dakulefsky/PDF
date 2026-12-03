@@ -4539,7 +4539,7 @@
         // =========================================================================
         // 13. EVENT LISTENERS & KEYBOARD SHORTCUTS
         // =========================================================================
-        document.addEventListener('DOMContentLoaded', async () => {
+        const initializeReader = async () => {
             await openDatabase();
             await renderRecentsList();
 
@@ -5557,7 +5557,12 @@
 
             // Signal native readiness only after every reader control and export handler is wired.
             initNativeAppIntegration();
-        });
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeReader, { once: true });
+        } else {
+            void initializeReader();
+        }
     </script>
 </body>
 </html>
