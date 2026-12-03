@@ -2877,6 +2877,81 @@
             return outCanvas;
         }
 
+        // Detect a genuine two-column page from the vertical ink projection.
+        // The scan is sampled sparsely so full-page OCR setup stays inexpensive.
+        function detectHebrewTwoColumnRegions(canvas) {
+            if (!canvas || canvas.width < 500 || canvas.height < 500) return null;
+            const w = canvas.width;
+            const h = canvas.height;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            if (!ctx) return null;
+            const sample = ctx.getImageData(0, 0, w, h).data;
+            const stepX = Math.max(1, Math.floor(w / 900));
+            const stepY = Math.max(1, Math.floor(h / 260));
+            const bins = [];
+            for (let x = 0; x < w; x += stepX) {
+                let ink = 0, seen = 0;
+                for (let y = Math.floor(h * 0.09); y < Math.floor(h * 0.91); y += stepY) {
+                    const p = (y * w + x) * 4;
+                    const lum = 0.299 * sample[p] + 0.587 * sample[p + 1] + 0.114 * sample[p + 2];
+                    if (lum < 185) ink++;
+                    seen++;
+                }
+                bins.push(seen ? ink / seen : 0);
+            }
+            const smoothRadius = Math.max(2, Math.round(bins.length * 0.004));
+            const smooth = bins.map((_, i) => {
+                let sum = 0, n = 0;
+                for (let j = Math.max(0, i - smoothRadius); j <= Math.min(bins.length - 1, i + smoothRadius); j++) {
+                    sum += bins[j]; n++;
+                }
+                return sum / Math.max(1, n);
+            });
+            const centerStart = Math.floor(bins.length * 0.34);
+            const centerEnd = Math.ceil(bins.length * 0.66);
+            let valley = -1, valleyValue = Infinity;
+            for (let i = centerStart; i < centerEnd; i++) {
+                if (smooth[i] < valleyValue) { valleyValue = smooth[i]; valley = i; }
+            }
+            if (valley < 0) return null;
+            const bandMean = (a, b) => {
+                let sum = 0, n = 0;
+                for (let i = a; i < b; i++) { sum += smooth[i]; n++; }
+                return n ? sum / n : 0;
+            };
+            const leftInk = bandMean(Math.floor(bins.length * 0.12), Math.floor(bins.length * 0.34));
+            const rightInk = bandMean(Math.ceil(bins.length * 0.66), Math.ceil(bins.length * 0.88));
+            const sideInk = Math.min(leftInk, rightInk);
+            if (sideInk < 0.025 || valleyValue > Math.max(0.012, sideInk * 0.34)) return null;
+
+            let lo = valley, hi = valley;
+            const threshold = Math.max(0.012, sideInk * 0.42);
+            while (lo > Math.floor(bins.length * 0.28) && smooth[lo - 1] <= threshold) lo--;
+            while (hi < Math.ceil(bins.length * 0.72) && smooth[hi + 1] <= threshold) hi++;
+            const gapRatio = (hi - lo + 1) * stepX / w;
+            if (gapRatio < 0.006 || gapRatio > 0.085) return null;
+
+            const gutterX = Math.round(((lo + hi + 1) / 2) * stepX);
+            const margin = Math.max(8, Math.round(w * 0.008));
+            const leftWidth = Math.max(0, gutterX - margin);
+            const rightX = Math.min(w, gutterX + margin);
+            if (leftWidth < w * 0.30 || (w - rightX) < w * 0.30) return null;
+
+            const makeCrop = (x, width) => {
+                const out = document.createElement('canvas');
+                out.width = width;
+                out.height = h;
+                out.getContext('2d').drawImage(canvas, x, 0, width, h, 0, 0, width, h);
+                return out;
+            };
+            // Hebrew reading order: right-hand column first, then left-hand column.
+            return {
+                right: makeCrop(rightX, w - rightX),
+                left: makeCrop(0, leftWidth),
+                gutterX
+            };
+        }
+
         async function runHebrewOcrOnCanvasRegion(sourcePdfCanvas, cropRect = null, pageNumber = null, logicalCanvas = null) {
             lastOcrSourceCanvas = sourcePdfCanvas;
             lastOcrLogicalCanvas = logicalCanvas || lastOcrLogicalCanvas || document.getElementById('ocrCanvasA');
@@ -2940,16 +3015,14 @@
                 statusSub.textContent = `Loading ${modelMeta.label}...`;
 
                 const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
-                const countHebrew = (value) => (String(value || '').match(/[\u0590-\u05FF]/g) || []).length;
+                const countHebrew = (value) => (String(value || '').match(/[\\u0590-\\u05FF]/g) || []).length;
                 const rankOcr = (result) => {
                     const text = String(result?.text || '').trim();
                     const hebrew = countHebrew(text);
-                    const words = text.split(/\s+/).filter(Boolean).length;
+                    const words = text.split(/\\s+/).filter(Boolean).length;
                     const confidence = Number(result?.confidence) || 0;
-                    // Favor actual Hebrew words, while using confidence as a tie-breaker.
                     return hebrew * 2 + Math.min(words, 250) * 0.12 + confidence * 0.18;
                 };
-
                 const attempts = [];
                 const recognizePass = async (canvas, psm, label) => {
                     statusSub.textContent = label;
@@ -2963,30 +3036,41 @@
                     return result.data || {};
                 };
 
-                // First pass: preserve the adaptive image for uneven/aged paper.
-                let bestData = await recognizePass(processedCanvas, 6, 'Recognizing page structure (pass 1/3)...');
-                let bestScore = rankOcr(bestData);
-
-                // If the first pass is empty/weak, retry with gentle grayscale contrast.
-                // Hard thresholding can erase faint ink and thin strokes in old seforim.
-                if (countHebrew(bestData.text) < 12 || (Number(bestData.confidence) || 0) < 35) {
-                    const softCanvas = preprocessSeforimCanvas(hiDpiRawCanvas, 'soft');
-                    const softData = await recognizePass(softCanvas, 6, 'Recovering faint letters (pass 2/3)...');
-                    const softScore = rankOcr(softData);
-                    if (softScore > bestScore) {
-                        bestData = softData;
-                        bestScore = softScore;
+                const recognizeBestForRegion = async (regionCanvas, regionLabel) => {
+                    let best = await recognizePass(regionCanvas, 6, `Recognizing ${regionLabel} (structured text)...`);
+                    let score = rankOcr(best);
+                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
+                        const softCanvas = preprocessSeforimCanvas(regionCanvas, 'soft');
+                        const soft = await recognizePass(softCanvas, 6, `Recovering faint letters in ${regionLabel}...`);
+                        if (rankOcr(soft) > score) { best = soft; score = rankOcr(soft); }
                     }
-                }
-
-                // Last fallback: original unfiltered pixels + sparse-text segmentation.
-                if (countHebrew(bestData.text) < 12 || (Number(bestData.confidence) || 0) < 35) {
-                    const rawData = await recognizePass(hiDpiRawCanvas, 11, 'Trying original scan layout (pass 3/3)...');
-                    const rawScore = rankOcr(rawData);
-                    if (rawScore > bestScore) {
-                        bestData = rawData;
-                        bestScore = rawScore;
+                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
+                        const raw = await recognizePass(regionCanvas, 11, `Trying original scan in ${regionLabel}...`);
+                        if (rankOcr(raw) > score) best = raw;
                     }
+                    return best;
+                };
+
+                // Igros Moshe-era seforim commonly use two narrow columns. Detect
+                // the central gutter and OCR each column independently, right-to-left.
+                // If the page is single-column or detection is uncertain, retain the
+                // full-page recognition path rather than risking a bad split.
+                const twoColumns = cropRect ? null : detectHebrewTwoColumnRegions(hiDpiRawCanvas);
+                let bestData;
+                if (twoColumns) {
+                    statusSub.textContent = 'Two-column page detected — reading right column, then left...';
+                    const rightData = await recognizeBestForRegion(
+                        preprocessSeforimCanvas(twoColumns.right, selectedOcrFilter), 'right column'
+                    );
+                    const leftData = await recognizeBestForRegion(
+                        preprocessSeforimCanvas(twoColumns.left, selectedOcrFilter), 'left column'
+                    );
+                    bestData = {
+                        text: [rightData.text, leftData.text].filter(Boolean).join('\\n\\n'),
+                        confidence: Math.round(((Number(rightData.confidence) || 0) + (Number(leftData.confidence) || 0)) / 2)
+                    };
+                } else {
+                    bestData = await recognizeBestForRegion(processedCanvas, 'page');
                 }
 
                 let chosenText = bestData.text || '';
@@ -2999,7 +3083,7 @@
                 progressBar.style.width = '100%';
                 const conf = Number(bestData.confidence) ? ` (${Math.round(bestData.confidence)}% confidence)` : '';
                 statusSub.textContent = hebrewCount >= 3
-                    ? `Completed — best of ${attempts.length} OCR passes · ${modelMeta.label}${conf}`
+                    ? `Completed — ${twoColumns ? 'right-to-left two-column' : 'full-page'} · best of ${attempts.length} OCR passes · ${modelMeta.label}${conf}`
                     : 'OCR could not confidently recognize Hebrew text. Try selecting a text column or using the Rashi mode.';
                 ocrTextarea.value = cleaned || 'לא זוהה טקסט. הסריקה נוסתה בשלוש שיטות; נסה לבחור עמודה אחת, להגדיל את האזור או להחליף בין כתב רגיל לכתב רש״י.';
                 setTimeout(() => progressWrap.classList.add('hidden'), 700);
