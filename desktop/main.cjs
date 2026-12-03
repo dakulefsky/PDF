@@ -413,11 +413,31 @@ function createWindow() {
           const langPath = new URL('./desktop/vendor/tessdata/', location.href).href;
           const workerPath = new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href;
           const corePath = new URL('./node_modules/tesseract.js-core/', location.href).href;
-          for (const language of ['heb_rivok', 'phist_v2', 'heocr_pointed', 'DictaRashi']) {
+          for (const language of ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi']) {
             const worker = await Tesseract.createWorker(language, 1, {
               langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
             });
             await worker.terminate();
+          }
+          const ocrCanvas = document.createElement('canvas');
+          ocrCanvas.width = 1000;
+          ocrCanvas.height = 260;
+          const ocrContext = ocrCanvas.getContext('2d');
+          ocrContext.fillStyle = '#fff';
+          ocrContext.fillRect(0, 0, ocrCanvas.width, ocrCanvas.height);
+          ocrContext.fillStyle = '#111';
+          ocrContext.font = '96px "Frank Ruhl Libre"';
+          ocrContext.direction = 'rtl';
+          ocrContext.textAlign = 'center';
+          ocrContext.fillText('שלום עולם', 500, 165);
+          const ocrWorker = await Tesseract.createWorker('heocr_literature', 1, {
+            langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
+          });
+          let ocrResult;
+          try { ocrResult = await ocrWorker.recognize(ocrCanvas); }
+          finally { await ocrWorker.terminate(); }
+          if (!/[\\u05D0-\\u05EA]/.test(ocrResult?.data?.text || '')) {
+            throw new Error('Bundled HeOCR Literature model initialized but did not recognize the Hebrew OCR smoke sample.');
           }
           const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
           return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
