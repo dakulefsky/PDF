@@ -55,7 +55,7 @@ jobs:
           curl --fail --location --retry 3 "${MODEL_BASE}/tessdata/heb_rivok.traineddata" -o _site/tessdata/heb_rivok.traineddata
           curl --fail --location --retry 3 "${MODEL_BASE}/LICENSE" -o _site/tessdata/LICENSE
           curl --fail --location --retry 3 "${MODEL_BASE}/NOTICE" -o _site/tessdata/NOTICE
-          curl --fail --location --retry 3 "https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master/heb_rashi.traineddata" -o _site/tessdata/heb_rashi.traineddata
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/AvtechScientific/tessdata_contrib/dfae088deccd8a1b2b16027f8ff4fec782099e4e/heb_rashi/fast/heb_rashi.traineddata" -o _site/tessdata/heb_rashi.traineddata
           HEB_REV=e12c65a915945e4c28e237a9b52bc4a8f39a0cec
           curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/${HEB_REV}/heb.traineddata" -o _site/tessdata/heb.traineddata
           test "$(wc -c < _site/tessdata/heb_rivok.traineddata)" -gt 5000000
