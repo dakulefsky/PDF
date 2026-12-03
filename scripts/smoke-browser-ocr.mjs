@@ -117,7 +117,7 @@ try {
       });
       const recognized = await worker.recognize(canvas);
       const text = String(recognized?.data?.text || '');
-      return { text, hebrewChars: (text.match(/[\\u0590-\\u05FF]/g) || []).length };
+      return { text, hebrewChars: (text.match(/[\u0590-\u05FF]/g) || []).length };
     } finally {
       if (worker) await worker.terminate();
     }
