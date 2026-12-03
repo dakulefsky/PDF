@@ -29,13 +29,20 @@ const SHELL_FILES = [
   './vendor/phosphor/fill/Phosphor-Fill.woff2',
   './tessdata/heb_rivok.traineddata',
   './tessdata/LICENSE',
-  './tessdata/NOTICE'
+  './tessdata/NOTICE',
+  './tessdata/heb.traineddata',
+  './tessdata/heb_rashi.traineddata',
+  './vendor-assets.json'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await Promise.all(SHELL_FILES.map(async (path) => {
+    const vendorManifestResponse = await fetch(new URL('./vendor-assets.json', self.registration.scope));
+    if (!vendorManifestResponse.ok) throw new Error('Could not load vendor asset manifest');
+    const vendorAssets = await vendorManifestResponse.json();
+    const allShellFiles = [...SHELL_FILES, ...vendorAssets];
+    await Promise.all(allShellFiles.map(async (path) => {
       const url = new URL(path, self.registration.scope);
       const response = await fetch(new Request(url, { cache: 'reload' }));
       if (!response.ok) throw new Error(`Could not cache ${url.pathname}`);
