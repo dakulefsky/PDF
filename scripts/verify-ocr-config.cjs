@@ -85,7 +85,11 @@ async function main() {
   assert.match(appSource, /Math\.sqrt\(16000000 \/ Math\.max\(1, cropPixelsAtOne\)\)/);
 
   // PDF.js continuous viewer, text selection and page overlays.
+  assert.match(appSource, /pdfjs-dist\/web\/pdf_viewer\.mjs/);
   assert.match(appSource, /pdfjs-dist\/legacy\/web\/pdf_viewer\.mjs/);
+  assert.match(appSource, /typeof module\.PDFViewer === 'function'/);
+  assert.match(appSource, /typeof module\.PDFLinkService === 'function'/);
+  assert.match(appSource, /No compatible PDF\.js viewer module was found/);
   assert.match(appSource, /pdfjs-dist\/web\/pdf_viewer\.css/);
   assert.match(appSource, /pdfjs-dist@6\.5\.438\/web\/pdf_viewer\.css/);
   assert.match(appSource, /legacy\/build\/pdf\.mjs/);
