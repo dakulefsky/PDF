@@ -10,7 +10,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 
 - PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, 50–600% zoom, Fit Width/Fit Height, pinch-to-zoom, and pan
 - Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
-- PDF text-layer extraction and local Hebrew OCR, using the Windows Snipping Tool OneOCR engine when available and bundled Tesseract models as the offline fallback
+- PDF text-layer extraction and fully bundled local Hebrew OCR using Tesseract.js and the selected offline language model
 - Full-book search indexes every usable embedded PDF text layer first; scanned pages and broken/garbled hidden text layers are left for OCR instead of being treated as reliable text The index is cached against the PDF's own fingerprint, so reopening an unchanged book does not rebuild it.
 - Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
 - Annotated PNG and PDF export, printing, and study-data import/export
@@ -49,8 +49,6 @@ PDFs, recent books, notes, bookmarks, highlights, preferences, and indexed text 
 ## Browser/PWA version
 
 The browser version remains available at [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). It remains a separate web/PWA build and continues to use its browser-hosted dependencies and online OCR model sources.
-
-The OneOCR adapter is adapted from `bridge-min/Ocr.cs` in [YairDaniel11/otzaria-system-tools](https://github.com/YairDaniel11/otzaria-system-tools), under PolyForm Noncommercial 1.0.0. It uses the OneOCR runtime files already installed with Windows Snipping Tool; those proprietary runtime files are not bundled. See [third-party notices](THIRD-PARTY-NOTICES.md).
 
 ## OCR model credits
 
