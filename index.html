@@ -1174,6 +1174,7 @@
          APPLICATION LOGIC
          ========================================================================== -->
     <script>
+        // Security mitigation for CVE-2024-4367: never allow PDF-controlled font code to reach eval.
         // Configure PDF.js worker
         if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
