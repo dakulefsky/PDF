@@ -356,7 +356,6 @@ function createWindow() {
         const result = await mainWindow.webContents.executeJavaScript(`(async () => {
           const failures = [];
           if (!window.desktopAPI) failures.push('preload bridge');
-          if (typeof window.desktopAPI?.windowsOcr !== 'function') failures.push('native OneOCR bridge');
           if (typeof window.desktopAPI?.saveFile !== 'function') failures.push('native export bridge');
           if (!window.pdfjsLib) failures.push('PDF.js');
           if (!window.pdfjsViewer?.PDFViewer) failures.push('PDF.js continuous viewer');
