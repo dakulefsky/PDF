@@ -6,6 +6,8 @@ const root = path.resolve(__dirname, '..');
 
 async function main() {
   const html = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+  const packageJson = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+  const windowsIconScript = await fs.readFile(path.join(root, 'scripts', 'prepare-windows-icon.cjs'), 'utf8');
   const chapterIndexer = await fs.readFile(path.join(root, 'chapter-indexer.js'), 'utf8');
   const chapterTests = await fs.readFile(path.join(root, 'scripts', 'verify-chapter-indexer.cjs'), 'utf8');
   const prepare = await fs.readFile(path.join(root, 'scripts', 'prepare-offline-assets.cjs'), 'utf8');
@@ -177,6 +179,11 @@ async function main() {
   assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
   assert.doesNotMatch(html, /textord_heavy_nr:\s*['"]1['"]/);
   assert.match(main, /OtzarSeforim-SmokeTests/);
+  assert.equal(packageJson.build.win.icon, 'icons/otzar-icon.ico');
+  assert.match(packageJson.scripts['prepare:windows-icon'], /prepare-windows-icon/);
+  assert.match(workflow, /prepare:windows-icon/);
+  assert.match(windowsIconScript, /readUInt32BE\(16\)/);
+  assert.match(windowsIconScript, /otzar-icon-512\.png/);
   assert.match(main, /ocrWorker\.recognize\(ocrCanvas\)/);
   assert.match(main, /heocr_literature/);
   assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 1\)/);
