@@ -28,6 +28,8 @@ async function main() {
   assert.match(html, /ocrModelOverride: state\.ocrModelOverride/);
   assert.match(html, /state\.ocrModelOverride = selectedOcrEngine/);
   assert.match(html, /ChapterIndexer\.build\(targetPdfDoc/);
+  assert.equal((html.match(/pdfjsLib\.getDocument\(/g) || []).length, 2);
+  assert.equal((html.match(/isEvalSupported: false/g) || []).length, 2);
   assert.match(html, /const targetPdfDoc = state\.pdfDoc/);
   assert.match(html, /if \(state\.pdfDoc !== targetPdfDoc \|\| state\.seferId !== targetSeferId\) return/);
   assert.match(html, /if \(state\.chapterIndexPromise === buildPromise\) state\.chapterIndexPromise = null/);
