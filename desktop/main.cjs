@@ -436,7 +436,7 @@ function createWindow() {
           let ocrResult;
           try { ocrResult = await ocrWorker.recognize(ocrCanvas); }
           finally { await ocrWorker.terminate(); }
-          if (!/[\\u05D0-\\u05EA]/.test(ocrResult?.data?.text || '')) {
+          if (!/[\u05D0-\u05EA]/.test(ocrResult?.data?.text || '')) {
             throw new Error('Bundled HeOCR Literature model initialized but did not recognize the Hebrew OCR smoke sample.');
           }
           const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
