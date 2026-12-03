@@ -9,6 +9,24 @@ const SHELL_FILES = [
   './icons/otzar-icon.svg',
   './icons/otzar-icon-192.png',
   './icons/otzar-icon-512.png',
+  './vendor/tailwindcss.js',
+  './vendor/pdf.min.js',
+  './vendor/pdf.worker.min.js',
+  './vendor/pdf-lib.min.js',
+  './vendor/tesseract.min.js',
+  './vendor/tesseract-worker.min.js',
+  './vendor/tesseract-core/tesseract-core.wasm.js',
+  './vendor/tesseract-core/tesseract-core.wasm.wasm',
+  './vendor/tesseract-core/tesseract-core-simd.wasm.js',
+  './vendor/tesseract-core/tesseract-core-simd.wasm.wasm',
+  './vendor/tesseract-core/tesseract-core-lstm.wasm.js',
+  './vendor/tesseract-core/tesseract-core-lstm.wasm.wasm',
+  './vendor/tesseract-core/tesseract-core-simd-lstm.wasm.js',
+  './vendor/tesseract-core/tesseract-core-simd-lstm.wasm.wasm',
+  './vendor/phosphor/regular/style.css',
+  './vendor/phosphor/regular/Phosphor.woff2',
+  './vendor/phosphor/fill/style.css',
+  './vendor/phosphor/fill/Phosphor-Fill.woff2',
   './tessdata/heb_rivok.traineddata',
   './tessdata/LICENSE',
   './tessdata/NOTICE'
@@ -81,7 +99,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (request.destination === 'script' || request.destination === 'style' || request.destination === 'image' || request.destination === 'font' || requestUrl.pathname.endsWith('.webmanifest')) {
+  if (request.destination === 'script' || request.destination === 'style' || request.destination === 'image' || request.destination === 'font' || requestUrl.pathname.endsWith('.webmanifest') || requestUrl.pathname.endsWith('.wasm') || requestUrl.pathname.endsWith('.traineddata')) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       try {
