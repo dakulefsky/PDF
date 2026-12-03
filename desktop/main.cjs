@@ -344,10 +344,23 @@ function createWindow() {
           return;
         }
         if (persistenceSmokeTest) {
-          const persisted = await mainWindow.webContents.executeJavaScript(
-            `localStorage.getItem('otzar-desktop-persistence-smoke') === 'saved'`
-          );
-          if (!persisted) throw new Error('Study data storage did not persist across app launches');
+          const persisted = await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+            const request = indexedDB.open('OtzarSeforimOfflineDB', 1);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const db = request.result;
+              const tx = db.transaction('sefer_metadata', 'readwrite');
+              const store = tx.objectStore('sefer_metadata');
+              const get = store.get('__desktop_persistence_smoke__');
+              get.onsuccess = () => {
+                const ok = get.result?.persistenceSmoke === 'saved';
+                if (ok) store.delete('__desktop_persistence_smoke__');
+              };
+              tx.oncomplete = () => { db.close(); resolve(get.result?.persistenceSmoke === 'saved'); };
+              tx.onerror = () => { db.close(); reject(tx.error); };
+            };
+          })`);
+          if (!persisted) throw new Error('IndexedDB study metadata did not persist across app launches');
           assertNoExternalRequests();
           process.stdout.write('Desktop storage persistence smoke test passed.\\n');
           app.quit();
@@ -497,9 +510,23 @@ function createWindow() {
           throw new Error('The reader Study Data export did not reach the native Save As bridge');
         }
 
-        await mainWindow.webContents.executeJavaScript(
-          `localStorage.setItem('otzar-desktop-persistence-smoke', 'saved')`
-        );
+        await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
+          const request = indexedDB.open('OtzarSeforimOfflineDB', 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('recent_seforim')) db.createObjectStore('recent_seforim', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('sefer_metadata')) db.createObjectStore('sefer_metadata', { keyPath: 'seferId' });
+            if (!db.objectStoreNames.contains('search_index')) db.createObjectStore('search_index', { keyPath: 'key' });
+          };
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('sefer_metadata', 'readwrite');
+            tx.objectStore('sefer_metadata').put({ seferId: '__desktop_persistence_smoke__', persistenceSmoke: 'saved' });
+            tx.oncomplete = () => { db.close(); resolve(true); };
+            tx.onerror = () => { db.close(); reject(tx.error); };
+          };
+        })`);
         assertNoExternalRequests();
         process.stdout.write(`Desktop offline smoke test passed: PDF rendering, native file-open IPC, fonts and OCR models ${JSON.stringify(result.ocr)}\\n`);
         await new Promise((resolve) => setTimeout(resolve, 500));
