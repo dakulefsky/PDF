@@ -1614,7 +1614,9 @@
             const outlineEl = document.getElementById('outlineList');
             if (!outlineEl || !state.pdfDoc) return;
             const fingerprint = state.pdfDoc.fingerprints?.[0] || null;
-            const saved = !forceRebuild && state.chapterIndex?.fingerprint === fingerprint
+            const saved = !forceRebuild
+                && state.chapterIndex?.fingerprint === fingerprint
+                && state.chapterIndex?.version === window.ChapterIndexer?.version
                 ? state.chapterIndex : null;
             outlineEl.innerHTML = '';
             const header = document.createElement('div');
