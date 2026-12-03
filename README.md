@@ -18,7 +18,7 @@ The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). O
 
 PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in browser storage for the site. They are not synchronized between browsers or computers. Clearing the browser's site data can remove them.
 
-The Rivok old-print Hebrew OCR model (`heb_rivok.traineddata`) is included in every published app deployment and pre-cached by the service worker, so the specialized Hebrew model itself does not need to be downloaded at OCR time. Its Apache-2.0 license and notice are included beside the model in `tessdata/`. The app still loads PDF.js, PDF-Lib, Tesseract.js, icons, and fonts from third-party CDNs; those libraries must first be loaded and cached while online. After that first successful online load, the app shell and Rivok model are available offline. This is not yet a fully self-contained Windows installer.
+The Rivok old-print Hebrew OCR model (`heb_rivok.traineddata`) is included in each published app deployment and pre-cached by the service worker. Its Apache-2.0 license and notice are included beside the model in `tessdata/`, so the specialized OCR model itself no longer needs a CDN download. However, PDF.js, PDF-Lib, Tesseract.js, icons, and fonts are still loaded from third-party CDNs and are not yet bundled locally. This change therefore bundles the Hebrew OCR model; it does not yet make the whole reader reliably offline or provide a self-contained Windows installer.
 
 ## Updates
 
