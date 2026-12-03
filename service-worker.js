@@ -49,6 +49,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (requestUrl.pathname.endsWith('/tessdata/heb_rivok.traineddata') || requestUrl.pathname.endsWith('/tessdata/LICENSE') || requestUrl.pathname.endsWith('/tessdata/NOTICE')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const shellUrl = new URL('./', self.registration.scope);
