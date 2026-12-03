@@ -17,7 +17,8 @@
     <!-- System font fallbacks keep typography available without a network connection. -->
 
     <!-- Phosphor Icons -->
-    <script src="./vendor/phosphor-icons.js"></script>
+    <link rel="stylesheet" href="./vendor/phosphor/regular/style.css">
+    <link rel="stylesheet" href="./vendor/phosphor/fill/style.css">
 
     <!-- PDF.js (Mozilla PDF Engine) -->
     <script src="./vendor/pdf.min.js"></script>
@@ -2535,7 +2536,7 @@
         const OPEN_SOURCE_OCR_MODELS = {
             heb_best: {
                 lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
+                langPath: './tessdata',
                 gzip: false,
                 label: 'Unquantized Classical Hebrew (tessdata_best)'
             },
@@ -2549,7 +2550,7 @@
             },
             heb_rashi: {
                 lang: 'heb_rashi',
-                langPath: 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
+                langPath: './tessdata',
                 gzip: false,
                 label: 'Open-Source Rashi & Tosafos Script (heb_rashi)'
             }
@@ -4223,6 +4224,8 @@
                         }
                         const customWorker = await Tesseract.createWorker('heb', 1, {
                             langPath: blobUrl,
+                            workerPath: './vendor/tesseract-worker.min.js',
+                            corePath: './vendor/tesseract-core',
                             gzip: false
                         });
                         tesseractWorkers['custom_local'] = customWorker;
