@@ -33,6 +33,7 @@
     },
     "files": [
       "index.html",
+      "reader-app.mjs",
       "chapter-indexer.js",
       "manifest.webmanifest",
       "icons/**/*",
