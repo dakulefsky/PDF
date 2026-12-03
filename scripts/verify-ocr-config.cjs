@@ -174,6 +174,9 @@ async function main() {
   assert.equal(html.includes("text.replace(/([א-ת])[|lI1]([א-ת])/g"), false, 'do not rewrite ambiguous Latin glyphs');
   assert.doesNotMatch(html, /textord_heavy_nr:\s*['"]1['"]/);
   assert.match(main, /OtzarSeforim-SmokeTests/);
+  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 1\)/);
+  assert.match(main, /__desktop_persistence_smoke__/);
+  assert.match(main, /IndexedDB study metadata did not persist/);
   assert.match(main, /forcePageMode: true/);
   assert.match(main, /Snapshot: /);
   assert.match(html, /options\.forcePageMode/);
