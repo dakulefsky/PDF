@@ -3,7 +3,7 @@
   const VERSION = 1;
   const HEBREW = /[\u0590-\u05ff]/;
   const STRUCTURE = /^(?:פרק|פ[׳״']\s*\S+|סימן|סי׳|חלק|שער|מאמר|הלכות?|הלכה|סעיף|אות|מבוא|הקדמה|פתח דבר|תוכן העניינים|תוכן עניינים|נספח)(?:\s|$)/i;
-  const NUMBERED = /^(?:(?:פרק|סימן|חלק|שער|מאמר|סעיף|הלכה)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
+  const NUMBERED = /^(?:(?:פרק|סימן|סי׳|חלק|שער|מאמר|סעיף|הלכה)\s*[א-ת]{1,5}[׳״']?|[א-ת]{1,5}[׳״']|[א-ת]{1,3}[.):-]|\d{1,3}[.):-])\s+\S+/;
   const ENGLISH = /^(?:chapter|part|book|section|appendix|introduction|foreword)\s+(?:[\divxlcm]+|[a-z]+)\b/i;
   const PROSE_OPENERS = /^(?:פרק זה|בפרק|בפרקנו|הפרק|סימן זה|בסימן|חלק זה|בחלק|שער זה|בשער|מאמר זה|במאמר|הלכה למעשה|הלכה זו|בהלכה|סעיף זה|בסעיף)(?:\s|$)/;
   const normalize = s => String(s || '').replace(/[\u0591-\u05c7]/g, '').replace(/\s+/g, ' ').trim();
@@ -11,7 +11,7 @@
     const t = normalize(text);
     if (/^(?:חלק|שער|ספר|חטיבה|part|book|appendix)(?:\s|$)/i.test(t)) return 0;
     if (/^(?:פרק|מאמר|chapter|introduction|foreword)/i.test(t)) return 1;
-    if (/^(?:סימן|הלכות?|הלכה|section|סעיף)/i.test(t)) return 2;
+    if (/^(?:סימן|סי׳|הלכות?|הלכה|section|סעיף)/i.test(t)) return 2;
     if (/^אות(?:\s|$)/i.test(t)) return 3;
     return 1;
   }
