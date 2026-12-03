@@ -55,14 +55,20 @@ jobs:
           curl --fail --location --retry 3 "${MODEL_BASE}/tessdata/heb_rivok.traineddata" -o _site/tessdata/heb_rivok.traineddata
           curl --fail --location --retry 3 "${MODEL_BASE}/LICENSE" -o _site/tessdata/LICENSE
           curl --fail --location --retry 3 "${MODEL_BASE}/NOTICE" -o _site/tessdata/NOTICE
-          RASHI_REV=dfae088
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_contrib/${RASHI_REV}/heb_rashi/fast/heb_rashi.traineddata" -o _site/tessdata/heb_rashi.traineddata
-          HEB_REV=4b8c6c8
+                    curl --fail --location --retry 3 "https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master/heb_rashi.traineddata" -o _site/tessdata/heb_rashi.traineddata
+          HEB_REV=e12c65a915945e4c28e237a9b52bc4a8f39a0cec
           curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/${HEB_REV}/heb.traineddata" -o _site/tessdata/heb.traineddata
           test "$(wc -c < _site/tessdata/heb_rivok.traineddata)" -gt 5000000
           test -s _site/tessdata/heb_rashi.traineddata
           test -s _site/tessdata/heb.traineddata
           test -s _site/vendor/tesseract-core/tesseract-core-simd-lstm.wasm.wasm
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("_site")
+          assets = sorted("./" + p.relative_to(root).as_posix() for p in (root / "vendor").rglob("*") if p.is_file())
+          (root / "vendor-assets.json").write_text(json.dumps(assets) + "\\n")
+          PY
           cp icons/otzar-icon.svg icons/otzar-icon-192.png icons/otzar-icon-512.png _site/icons/
           touch _site/.nojekyll
           python3 - <<'PY'
