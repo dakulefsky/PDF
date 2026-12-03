@@ -17,6 +17,7 @@ async function main() {
   assert.equal(isCandidate('א׳ יסודות'), true);
   assert.equal(isCandidate('פ׳ א'), true);
   assert.deepEqual(['חלק א', 'פרק א', 'סימן א', 'אות א'].map(headingDepth), [0, 1, 2, 3]);
+  assert.equal(headingDepth('סי׳ ב'), 2);
 
   const pages = {
     1: [item('ספר לדוגמה', 30, 760, 9), item('פרק ראשון', 170, 690, 20), item('כאן בפרק זה נבאר', 40, 600, 10)],
