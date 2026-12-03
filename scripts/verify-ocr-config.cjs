@@ -30,7 +30,7 @@ async function main() {
   assert.match(html, /ChapterIndexer\.build\(targetPdfDoc/);
   assert.equal((html.match(/pdfjsLib\.getDocument\(/g) || []).length, 2);
   assert.equal((html.match(/isEvalSupported: false/g) || []).length, 2);
-  assert.match(html, /enableScripting: false/);
+  assert.match(html, /scriptingManager: null/);
   assert.match(html, /const targetPdfDoc = state\.pdfDoc/);
   assert.match(html, /if \(state\.pdfDoc !== targetPdfDoc \|\| state\.seferId !== targetSeferId\) return/);
   assert.match(html, /if \(state\.chapterIndexPromise === buildPromise\) state\.chapterIndexPromise = null/);
@@ -84,6 +84,7 @@ async function main() {
   assert.match(html, /legacy\/build\/pdf\.worker\.mjs/);
   assert.match(html, /wasmUrl:/);
   assert.match(html, /iccUrl:/);
+  assert.match(html, /isEvalSupported: false/);
   assert.equal(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'package.json'), 'utf8')).dependencies['pdfjs-dist'], '6.5.438');
   assert.match(html, /Continuous scrolling could not load/);
   assert.match(html, /id="btnToggleScroll"/);
