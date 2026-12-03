@@ -419,6 +419,7 @@ function createWindow() {
             });
             await worker.terminate();
           }
+          await document.fonts.load('96px "Frank Ruhl Libre"');
           const ocrCanvas = document.createElement('canvas');
           ocrCanvas.width = 1000;
           ocrCanvas.height = 260;
@@ -440,7 +441,7 @@ function createWindow() {
             throw new Error('Bundled HeOCR Literature model initialized but did not recognize the Hebrew OCR smoke sample.');
           }
           const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
-          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
+          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
         })()`);
         if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
         mainWindow.webContents.send('desktop:open-pdf', {
