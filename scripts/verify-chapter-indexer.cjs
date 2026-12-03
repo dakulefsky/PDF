@@ -24,10 +24,11 @@ async function main() {
     2: [item('ספר לדוגמה', 30, 760, 9), item('סימן ב', 180, 680, 18)],
     3: [item('ABCDEFGHIJKLMN', 40, 500, 10)],
     4: [item('ספר לדוגמה', 30, 760, 9), item('א. יסודות', 180, 690, 18)],
-    5: [item('ספר לדוגמה', 30, 760, 9), item('הערות', 100, 500, 10)]
+    5: [item('ספר לדוגמה', 30, 760, 9), item('הערות', 100, 500, 10)],
+    6: [item('ב׳ יסודות', 40, 500, 10), item('זהו גוף הטקסט', 40, 430, 10), item('עוד שורה', 40, 410, 10)]
   };
   const pdf = {
-    numPages: 5,
+    numPages: 6,
     getOutline: async () => null,
     getPage: async n => ({
       getTextContent: async () => ({ items: pages[n] }),
@@ -36,10 +37,10 @@ async function main() {
   };
   const result = await build(pdf, { ocrTexts: { 3: 'שער א\nפתיחה' } });
   assert.equal(result.source, 'detected-text');
-  assert.deepEqual(result.entries.map(x => [x.title, x.page]), [['פרק ראשון', 1], ['סימן ב', 2], ['שער א', 3], ['א. יסודות', 4]]);
+  assert.deepEqual(result.entries.map(x => [x.title, x.page]), [['פרק ראשון', 1], ['סימן ב', 2], ['שער א', 3], ['א. יסודות', 4], ['ב׳ יסודות', 6]]);
   assert.equal(result.scannedPages, 0);
   assert.equal(result.ocrPages, 1);
-  assert.deepEqual(result.entries.map(x => x.depth), [1, 2, 0, 1]);
+  assert.deepEqual(result.entries.map(x => x.depth), [1, 2, 0, 1, 1]);
 
   const outlined = {
     numPages: 3,
