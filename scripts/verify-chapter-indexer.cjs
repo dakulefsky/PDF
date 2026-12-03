@@ -10,6 +10,9 @@ async function main() {
   assert.equal(isCandidate('Chapter IV'), true);
   assert.equal(isCandidate('א. יסודות'), true);
   assert.equal(isCandidate('בפרק זה נבאר את הדברים'), false);
+  assert.equal(isCandidate('פרק זה נבאר את הדברים'), false);
+  assert.equal(isCandidate('הלכה למעשה נוהגת כך'), false);
+  assert.equal(isCandidate('בסימן זה נבאר את העניין'), false);
   assert.equal(normalize('  פֶּרֶק   א׳  '), 'פרק א');
   assert.deepEqual(['חלק א', 'פרק א', 'סימן א', 'אות א'].map(headingDepth), [0, 1, 2, 3]);
 
