@@ -7,13 +7,14 @@
   "scripts": {
     "start": "npm run prepare:windows-icon && npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && electron .",
     "build:css": "tailwindcss -c desktop/tailwind.config.cjs -i desktop/tailwind.input.css -o desktop/vendor/tailwind.css --minify",
-    "dist:win": "npm run prepare:windows-icon && npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && npm run verify:ocr-config && npm run verify:chapters && npm run verify:updater && npm run smoke:desktop && electron-builder --win dir --publish never && npm run smoke:packaged && electron-builder --win nsis --publish never",
+    "dist:win": "npm run prepare:windows-icon && npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && npm run verify:pdf-security && npm run verify:ocr-config && npm run verify:chapters && npm run verify:updater && npm run smoke:desktop && electron-builder --win dir --publish never && npm run smoke:packaged && electron-builder --win nsis --publish never",
     "prepare:offline-assets": "node scripts/prepare-offline-assets.cjs",
     "verify:offline-assets": "node scripts/verify-offline-assets.cjs",
     "smoke:desktop": "electron . --smoke-test && electron . --smoke-test-persist",
     "smoke:packaged": "node scripts/smoke-packaged.cjs",
     "benchmark:ocr": "node scripts/benchmark-ocr.cjs",
     "verify:updater": "node scripts/verify-updater-config.cjs",
+    "verify:pdf-security": "node scripts/verify-pdf-security.cjs",
     "verify:ocr-config": "node scripts/verify-ocr-config.cjs",
     "verify:chapters": "node scripts/verify-chapter-indexer.cjs",
     "prepare:windows-icon": "node scripts/prepare-windows-icon.cjs"
