@@ -180,20 +180,34 @@ try {
     canvas.width = 640;
     canvas.height = 800;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#f5f1e8';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#222';
+    ctx.fillStyle = '#555';
     ctx.font = '36px sans-serif';
     for (let y = 80; y < 740; y += 65) ctx.fillText('Hebrew OCR preprocessing check', 30, y);
-    const result = window.preprocessSeforimCanvas(canvas, 'adaptive');
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const before = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const untouched = window.cloneOcrCanvas(canvas);
+    const processed = window.preprocessSeforimCanvas(window.cloneOcrCanvas(canvas), 'adaptive');
+    const after = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const processedPixels = processed.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let rawUnchanged = true;
+    let changedPixels = 0;
     let darkPixels = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 180) darkPixels++;
-    return { sameCanvas: result === canvas, width: canvas.width, height: canvas.height, darkPixels };
+    for (let i = 0; i < before.length; i += 4) {
+      if (before[i] !== after[i] || before[i + 1] !== after[i + 1] || before[i + 2] !== after[i + 2]) rawUnchanged = false;
+      if (before[i] !== processedPixels[i]) changedPixels++;
+      if (processedPixels[i] < 180) darkPixels++;
+    }
+    return {
+      rawUnchanged,
+      separateFallbackSource: untouched !== canvas && processed !== canvas && processed !== untouched,
+      width: canvas.width, height: canvas.height, changedPixels, darkPixels
+    };
   });
   console.log('OCR preprocessing smoke result:', JSON.stringify(preprocessSmoke));
-  if (!preprocessSmoke.sameCanvas || preprocessSmoke.darkPixels < 100) {
-    throw new Error('Low-memory OCR preprocessing failed its in-place image check.');
+  if (!preprocessSmoke.rawUnchanged || !preprocessSmoke.separateFallbackSource ||
+      preprocessSmoke.changedPixels < 100 || preprocessSmoke.darkPixels < 100) {
+    throw new Error('OCR preprocessing damaged the untouched scan or failed to create a separate adaptive image.');
   }
 
   // Wait until the service worker has cached the complete artifact and controls this tab.
