@@ -3051,8 +3051,18 @@
             const centerStart = Math.floor(bins.length * 0.34);
             const centerEnd = Math.ceil(bins.length * 0.66);
             let valley = -1, valleyValue = Infinity;
+            const centerIndex = (bins.length - 1) / 2;
             for (let i = centerStart; i < centerEnd; i++) {
-                if (smooth[i] < valleyValue) { valleyValue = smooth[i]; valley = i; }
+                const value = smooth[i];
+                // Blank space can also occur inside a single column. When two
+                // valleys are similarly clear, prefer the one nearest the page
+                // centre rather than the first blank patch encountered.
+                if (value < valleyValue - 0.006 ||
+                    (Math.abs(value - valleyValue) <= 0.006 &&
+                     (valley < 0 || Math.abs(i - centerIndex) < Math.abs(valley - centerIndex)))) {
+                    valleyValue = value;
+                    valley = i;
+                }
             }
             if (valley < 0) return null;
             const bandMean = (a, b) => {
@@ -3073,7 +3083,7 @@
             while (hi < Math.ceil(bins.length * 0.72) && smooth[hi + 1] <= threshold) hi++;
             const gapRatio = (hi - lo + 1) * stepX / bins.length;
             Object.assign(layoutDebug, { gapRatio, lo, hi, threshold });
-            if (gapRatio < 0.006 || gapRatio > 0.085) { layoutDebug.reason = 'gutter-width'; return null; }
+            if (gapRatio < 0.006 || gapRatio > 0.14) { layoutDebug.reason = 'gutter-width'; return null; }
 
             const gutterX = Math.round(((lo + hi + 1) / 2) * stepX * scaleX);
             const margin = Math.max(8, Math.round(w * 0.008));
