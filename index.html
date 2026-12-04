@@ -1616,6 +1616,7 @@
                 }
                 // Commit the new document only after PDF.js has parsed it
                 // successfully. A damaged file must not corrupt the current reader.
+                const previousPdfDoc = state.pdfDoc;
                 state.pdfDoc = loadedDoc;
                 state.rawPdfBytes = safeCopy;
                 state.seferId = id;
@@ -1691,6 +1692,9 @@
                 applyPaperTone(state.paperTone);
                 await renderSpread();
                 if (loadSequence !== pdfLoadSequence) return;
+                if (previousPdfDoc && previousPdfDoc !== loadedDoc) {
+                    try { await previousPdfDoc.destroy(); } catch (e) {}
+                }
                 renderBookmarksList();
                 renderPdfOutline();
                 renderHaarosList();
@@ -1710,13 +1714,14 @@
         }
 
         let pendingSpreadTurnDirection = undefined;
+        const pendingSpreadWaiters = [];
         const activePdfRenderTasks = { A: null, B: null };
 
         async function renderSpread(turnDirection = null) {
             if (!state.pdfDoc) return;
             if (state.isRendering) {
                 pendingSpreadTurnDirection = turnDirection;
-                return;
+                return new Promise((resolve, reject) => pendingSpreadWaiters.push({ resolve, reject }));
             }
             state.isRendering = true;
 
@@ -1784,7 +1789,12 @@
                 if (pendingSpreadTurnDirection !== undefined) {
                     const nextDir = pendingSpreadTurnDirection;
                     pendingSpreadTurnDirection = undefined;
-                    renderSpread(nextDir);
+                    const waiters = pendingSpreadWaiters.splice(0);
+                    renderSpread(nextDir).then(() => {
+                        waiters.forEach(waiter => waiter.resolve());
+                    }).catch(error => {
+                        waiters.forEach(waiter => waiter.reject(error));
+                    });
                 }
             }
         }
