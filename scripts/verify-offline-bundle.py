@@ -91,11 +91,11 @@ for required in ("workerPath: './vendor/tesseract-worker.min.js'", "corePath: '.
     if required not in html:
         errors.append(f"OCR runtime not configured for local asset: {required}")
 
-# Installed PWAs must actively ask the browser to check for a new worker;
-# polling app-version.json alone does not guarantee the cached shell is refreshed.
-for required in ("registration.update()", "window.setInterval(checkAndUpdate, 5 * 60 * 1000)"):
-    if required not in html:
-        errors.append(f"PWA update mechanism missing: {required}")
+# Update checks are user-triggered only; do not poll in the background.
+if 'id="btnCheckAppUpdate"' not in html or "appServiceWorkerRegistration.update()" not in html:
+    errors.append("manual PWA update button or service-worker refresh missing")
+if "window.setInterval(checkAndUpdate" in html or "document.visibilityState === 'visible') checkAndUpdate()" in html:
+    errors.append("automatic background update polling should be disabled")
 
 # No remote script/style entry points may be left in the page shell.
 if errors:
