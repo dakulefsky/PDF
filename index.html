@@ -3875,24 +3875,58 @@
             if (dismissedAppBuildId !== buildId) document.getElementById('appUpdateNotice')?.classList.remove('hidden');
         }
 
+        const GITHUB_LATEST_RELEASE_URL = 'https://api.github.com/repos/dakulefsky/PDF/releases/latest';
+
+        async function getLatestWindowsRelease() {
+            const response = await fetch(GITHUB_LATEST_RELEASE_URL, {
+                cache: 'no-store',
+                headers: { Accept: 'application/vnd.github+json' }
+            });
+            if (!response.ok) throw new Error('GitHub release lookup failed: ' + response.status);
+            const release = await response.json();
+            const asset = (release.assets || []).find(item => item.name === 'OtzarSeforim_Windows.zip');
+            if (!asset || !asset.browser_download_url) throw new Error('The latest release has no Windows package');
+            return {
+                tag: release.tag_name || '',
+                name: release.name || release.tag_name || 'Latest release',
+                downloadUrl: asset.browser_download_url,
+                publishedAt: release.published_at || null
+            };
+        }
+
+        async function downloadLatestWindowsPackage() {
+            if (!navigator.onLine) {
+                showToast('Connect to the internet to download the latest Windows package.');
+                return false;
+            }
+            try {
+                const release = await getLatestWindowsRelease();
+                const link = document.createElement('a');
+                link.href = release.downloadUrl;
+                link.download = 'OtzarSeforim_Windows.zip';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                showToast('Downloading the latest Windows package. Extract it, then run Install_or_Update.vbs.');
+                return true;
+            } catch (error) {
+                console.error('Windows package download failed:', error);
+                showToast('Could not find a published Windows package yet. Try again after the next successful publish.');
+                return false;
+            }
+        }
+
         async function checkForAppUpdate() {
             if (!navigator.onLine) return { status: 'offline' };
-            if (location.protocol === 'file:') return { status: 'local-copy' };
-            if (APP_BUILD_ID === '__APP_BUILD_ID__' || APP_BUILD_ID === 'development') return { status: 'unpublished' };
             try {
-                const versionUrl = new URL('app-version.json', appBaseUrl);
-                versionUrl.searchParams.set('check', String(Date.now()));
-                const response = await fetch(versionUrl, { cache: 'no-store' });
-                if (response.status === 404) return { status: 'unpublished' };
-                if (!response.ok) return { status: 'unreachable', httpStatus: response.status };
-                const info = await response.json();
-                if (!info.version) return { status: 'unpublished' };
-                if (info.version !== APP_BUILD_ID) {
-                    showAppUpdateNotice(info.version);
-                    return { status: 'available', version: info.version };
-                }
-                return { status: 'current' };
+                const release = await getLatestWindowsRelease();
+                const currentTag = APP_BUILD_ID && APP_BUILD_ID !== 'development' && APP_BUILD_ID !== '__APP_BUILD_ID__'
+                    ? 'build-' + APP_BUILD_ID
+                    : '';
+                if (currentTag && release.tag === currentTag) return { status: 'current', release };
+                return { status: 'available', release };
             } catch (error) {
+                console.warn('Published release check failed:', error);
                 return { status: 'unreachable' };
             }
         }
@@ -3918,10 +3952,6 @@
                         showToast('You are offline. Connect to the internet and try again.');
                         return;
                     }
-                    if (location.protocol === 'file:') {
-                        showToast('This is a standalone local copy. Download the latest Windows package to update it.');
-                        return;
-                    }
                     if ('serviceWorker' in navigator && !appServiceWorkerRegistration) {
                         appServiceWorkerRegistration = await navigator.serviceWorker.getRegistration(appBaseUrl.pathname);
                     }
@@ -3933,11 +3963,15 @@
                         }
                     }
                     const result = await checkForAppUpdate();
-                    if (result.status === 'available') showToast('Update found. Choose Reload to install it.');
-                    else if (result.status === 'current') showToast('You’re up to date.');
-                    else if (result.status === 'unpublished') showToast('No published version is available at this app address yet.');
+                    if (result.status === 'available') {
+                        if (location.protocol === 'file:') await downloadLatestWindowsPackage();
+                        else {
+                            showAppUpdateNotice(result.release.tag);
+                            showToast('A newer build is published. Reload to update this app, or use the Windows package button for a manual install.');
+                        }
+                    } else if (result.status === 'current') showToast('You’re up to date.');
                     else if (result.status === 'offline') showToast('You are offline. Connect to the internet and try again.');
-                    else showToast('Could not reach the published app version. Check your connection and try again.');
+                    else showToast('Could not reach the GitHub release. Check your connection and try again.');
                 } finally {
                     button.disabled = false;
                     if (label) label.textContent = originalLabel;
@@ -4880,12 +4914,12 @@
             document.getElementById('btnDownloadStandalone').addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnWelcomeEmailHtml').addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnEmailHtmlTop').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeDownloadExe').addEventListener('click', downloadSelfContainedExeBuilder);
+            document.getElementById('btnWelcomeDownloadExe').addEventListener('click', downloadLatestWindowsPackage);
             const btnDirectDownloadExe = document.getElementById('btnDirectDownloadExe');
             if (btnDirectDownloadExe) {
                 btnDirectDownloadExe.addEventListener('click', downloadSelfContainedExeBuilder);
             }
-            document.getElementById('btnDownloadBat').addEventListener('click', downloadSelfContainedExeBuilder);
+            document.getElementById('btnDownloadBat').addEventListener('click', downloadLatestWindowsPackage);
             document.getElementById('btnInstallPwaAction').addEventListener('click', async () => {
                 if (deferredPwaPrompt) {
                     deferredPwaPrompt.prompt();
