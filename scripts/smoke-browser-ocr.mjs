@@ -114,6 +114,12 @@ try {
   const appLoadSmoke = await page.evaluate(async () => {
     const makePdf = async (title, pageCount, twoColumns = false) => {
       const doc = await PDFLib.PDFDocument.create();
+      if (title === 'Latest document') {
+        doc.setTitle('Metadata Only Test Sefer');
+        doc.setAuthor('Test Author');
+        doc.setSubject('MetadataSearchMarker');
+        doc.setKeywords(['PDF metadata', 'offline search']);
+      }
       const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
       for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
         const pdfPage = doc.addPage([612, 792]);
@@ -173,6 +179,45 @@ try {
       appLoadSmoke.leftCrop.width >= appLoadSmoke.fullPageOcrWidth * 0.7 ||
       appLoadSmoke.rightCrop.inkPixels < 100 || appLoadSmoke.leftCrop.inkPixels < 100) {
     throw new Error('The app PDF loader did not preserve the newest file or its high-resolution two-column crop failed.');
+  }
+
+  await page.waitForFunction(
+    () => document.getElementById('indexStatusLabel')?.textContent?.startsWith('Indexed metadata'),
+    null,
+    { timeout: 15000 }
+  );
+  const metadataIndexSmoke = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('OtzarSeforimOfflineDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const storeNames = Array.from(db.objectStoreNames);
+      const records = await new Promise((resolve, reject) => {
+        const tx = db.transaction('metadata_index', 'readonly');
+        const request = tx.objectStore('metadata_index').getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+      return {
+        storeNames,
+        records: records.map(record => ({ kind: record.kind, text: record.text })),
+        hasMetadataMarker: records.some(record => String(record.text).includes('MetadataSearchMarker')),
+        hasPageText: records.some(record => /PRINTED TEXT|LEFT COLUMN|RIGHT COLUMN/i.test(String(record.text))),
+        hasOcrButton: !!document.getElementById('btnOcrCurrentPageIndex'),
+        hasOcrIndexAction: !!document.getElementById('btnOcrSaveToIndex')
+      };
+    } finally {
+      db.close();
+    }
+  });
+  console.log('Metadata-only index smoke result:', JSON.stringify(metadataIndexSmoke));
+  if (!metadataIndexSmoke.hasMetadataMarker || metadataIndexSmoke.hasPageText ||
+      metadataIndexSmoke.hasOcrButton || metadataIndexSmoke.hasOcrIndexAction ||
+      metadataIndexSmoke.storeNames.includes('search_index') ||
+      !metadataIndexSmoke.storeNames.includes('metadata_index')) {
+    throw new Error('Search index is not metadata-only: ' + JSON.stringify(metadataIndexSmoke));
   }
 
   const preprocessSmoke = await page.evaluate(() => {
