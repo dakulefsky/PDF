@@ -3012,6 +3012,7 @@
             if (!canvas || canvas.width < 500 || canvas.height < 500) return null;
             const w = canvas.width;
             const h = canvas.height;
+            const layoutDebug = window.__twoColumnLayoutDebug = {};
             // Analyse a small thumbnail, not the full-resolution PDF canvas.
             // getImageData on a 3.2x page can otherwise allocate hundreds of MB.
             const probeW = Math.min(900, w);
@@ -3060,20 +3061,24 @@
             const leftInk = bandMean(Math.floor(bins.length * 0.12), Math.floor(bins.length * 0.34));
             const rightInk = bandMean(Math.ceil(bins.length * 0.66), Math.ceil(bins.length * 0.88));
             const sideInk = Math.min(leftInk, rightInk);
-            if (sideInk < 0.025 || valleyValue > Math.max(0.012, sideInk * 0.34)) return null;
+            Object.assign(layoutDebug, { leftInk, rightInk, sideInk, valleyValue, valley, centerStart, centerEnd });
+            if (sideInk < 0.025) { layoutDebug.reason = 'insufficient-side-ink'; return null; }
+            if (valleyValue > Math.max(0.012, sideInk * 0.34)) { layoutDebug.reason = 'weak-central-valley'; return null; }
 
             let lo = valley, hi = valley;
             const threshold = Math.max(0.012, sideInk * 0.42);
             while (lo > Math.floor(bins.length * 0.28) && smooth[lo - 1] <= threshold) lo--;
             while (hi < Math.ceil(bins.length * 0.72) && smooth[hi + 1] <= threshold) hi++;
             const gapRatio = (hi - lo + 1) * stepX / bins.length;
-            if (gapRatio < 0.006 || gapRatio > 0.085) return null;
+            Object.assign(layoutDebug, { gapRatio, lo, hi, threshold });
+            if (gapRatio < 0.006 || gapRatio > 0.085) { layoutDebug.reason = 'gutter-width'; return null; }
 
             const gutterX = Math.round(((lo + hi + 1) / 2) * stepX * scaleX);
             const margin = Math.max(8, Math.round(w * 0.008));
             const leftWidth = Math.max(0, gutterX - margin);
             const rightX = Math.min(w, gutterX + margin);
-            if (leftWidth < w * 0.30 || (w - rightX) < w * 0.30) return null;
+            if (leftWidth < w * 0.30 || (w - rightX) < w * 0.30) { layoutDebug.reason = 'column-width'; return null; }
+            layoutDebug.detected = true;
             // Return coordinates only; PDF.js will render each column directly.
             return {
                 rightRect: { x: rightX, y: 0, w: w - rightX, h },
