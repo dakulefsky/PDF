@@ -2952,6 +2952,19 @@
             return '';
         }
 
+        function cloneOcrCanvas(sourceCanvas) {
+            if (!sourceCanvas) throw new Error('OCR source image is unavailable');
+            const copy = document.createElement('canvas');
+            copy.width = sourceCanvas.width;
+            copy.height = sourceCanvas.height;
+            const ctx = copy.getContext('2d', { alpha: false });
+            if (!ctx) throw new Error('Could not create OCR fallback image');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, copy.width, copy.height);
+            ctx.drawImage(sourceCanvas, 0, 0);
+            return copy;
+        }
+
         function preprocessSeforimCanvas(hiDpiCanvas, filterMode = 'adaptive') {
             // Work in place. The former implementation allocated a second full
             // canvas, a grayscale image, a binary image and an 8-byte-per-pixel
@@ -3170,7 +3183,11 @@
                 const hiDpiRawCanvas = twoColumns
                     ? null
                     : await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
-                const processedCanvas = twoColumns ? null : preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
+                // Keep the untouched scan for genuine soft/raw fallbacks. Adaptive
+                // preprocessing is destructive, so it must run on its own copy.
+                const processedCanvas = twoColumns
+                    ? null
+                    : preprocessSeforimCanvas(cloneOcrCanvas(hiDpiRawCanvas), selectedOcrFilter);
 
                 if (previewBox && previewImg) {
                     // A lightweight JPEG preview is enough; don't preprocess a
@@ -3235,16 +3252,18 @@
                     return result.data || {};
                 };
 
-                const recognizeBestForRegion = async (regionCanvas, regionLabel) => {
-                    let best = await recognizePass(regionCanvas, regionLabel === 'page' ? 3 : 6, `Recognizing ${regionLabel} (structured text)...`);
+                const recognizeBestForRegion = async (regionCanvas, rawRegionCanvas, regionLabel) => {
+                    let best = await recognizePass(regionCanvas, regionLabel === 'page' ? 3 : 6, `Recognizing ${regionLabel} (adaptive contrast)...`);
                     let score = rankOcr(best);
-                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
-                        const softCanvas = preprocessSeforimCanvas(regionCanvas, 'soft');
-                        const soft = await recognizePass(softCanvas, 6, `Recovering faint letters in ${regionLabel}...`);
+                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 55) {
+                        // Soft contrast is now applied to a fresh copy of the untouched
+                        // PDF render, not to the already-binarized adaptive result.
+                        const softCanvas = preprocessSeforimCanvas(cloneOcrCanvas(rawRegionCanvas), 'soft');
+                        const soft = await recognizePass(softCanvas, 6, `Recovering faint letters in ${regionLabel} (soft scan)...`);
                         if (rankOcr(soft) > score) { best = soft; score = rankOcr(soft); }
                     }
-                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
-                        const raw = await recognizePass(regionCanvas, 11, `Trying original scan in ${regionLabel}...`);
+                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 55) {
+                        const raw = await recognizePass(rawRegionCanvas, 11, `Trying untouched scan in ${regionLabel}...`);
                         if (rankOcr(raw) > score) best = raw;
                     }
                     return best;
@@ -3265,25 +3284,25 @@
                         w: rect.w / sourcePdfCanvas.width * logicalW,
                         h: rect.h / sourcePdfCanvas.height * logicalH
                     });
-                    const rightCanvas = await renderHighDpiPdfCrop(
+                    const rightRawCanvas = await renderHighDpiPdfCrop(
                         lastOcrPageNumber, toLogicalRect(twoColumns.rightRect), sourcePdfCanvas, lastOcrLogicalCanvas
                     );
-                    const rightProcessed = preprocessSeforimCanvas(rightCanvas, selectedOcrFilter);
-                    const rightData = await recognizeBestForRegion(rightProcessed, 'right column');
+                    const rightProcessed = preprocessSeforimCanvas(cloneOcrCanvas(rightRawCanvas), selectedOcrFilter);
+                    const rightData = await recognizeBestForRegion(rightProcessed, rightRawCanvas, 'right column');
 
                     statusSub.textContent = 'Rendering left column...';
-                    const leftCanvas = await renderHighDpiPdfCrop(
+                    const leftRawCanvas = await renderHighDpiPdfCrop(
                         lastOcrPageNumber, toLogicalRect(twoColumns.leftRect), sourcePdfCanvas, lastOcrLogicalCanvas
                     );
-                    const leftProcessed = preprocessSeforimCanvas(leftCanvas, selectedOcrFilter);
-                    const leftData = await recognizeBestForRegion(leftProcessed, 'left column');
+                    const leftProcessed = preprocessSeforimCanvas(cloneOcrCanvas(leftRawCanvas), selectedOcrFilter);
+                    const leftData = await recognizeBestForRegion(leftProcessed, leftRawCanvas, 'left column');
 
                     bestData = {
                         text: [rightData.text, leftData.text].filter(Boolean).join('\n\n'),
                         confidence: Math.round(((Number(rightData.confidence) || 0) + (Number(leftData.confidence) || 0)) / 2)
                     };
                 } else {
-                    bestData = await recognizeBestForRegion(processedCanvas, 'page');
+                    bestData = await recognizeBestForRegion(processedCanvas, hiDpiRawCanvas, 'page');
                 }
 
                 let chosenText = bestData.text || '';
