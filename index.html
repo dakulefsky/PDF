@@ -734,12 +734,8 @@
                         <input id="indexSearchInput" type="text" dir="auto" placeholder="חפש בתוך הספרים..." class="w-full bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-stone-400" />
                     </div>
                     <div class="flex items-center justify-between text-[11px] text-stone-400">
-                        <span id="indexStatusLabel">Ready to index</span>
-                        <div class="flex items-center gap-2">
-                            <button id="btnOcrCurrentPageIndex" class="text-amber-800 hover:underline font-medium" title="Run Hebrew OCR on this scanned Daf and add to search index">OCR Daf</button>
-                            <span>•</span>
-                            <button id="btnIndexCurrent" class="text-stone-600 hover:underline font-medium">Re-index</button>
-                        </div>
+                        <span id="indexStatusLabel">Ready to index metadata</span>
+                        <button id="btnIndexCurrent" class="text-stone-600 hover:underline font-medium">Refresh metadata</button>
                     </div>
                     <div id="indexProgressWrapper" class="hidden w-full bg-stone-100 h-1 rounded-full overflow-hidden">
                         <div id="indexProgressBar" class="bg-amber-600 h-full transition-all duration-200" style="width: 0%"></div>
@@ -747,7 +743,7 @@
                 </div>
                 <div id="searchResultsList" class="flex-1 overflow-y-auto p-2 space-y-1.5">
                     <div class="text-center py-10 px-4 text-xs text-stone-400">
-                        Open a Sefer to index its text for search. Indexed text stays in this browser and can be searched offline after the app has loaded.
+                        Search uses only embedded PDF metadata, page labels, and the PDF's own table of contents. Scanned page text and OCR results are never indexed.
                     </div>
                 </div>
             </div>
@@ -1153,7 +1149,6 @@
                         <span>העתק (Copy)</span>
                     </button>
                     <button id="btnOcrExpandRosheiTeivos" class="hidden"></button>
-                    <button id="btnOcrSaveToIndex" class="hidden"></button>
                 </div>
             </div>
         </div>
@@ -1496,10 +1491,10 @@
 
         // IndexedDB Offline Storage
         const DB_NAME = 'OtzarSeforimOfflineDB';
-        const DB_VERSION = 1;
+        const DB_VERSION = 2;
         const STORE_RECENTS = 'recent_seforim';
         const STORE_META = 'sefer_metadata';
-        const STORE_INDEX = 'search_index';
+        const STORE_INDEX = 'metadata_index';
         let dbInstance = null;
 
         function openDatabase() {
@@ -1510,6 +1505,8 @@
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains(STORE_RECENTS)) db.createObjectStore(STORE_RECENTS, { keyPath: 'id' });
                     if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'seferId' });
+                    // Remove the legacy full-text/OCR index during the one-time schema upgrade.
+                    if (db.objectStoreNames.contains('search_index')) db.deleteObjectStore('search_index');
                     if (!db.objectStoreNames.contains(STORE_INDEX)) db.createObjectStore(STORE_INDEX, { keyPath: 'key' });
                 };
                 req.onsuccess = (e) => {
@@ -1593,18 +1590,25 @@
             }
         }
 
-        async function savePageIndexRecord(seferId, seferTitle, pageNum, text) {
-            try {
-                const db = await openDatabase();
+        async function replaceSeferMetadataIndex(seferId, records) {
+            const db = await openDatabase();
+            return new Promise((resolve, reject) => {
                 const tx = db.transaction(STORE_INDEX, 'readwrite');
-                tx.objectStore(STORE_INDEX).put({
-                    key: `${seferId}::${pageNum}`,
-                    seferId,
-                    seferTitle,
-                    pageNum,
-                    text
-                });
-            } catch (e) {}
+                const store = tx.objectStore(STORE_INDEX);
+                const req = store.openCursor();
+                req.onsuccess = () => {
+                    const cursor = req.result;
+                    if (cursor) {
+                        if (cursor.value.seferId === seferId) cursor.delete();
+                        cursor.continue();
+                    } else {
+                        records.forEach(record => store.put(record));
+                    }
+                };
+                tx.oncomplete = () => resolve(records.length);
+                tx.onerror = () => reject(tx.error || new Error('Could not save PDF metadata index'));
+                tx.onabort = () => reject(tx.error || new Error('PDF metadata index update was cancelled'));
+            });
         }
 
         async function getAllIndexedPages() {
@@ -2633,7 +2637,8 @@
             });
         }
 
-        // Background Full-Text Sefer Indexer
+        // Metadata-only PDF index: embedded document properties, outline entries,
+        // and non-default page labels. No OCR or page text is read or stored.
         let currentIndexingJobId = 0;
 
         async function indexActiveSeferInBackground() {
@@ -2642,29 +2647,99 @@
             const targetSeferId = state.seferId;
             const targetSeferTitle = state.seferTitle;
             const targetPdfDoc = state.pdfDoc;
+            els.indexProgressWrapper.classList.add('hidden');
+            els.indexStatusLabel.textContent = 'Reading PDF metadata...';
 
-            els.indexProgressWrapper.classList.remove('hidden');
-            const maxToIndex = Math.min(state.totalPages, 150);
-
-            for (let p = 1; p <= maxToIndex; p++) {
+            try {
+                const metadataResult = await targetPdfDoc.getMetadata();
                 if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                const info = metadataResult?.info || {};
+                const xmp = metadataResult?.metadata?.getAll?.() || {};
+                const pick = (...values) => values.flat()
+                    .filter(value => value !== null && value !== undefined && String(value).trim())
+                    .map(value => String(value).trim());
+                const title = pick(info.Title, xmp.title, targetSeferTitle)[0] || targetSeferTitle;
+                const author = pick(info.Author, xmp.author, xmp.creator)[0] || '';
+                const subject = pick(info.Subject, xmp.subject)[0] || '';
+                const keywords = pick(info.Keywords, xmp.keywords)[0] || '';
+                const creator = pick(info.Creator, xmp.creatorTool)[0] || '';
+                const producer = pick(info.Producer)[0] || '';
+                const creationDate = pick(info.CreationDate)[0] || '';
+                const modificationDate = pick(info.ModDate)[0] || '';
+                const records = [];
+                const documentText = [title, author, subject, keywords, creator, producer, creationDate, modificationDate]
+                    .filter(Boolean).join(' | ');
+                records.push({
+                    key: `${targetSeferId}::metadata`,
+                    seferId: targetSeferId,
+                    seferTitle: targetSeferTitle,
+                    label: 'PDF details',
+                    kind: 'metadata',
+                    pageNum: null,
+                    text: documentText || targetSeferTitle
+                });
+
+                const outline = await targetPdfDoc.getOutline();
+                const flattenOutline = async (items, parentTitles = []) => {
+                    for (const item of (items || [])) {
+                        if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                        const itemTitle = String(item.title || '').trim();
+                        const path = [...parentTitles, itemTitle].filter(Boolean);
+                        let pageNum = null;
+                        try {
+                            let dest = item.dest;
+                            if (typeof dest === 'string') dest = await targetPdfDoc.getDestination(dest);
+                            if (Array.isArray(dest) && dest[0]) {
+                                const pageIndex = Number.isInteger(dest[0])
+                                    ? dest[0]
+                                    : await targetPdfDoc.getPageIndex(dest[0]);
+                                pageNum = pageIndex + 1;
+                            }
+                        } catch (e) {}
+                        if (itemTitle) {
+                            records.push({
+                                key: `${targetSeferId}::outline::${records.length}`,
+                                seferId: targetSeferId,
+                                seferTitle: targetSeferTitle,
+                                label: itemTitle,
+                                kind: 'outline',
+                                pageNum,
+                                text: path.join(' / ')
+                            });
+                        }
+                        if (item.items?.length) await flattenOutline(item.items, path);
+                        if (records.length >= 5000) return;
+                    }
+                };
+                await flattenOutline(outline || []);
+
                 try {
-                    const page = await targetPdfDoc.getPage(p);
-                    const content = await page.getTextContent();
-                    const pageText = content.items.map(it => it.str).join(' ');
-
-                    if (jobId !== currentIndexingJobId) return;
-                    await savePageIndexRecord(targetSeferId, targetSeferTitle, p, pageText);
-
-                    const pct = Math.round((p / maxToIndex) * 100);
-                    els.indexProgressBar.style.width = `${pct}%`;
-                    els.indexStatusLabel.textContent = `Indexing ${p}/${maxToIndex}...`;
+                    const pageLabels = await targetPdfDoc.getPageLabels();
+                    if (Array.isArray(pageLabels)) {
+                        pageLabels.forEach((label, index) => {
+                            const cleanLabel = String(label || '').trim();
+                            if (!cleanLabel || cleanLabel === String(index + 1) || records.length >= 10000) return;
+                            records.push({
+                                key: `${targetSeferId}::label::${index + 1}`,
+                                seferId: targetSeferId,
+                                seferTitle: targetSeferTitle,
+                                label: cleanLabel,
+                                kind: 'page-label',
+                                pageNum: index + 1,
+                                text: cleanLabel
+                            });
+                        });
+                    }
                 } catch (e) {}
-            }
 
-            if (jobId === currentIndexingJobId) {
-                els.indexStatusLabel.textContent = `Indexed (${maxToIndex} p.)`;
-                setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 1000);
+                if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
+                const count = await replaceSeferMetadataIndex(targetSeferId, records);
+                if (jobId === currentIndexingJobId) els.indexStatusLabel.textContent = `Indexed metadata (${count} items)`;
+            } catch (e) {
+                if (jobId === currentIndexingJobId) {
+                    console.warn('PDF metadata indexing failed:', e);
+                    els.indexStatusLabel.textContent = 'Metadata unavailable';
+                }
             }
         }
 
@@ -4584,14 +4659,6 @@
                 saveSeferMetadata();
                 showToast('נוסף להערות על הדף');
             });
-            document.getElementById('btnOcrSaveToIndex').addEventListener('click', async () => {
-                const txt = document.getElementById('ocrResultTextarea').value.trim();
-                if (!txt || !state.seferId) return;
-                const targetPage = lastOcrPageNumber || state.currentPage;
-                await savePageIndexRecord(state.seferId, state.seferTitle, targetPage, txt);
-                showToast(`Saved OCR text for ${pageToDafLabel(targetPage)} to offline search index`);
-            });
-
             document.querySelectorAll('.hl-swatch').forEach(sw => {
                 sw.addEventListener('click', () => {
                     document.querySelectorAll('.hl-swatch').forEach(s => {
@@ -4645,55 +4712,50 @@
                 }
 
                 const allPages = await getAllIndexedPages();
-                const matches = allPages.filter(rec => rec.text.toLowerCase().includes(q.toLowerCase())).slice(0, 40);
+                const matches = allPages
+                    .filter(rec => String(rec.text || '').toLowerCase().includes(q.toLowerCase()))
+                    .slice(0, 40);
 
                 if (matches.length === 0) {
-                    els.searchResultsList.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">No matches found for "${escapeHtml(q)}".</div>`;
+                    els.searchResultsList.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">No metadata or table-of-contents matches found for "${escapeHtml(q)}".</div>`;
                     return;
                 }
 
                 matches.forEach(m => {
-                    const idx = m.text.toLowerCase().indexOf(q.toLowerCase());
+                    const textValue = String(m.text || '');
+                    const idx = textValue.toLowerCase().indexOf(q.toLowerCase());
                     const start = Math.max(0, idx - 30);
-                    const rawSnippet = m.text.slice(start, idx + q.length + 40);
+                    const rawSnippet = textValue.slice(start, idx + q.length + 40);
                     const safeSnippet = escapeHtml(rawSnippet).replace(
                         new RegExp(`(${escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'),
                         '<mark class="bg-amber-200/80 text-stone-900 rounded px-0.5">$1</mark>'
                     );
                     const safeTitle = escapeHtml(m.seferTitle);
+                    const safeLabel = escapeHtml(m.label || 'PDF contents');
+                    const locationLabel = m.pageNum ? escapeHtml(pageToDafLabel(m.pageNum)) : 'פרטי הספר';
                     const item = document.createElement('div');
                     item.className = 'p-2.5 rounded-lg bg-stone-50 hover:bg-stone-100 cursor-pointer transition space-y-1';
                     item.innerHTML = `
-                        <div class="flex items-center justify-between text-xs">
+                        <div class="flex items-center justify-between text-xs gap-2">
                             <span class="font-bold text-stone-800 hebrew-serif truncate">${safeTitle}</span>
-                            <span class="text-amber-800 font-semibold hebrew-serif shrink-0">${pageToDafLabel(m.pageNum)}</span>
+                            <span class="text-amber-800 font-semibold hebrew-serif shrink-0">${locationLabel}</span>
                         </div>
+                        <div class="text-[10px] text-stone-400">${safeLabel}</div>
                         <p class="text-xs text-stone-500 hebrew-serif line-clamp-2" dir="auto">...${safeSnippet}...</p>
                     `;
                     item.addEventListener('click', async () => {
                         if (m.seferId !== state.seferId) {
                             const recents = await getAllRecents();
                             const target = recents.find(r => r.id === m.seferId);
-                            if (target && target.pdfBytes) {
-                                await loadPdfFromBytes(target.pdfBytes, target.title, target.id);
-                            }
+                            if (target && target.pdfBytes) await loadPdfFromBytes(target.pdfBytes, target.title, target.id);
                         }
-                        goToPage(m.pageNum);
+                        if (m.pageNum) goToPage(m.pageNum);
                     });
                     els.searchResultsList.appendChild(item);
                 });
             });
 
             els.btnIndexCurrent.addEventListener('click', () => indexActiveSeferInBackground());
-
-            document.getElementById('btnOcrCurrentPageIndex').addEventListener('click', async () => {
-                if (!state.pdfDoc) return;
-                const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
-                if (text && state.seferId) {
-                    await savePageIndexRecord(state.seferId, state.seferTitle, state.currentPage, text);
-                    showToast(`Indexed ${pageToDafLabel(state.currentPage)} via Hebrew OCR`);
-                }
-            });
 
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
 
