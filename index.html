@@ -85,6 +85,39 @@
             background: rgba(28, 25, 23, 0.32);
         }
 
+        /* The page viewport gets a proper, easy-to-grab reading scrollbar.
+           Keep the tiny minimalist bars for secondary panels and lists. */
+        #bookViewport {
+            scrollbar-width: auto;
+            scrollbar-color: rgba(120, 105, 82, 0.62) rgba(120, 105, 82, 0.10);
+            scrollbar-gutter: stable;
+            overscroll-behavior: contain;
+        }
+        #bookViewport::-webkit-scrollbar {
+            width: 13px;
+            height: 13px;
+        }
+        #bookViewport::-webkit-scrollbar-track {
+            background: rgba(120, 105, 82, 0.09);
+            border-radius: 9999px;
+            margin: 8px;
+        }
+        #bookViewport::-webkit-scrollbar-thumb {
+            min-height: 48px;
+            background: rgba(120, 105, 82, 0.55);
+            border: 3px solid transparent;
+            background-clip: padding-box;
+            border-radius: 9999px;
+        }
+        #bookViewport::-webkit-scrollbar-thumb:hover {
+            background: rgba(92, 75, 51, 0.82);
+            border: 2px solid transparent;
+            background-clip: padding-box;
+        }
+        #bookViewport::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
         /* Reading Desk Canvas */
         .reading-desk {
             background-color: #f1efe9;
