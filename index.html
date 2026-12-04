@@ -3270,8 +3270,9 @@
                 return cleaned;
             } catch (err) {
                 console.error('OCR Error:', err);
-                statusSub.textContent = 'OCR failed — check connection or load local .traineddata';
-                ocrTextarea.value = 'שגיאה בטעינת מנוע ה-OCR. ודא חיבור לאינטרנט בטעינה הראשונה או טען קובץ .traineddata מקומי.';
+                const detail = String(err?.message || err || 'Unknown OCR error').slice(0, 180);
+                statusSub.textContent = 'OCR failed. The PDF is unchanged; error details are shown below.';
+                ocrTextarea.value = `שגיאה בפענוח OCR: ${detail}\nנסה לבחור אזור קטן יותר או להחליף למסנן אחר. קובץ ה-PDF המקורי לא שונה.`;
                 progressWrap.classList.add('hidden');
                 return '';
             }
