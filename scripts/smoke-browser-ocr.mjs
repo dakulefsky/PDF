@@ -111,6 +111,61 @@ try {
     throw new Error('PDF.js loaded the sample but failed to render its page content.');
   }
 
+  const appLoadSmoke = await page.evaluate(async () => {
+    const makePdf = async (title, pageCount, twoColumns = false) => {
+      const doc = await PDFLib.PDFDocument.create();
+      const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+      for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        const pdfPage = doc.addPage([612, 792]);
+        if (twoColumns) {
+          for (let row = 0; row < 16; row++) {
+            const y = 740 - row * 30;
+            pdfPage.drawText('LEFT COLUMN PRINTED TEXT WITH REFERENCES 123456789', { x: 48, y, size: 8.5, font });
+            pdfPage.drawText('RIGHT COLUMN PRINTED TEXT WITH REFERENCES 987654321', { x: 330, y, size: 8.5, font });
+          }
+        } else {
+          pdfPage.drawText(title, { x: 48, y: 740, size: 16, font });
+        }
+      }
+      return doc.save();
+    };
+
+    const supersededBytes = await makePdf('Superseded document', 1);
+    const latestBytes = await makePdf('Latest document', 2, true);
+    const firstLoad = window.loadPdfFromBytes(supersededBytes, 'Superseded.pdf');
+    const secondLoad = window.loadPdfFromBytes(latestBytes, 'Latest.pdf');
+    await Promise.all([firstLoad, secondLoad]);
+
+    const activeTitle = document.getElementById('activeSeferTitle')?.textContent?.trim() || '';
+    const totalPages = Number(document.getElementById('totalPagesLabel')?.textContent || 0);
+    const sourceCanvas = document.getElementById('pdfCanvasA');
+    const logicalCanvas = document.getElementById('ocrCanvasA');
+    const split = window.detectHebrewTwoColumnRegions(sourceCanvas);
+    if (!split) return { activeTitle, totalPages, columnsDetected: false };
+
+    const logicalW = logicalCanvas.width || sourceCanvas.width;
+    const logicalH = logicalCanvas.height || sourceCanvas.height;
+    const toLogical = rect => ({
+      x: rect.x / sourceCanvas.width * logicalW,
+      y: rect.y / sourceCanvas.height * logicalH,
+      w: rect.w / sourceCanvas.width * logicalW,
+      h: rect.h / sourceCanvas.height * logicalH
+    });
+    const rightCrop = await window.renderHighDpiPdfCrop(1, toLogical(split.rightRect), sourceCanvas, logicalCanvas);
+    const leftCrop = await window.renderHighDpiPdfCrop(1, toLogical(split.leftRect), sourceCanvas, logicalCanvas);
+    return {
+      activeTitle, totalPages, columnsDetected: true,
+      rightCrop: { width: rightCrop.width, height: rightCrop.height },
+      leftCrop: { width: leftCrop.width, height: leftCrop.height },
+      fullPageWidth: sourceCanvas.width
+    };
+  });
+  console.log('App PDF load/cancel and two-column crop smoke result:', JSON.stringify(appLoadSmoke));
+  if (appLoadSmoke.activeTitle !== 'Latest' || appLoadSmoke.totalPages !== 2 ||
+      !appLoadSmoke.columnsDetected || appLoadSmoke.rightCrop.width >= appLoadSmoke.fullPageWidth * 2) {
+    throw new Error('The app PDF loader did not preserve the newest file or its high-resolution two-column crop failed.');
+  }
+
   const preprocessSmoke = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 640;
