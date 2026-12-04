@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Otzar Seforim — אוצר הספרים",
-  "short_name": "אוצר הספרים",
-  "description": "A Hebrew PDF study reader for Seforim.",
+  "name": "Otzar Seforim | אוצר הספרים",
+  "short_name": "Otzar",
+  "description": "A focused, offline-ready reader for Hebrew seforim.",
   "start_url": "./?source=installed-app",
   "scope": "./",
   "lang": "en",
@@ -11,29 +11,31 @@
   "theme_color": "#1c1917",
   "icons": [
     {
+      "src": "./icons/otzar-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "./icons/otzar-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "./icons/otzar-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./icons/otzar-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "file_handlers": [
     {
       "action": "./",
       "accept": {
-        "application/pdf": [".pdf"]
+        "application/pdf": [
+          ".pdf"
+        ]
       }
     }
   ]

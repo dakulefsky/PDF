@@ -8,13 +8,23 @@ const SHELL_FILES = [
   './manifest.webmanifest',
   './icons/otzar-icon.svg',
   './icons/otzar-icon-192.png',
-  './icons/otzar-icon-512.png'
+  './icons/otzar-icon-512.png',
+  './tessdata/heb_rivok.traineddata',
+  './tessdata/LICENSE',
+  './tessdata/NOTICE',
+  './tessdata/heb.traineddata',
+  './tessdata/heb_rashi.traineddata',
+  './vendor-assets.json'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await Promise.all(SHELL_FILES.map(async (path) => {
+    const vendorManifestResponse = await fetch(new URL('./vendor-assets.json', self.registration.scope));
+    if (!vendorManifestResponse.ok) throw new Error('Could not load vendor asset manifest');
+    const vendorAssets = await vendorManifestResponse.json();
+    const allShellFiles = [...SHELL_FILES, ...vendorAssets];
+    await Promise.all(allShellFiles.map(async (path) => {
       const url = new URL(path, self.registration.scope);
       const response = await fetch(new Request(url, { cache: 'reload' }));
       if (!response.ok) throw new Error(`Could not cache ${url.pathname}`);
@@ -46,6 +56,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (requestUrl.pathname.endsWith('/tessdata/heb_rivok.traineddata') || requestUrl.pathname.endsWith('/tessdata/LICENSE') || requestUrl.pathname.endsWith('/tessdata/NOTICE')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(request, response.clone());
+      return response;
+    })());
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       const shellUrl = new URL('./', self.registration.scope);
@@ -66,7 +88,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (request.destination === 'script' || request.destination === 'style' || request.destination === 'image' || request.destination === 'font' || requestUrl.pathname.endsWith('.webmanifest')) {
+  if (request.destination === 'script' || request.destination === 'worker' || request.destination === 'style' || request.destination === 'image' || request.destination === 'font' || requestUrl.pathname.endsWith('.webmanifest') || requestUrl.pathname.endsWith('.wasm') || requestUrl.pathname.endsWith('.traineddata')) {
     event.respondWith((async () => {
       const cache = await caches.open(SHELL_CACHE);
       try {

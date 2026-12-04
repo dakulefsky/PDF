@@ -11,24 +11,23 @@
     <title>Otzar Seforim — אוצר הספרים</title>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="./vendor/tailwindcss.js"></script>
 
     <!-- Google Fonts: Frank Ruhl Libre & Heebo (Hebrew), Newsreader & Inter (UI) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+    <!-- System font fallbacks keep typography available without a network connection. -->
 
     <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="stylesheet" href="./vendor/phosphor/regular/style.css">
+    <link rel="stylesheet" href="./vendor/phosphor/fill/style.css">
 
     <!-- PDF.js (Mozilla PDF Engine) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="./vendor/pdf.min.js"></script>
 
     <!-- PDF-Lib (For Built-In Sample Masechet Berachot Generator) -->
-    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="./vendor/pdf-lib.min.js"></script>
 
     <!-- Tesseract.js (Offline-Capable WASM Hebrew OCR Engine) -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="./vendor/tesseract.min.js"></script>
 
     <style>
         :root {
@@ -363,6 +362,95 @@
                 object-fit: contain;
             }
         }
+
+        /* Unified control language: consistent typography, focus, disabled and press states.
+           Intentional segmented controls, color swatches and toggles keep their own treatment. */
+        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn) {
+            font-family: inherit;
+            -webkit-tap-highlight-color: transparent;
+            transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+            transition-duration: 140ms;
+            transition-timing-function: ease-out;
+        }
+        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn):focus-visible {
+            outline: 2px solid rgba(180, 83, 9, 0.72);
+            outline-offset: 2px;
+            box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
+        }
+        button:disabled, button[aria-disabled="true"] {
+            cursor: not-allowed !important;
+            opacity: 0.48;
+            box-shadow: none !important;
+        }
+        button:not(:disabled):not([aria-disabled="true"]):active {
+            transform: translateY(1px);
+        }
+        .seg-pill-group {
+            padding: 3px;
+            gap: 3px;
+            border-radius: 9px;
+            background: #f5f5f4;
+            border-color: #e7e5e4;
+        }
+        .seg-pill-btn {
+            min-height: 28px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .seg-pill-btn.active {
+            color: #1c1917;
+            background: #fff;
+            box-shadow: 0 1px 2px rgba(28,25,23,.10);
+        }
+        .left-tab-btn {
+            min-height: 34px;
+            border: 1px solid transparent;
+            border-radius: 7px;
+            font-size: 12px;
+        }
+        .left-tab-btn:hover {
+            background: #f5f5f4;
+        }
+        .left-tab-btn.bg-white {
+            background: #fff;
+            color: #1c1917;
+            border-color: #e7e5e4;
+            box-shadow: 0 1px 2px rgba(28,25,23,.08);
+        }
+
+        /* Shared button variants. Preserve each control's intended size, but give
+           primary, secondary and quiet actions one coherent visual language. */
+        button[class*="bg-amber-500"] {
+            background-color: #a94b08 !important;
+            color: #fff !important;
+            border: 1px solid #a94b08 !important;
+            border-radius: 8px !important;
+            font-weight: 600;
+        }
+        button[class*="bg-amber-500"]:hover:not(:disabled) {
+            background-color: #923f07 !important;
+        }
+        button[class*="bg-stone-900"] {
+            background-color: #292524 !important;
+            color: #fff !important;
+            border: 1px solid #292524 !important;
+            border-radius: 8px !important;
+        }
+        button[class*="bg-white"][class*="border-stone-200"] {
+            background-color: #fff !important;
+            border-color: #d6d3d1 !important;
+            color: #44403c !important;
+            border-radius: 8px !important;
+        }
+        button[class*="bg-white"][class*="border-stone-200"]:hover:not(:disabled) {
+            background-color: #fafaf9 !important;
+            border-color: #a8a29e !important;
+        }
+        .left-tab-btn:focus-visible {
+            outline-offset: 1px;
+        }
+
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
@@ -382,9 +470,12 @@
                 <i class="ph ph-sidebar-simple text-lg"></i>
             </button>
 
-            <div class="flex items-center gap-2 pr-2 border-r border-stone-200">
-                <span class="hebrew-serif text-lg font-bold tracking-tight text-stone-900">אוצר הספרים</span>
-                <span class="text-xs text-stone-400 font-medium hidden sm:inline">Otzar Seforim</span>
+            <div class="flex items-center gap-2.5 pr-3 border-r border-stone-200">
+                <img src="./icons/otzar-icon.svg" alt="" class="h-7 w-7 shrink-0 rounded-lg shadow-sm" width="28" height="28">
+                <div class="flex flex-col leading-none gap-1">
+                    <span class="hebrew-serif text-[17px] font-bold tracking-tight text-stone-900">אוצר הספרים</span>
+                    <span class="text-[10px] tracking-[0.12em] uppercase text-stone-400 font-semibold hidden sm:inline">Otzar Seforim</span>
+                </div>
             </div>
 
             <!-- Open PDF -->
@@ -488,9 +579,7 @@
                     <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
                 </div>
 
-                <button id="btnAddBookmark" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Bookmark Page">
-                    <i id="bookmarkIcon" class="ph ph-bookmark-simple text-base"></i>
-                </button>
+                <span id="bookmarkIcon" class="hidden" aria-hidden="true"></span>
 
                 <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
                     <i class="ph ph-printer text-base"></i>
@@ -553,7 +642,7 @@
              ====================================================================== -->
         <aside id="leftSidebar" class="sidebar-drawer w-68 bg-white border-r border-stone-200/80 flex flex-col z-30 shrink-0">
             <!-- Sidebar Tabs -->
-            <div class="p-2 border-b border-stone-100 grid grid-cols-4 gap-1 bg-stone-50/50">
+            <div class="p-2 border-b border-stone-100 grid grid-cols-3 gap-1 bg-stone-50/50">
                 <button data-left-tab="recents" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium bg-white text-stone-900 shadow-sm transition">
                     ספרים
                 </button>
@@ -562,9 +651,6 @@
                 </button>
                 <button data-left-tab="search" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition">
                     חיפוש
-                </button>
-                <button data-left-tab="lexicon" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition" title="Roshei Teivos & Aramaic Gemara Lexicon">
-                    ר״ת
                 </button>
             </div>
 
@@ -633,20 +719,6 @@
                 </div>
             </div>
 
-            <!-- TAB 4: ROSHEI TEIVOS & ARAMAIC GEMARA LEXICON -->
-            <div id="tabPanelLexicon" class="hidden flex-1 flex flex-col overflow-hidden">
-                <div class="p-3 border-b border-stone-100 space-y-2 bg-stone-50/40">
-                    <div class="relative">
-                        <i class="ph ph-translate absolute left-2.5 top-2.5 text-stone-400 text-xs"></i>
-                        <input id="lexiconSearchInput" type="text" dir="rtl" placeholder="חפש ראשי תיבות או מילה בארמית..." class="w-full bg-white border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:border-stone-400 hebrew-serif" />
-                    </div>
-                    <div class="flex items-center justify-between text-[10.5px] text-stone-400">
-                        <span>ראשי תיבות ומילון ארמי-עברי</span>
-                        <span id="lexiconCountLabel" class="font-mono">100+ terms</span>
-                    </div>
-                </div>
-                <div id="lexiconResultsList" class="flex-1 overflow-y-auto p-2 space-y-1.5"></div>
-            </div>
         </aside>
 
         <!-- ======================================================================
@@ -962,7 +1034,12 @@
 
                 <!-- Desktop App & Backup -->
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100">
-                    <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                    <div class="flex items-center gap-2">
+                        <button id="btnCheckAppUpdate" class="px-3 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                            <i class="ph ph-arrow-clockwise text-sm"></i>
+                            <span>Check for Updates</span>
+                        </button>
+                        <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
                         <i class="ph ph-desktop text-sm"></i>
                         <span>Update / Download Windows App</span>
                     </button>
@@ -1177,7 +1254,7 @@
         // Security mitigation for CVE-2024-4367: never allow PDF-controlled font code to reach eval.
         // Configure PDF.js worker
         if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
         }
 
         // =========================================================================
@@ -2537,20 +2614,21 @@
         const OPEN_SOURCE_OCR_MODELS = {
             heb_best: {
                 lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
+                langPath: './tessdata',
                 gzip: false,
                 label: 'Unquantized Classical Hebrew (tessdata_best)'
             },
             heb_rivok: {
-                lang: 'heb',
-                langPath: 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
-                directUrl: 'https://cdn.jsdelivr.net/gh/RivoksLab/tesseract-heb-rivok@main/heb_rivok.traineddata',
+                lang: 'heb_rivok',
+                // Int8 model: about 5.7 MB and benchmarked within 0.1 percentage
+                // points of the larger float model on old Hebrew book scans.
+                langPath: './tessdata',
                 gzip: false,
-                label: 'Rivok Classical Seforim Print (heb_rivok)'
+                label: 'Rivok Old-Print Hebrew (heb_rivok)'
             },
             heb_rashi: {
                 lang: 'heb_rashi',
-                langPath: 'https://cdn.jsdelivr.net/gh/AvtechScientific/Rashi-Script-Tesseract@master',
+                langPath: './tessdata',
                 gzip: false,
                 label: 'Open-Source Rashi & Tosafos Script (heb_rashi)'
             }
@@ -2578,6 +2656,8 @@
                 try {
                     const rashiWorker = await Tesseract.createWorker('heb_rashi', 1, {
                         langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
+                        workerPath: './vendor/tesseract-worker.min.js',
+                        corePath: './vendor/tesseract-core',
                         gzip: false,
                         logger
                     });
@@ -2592,6 +2672,8 @@
                 try {
                     const comboWorker = await Tesseract.createWorker(['heb', 'heb_rashi'], 1, {
                         langPath: OPEN_SOURCE_OCR_MODELS.heb_rashi.langPath,
+                        workerPath: './vendor/tesseract-worker.min.js',
+                        corePath: './vendor/tesseract-core',
                         gzip: false,
                         logger
                     });
@@ -2605,6 +2687,8 @@
             const cfg = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
             const worker = await Tesseract.createWorker(cfg.lang, 1, {
                 langPath: cfg.langPath,
+                workerPath: './vendor/tesseract-worker.min.js',
+                corePath: './vendor/tesseract-core',
                 gzip: cfg.gzip,
                 logger
             });
@@ -2615,20 +2699,13 @@
 
         function cleanHebrewSeforimText(rawText) {
             if (!rawText) return '';
-            let text = rawText;
-
-            const shouldClean = document.getElementById('chkCleanRosheiTeivos')?.checked ?? true;
-            if (shouldClean) {
-                text = text.replace(/([א-ת])(?:''|""|"|״)([א-ת])/g, '$1״$2');
-                text = text.replace(/([א-ת])'(?=\s|$|[.,:;])/g, '$1׳');
-                text = text.replace(/([א-ת])[|lI1]([א-ת])/g, '$1ו$2');
-                text = text.replace(/([א-ת])[ךםןףץ]([א-ת])/g, (m, a, b) => `${a}ו${b}`);
-                text = text.replace(/(?<=^|\s)[|lI](?=[א-ת])/g, 'ו');
-            }
-
-            return text
+            // Never "repair" Hebrew letters heuristically: those substitutions can turn
+            // valid final letters into ו and silently destroy otherwise usable OCR.
+            // Keep only layout whitespace normalization; preserve the recognizer's words.
+            return String(rawText)
+                .replace(/\r\n?/g, '\n')
                 .split('\n')
-                .map(line => line.replace(/\s+/g, ' ').trim())
+                .map(line => line.replace(/[\t ]+/g, ' ').trim())
                 .filter(line => line.length > 0)
                 .join('\n');
         }
@@ -2883,6 +2960,81 @@
             return outCanvas;
         }
 
+        // Detect a genuine two-column page from the vertical ink projection.
+        // The scan is sampled sparsely so full-page OCR setup stays inexpensive.
+        function detectHebrewTwoColumnRegions(canvas) {
+            if (!canvas || canvas.width < 500 || canvas.height < 500) return null;
+            const w = canvas.width;
+            const h = canvas.height;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            if (!ctx) return null;
+            const sample = ctx.getImageData(0, 0, w, h).data;
+            const stepX = Math.max(1, Math.floor(w / 900));
+            const stepY = Math.max(1, Math.floor(h / 260));
+            const bins = [];
+            for (let x = 0; x < w; x += stepX) {
+                let ink = 0, seen = 0;
+                for (let y = Math.floor(h * 0.09); y < Math.floor(h * 0.91); y += stepY) {
+                    const p = (y * w + x) * 4;
+                    const lum = 0.299 * sample[p] + 0.587 * sample[p + 1] + 0.114 * sample[p + 2];
+                    if (lum < 185) ink++;
+                    seen++;
+                }
+                bins.push(seen ? ink / seen : 0);
+            }
+            const smoothRadius = Math.max(2, Math.round(bins.length * 0.004));
+            const smooth = bins.map((_, i) => {
+                let sum = 0, n = 0;
+                for (let j = Math.max(0, i - smoothRadius); j <= Math.min(bins.length - 1, i + smoothRadius); j++) {
+                    sum += bins[j]; n++;
+                }
+                return sum / Math.max(1, n);
+            });
+            const centerStart = Math.floor(bins.length * 0.34);
+            const centerEnd = Math.ceil(bins.length * 0.66);
+            let valley = -1, valleyValue = Infinity;
+            for (let i = centerStart; i < centerEnd; i++) {
+                if (smooth[i] < valleyValue) { valleyValue = smooth[i]; valley = i; }
+            }
+            if (valley < 0) return null;
+            const bandMean = (a, b) => {
+                let sum = 0, n = 0;
+                for (let i = a; i < b; i++) { sum += smooth[i]; n++; }
+                return n ? sum / n : 0;
+            };
+            const leftInk = bandMean(Math.floor(bins.length * 0.12), Math.floor(bins.length * 0.34));
+            const rightInk = bandMean(Math.ceil(bins.length * 0.66), Math.ceil(bins.length * 0.88));
+            const sideInk = Math.min(leftInk, rightInk);
+            if (sideInk < 0.025 || valleyValue > Math.max(0.012, sideInk * 0.34)) return null;
+
+            let lo = valley, hi = valley;
+            const threshold = Math.max(0.012, sideInk * 0.42);
+            while (lo > Math.floor(bins.length * 0.28) && smooth[lo - 1] <= threshold) lo--;
+            while (hi < Math.ceil(bins.length * 0.72) && smooth[hi + 1] <= threshold) hi++;
+            const gapRatio = (hi - lo + 1) * stepX / w;
+            if (gapRatio < 0.006 || gapRatio > 0.085) return null;
+
+            const gutterX = Math.round(((lo + hi + 1) / 2) * stepX);
+            const margin = Math.max(8, Math.round(w * 0.008));
+            const leftWidth = Math.max(0, gutterX - margin);
+            const rightX = Math.min(w, gutterX + margin);
+            if (leftWidth < w * 0.30 || (w - rightX) < w * 0.30) return null;
+
+            const makeCrop = (x, width) => {
+                const out = document.createElement('canvas');
+                out.width = width;
+                out.height = h;
+                out.getContext('2d').drawImage(canvas, x, 0, width, h, 0, 0, width, h);
+                return out;
+            };
+            // Hebrew reading order: right-hand column first, then left-hand column.
+            return {
+                right: makeCrop(rightX, w - rightX),
+                left: makeCrop(0, leftWidth),
+                gutterX
+            };
+        }
+
         async function runHebrewOcrOnCanvasRegion(sourcePdfCanvas, cropRect = null, pageNumber = null, logicalCanvas = null) {
             lastOcrSourceCanvas = sourcePdfCanvas;
             lastOcrLogicalCanvas = logicalCanvas || lastOcrLogicalCanvas || document.getElementById('ocrCanvasA');
@@ -2904,6 +3056,7 @@
             ocrTextarea.placeholder = 'מפענח טקסט עברי ברזולוציה גבוהה (300 DPI)...';
 
             try {
+                let nativeFallbackText = '';
                 const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
                 const processedCanvas = preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
 
@@ -2932,34 +3085,91 @@
 
                     statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
                     const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
-                    if (winNativeText && winNativeText.length >= 2) {
-                        const cleanedWin = cleanHebrewSeforimText(winNativeText);
-                        progressBar.style.width = '100%';
-                        statusSub.textContent = 'Recognized via Native Windows.Media.Ocr (Offline)';
-                        ocrTextarea.value = cleanedWin;
-                        setTimeout(() => progressWrap.classList.add('hidden'), 350);
-                        return cleanedWin;
+                    const nativeHebrewCount = (String(winNativeText || '').match(/[\u0590-\u05FF]/g) || []).length;
+                    if (nativeHebrewCount >= 3) {
+                        // Keep native OCR as a last-resort fallback. The dedicated
+                        // Hebrew model below gets first chance at recognizing old print.
+                        nativeFallbackText = cleanHebrewSeforimText(winNativeText);
                     }
                 }
 
-                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? 'heb_best' : selectedOcrEngine;
+                const modelToLoad = selectedOcrEngine === 'otzaria_hybrid' ? 'heb_rivok' : selectedOcrEngine;
                 const modelMeta = OPEN_SOURCE_OCR_MODELS[modelToLoad] || OPEN_SOURCE_OCR_MODELS.heb_best;
-                statusSub.textContent = `Running ${modelMeta.label} at 300 DPI...`;
+                statusSub.textContent = `Loading ${modelMeta.label}...`;
 
                 const worker = await getOrCreateSeforimTesseractWorker(modelToLoad);
-                await worker.setParameters({
-                    tessedit_pageseg_mode: '6',
-                    preserve_interword_spaces: '1'
-                });
+                const countHebrew = (value) => (String(value || '').match(/[\u0590-\u05FF]/g) || []).length;
+                const rankOcr = (result) => {
+                    const text = String(result?.text || '').trim();
+                    const hebrew = countHebrew(text);
+                    const words = text.split(/\s+/).filter(Boolean).length;
+                    const confidence = Number(result?.confidence) || 0;
+                    return hebrew * 2 + Math.min(words, 250) * 0.12 + confidence * 0.18;
+                };
+                const attempts = [];
+                const recognizePass = async (canvas, psm, label) => {
+                    statusSub.textContent = label;
+                    await worker.setParameters({
+                        tessedit_pageseg_mode: String(psm),
+                        preserve_interword_spaces: '1',
+                        user_defined_dpi: '300'
+                    });
+                    const result = await worker.recognize(canvas);
+                    attempts.push({ data: result.data || {}, label });
+                    return result.data || {};
+                };
 
-                const { data } = await worker.recognize(processedCanvas);
-                const cleaned = cleanHebrewSeforimText(data.text || '');
+                const recognizeBestForRegion = async (regionCanvas, regionLabel) => {
+                    let best = await recognizePass(regionCanvas, regionLabel === 'page' ? 3 : 6, `Recognizing ${regionLabel} (structured text)...`);
+                    let score = rankOcr(best);
+                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
+                        const softCanvas = preprocessSeforimCanvas(regionCanvas, 'soft');
+                        const soft = await recognizePass(softCanvas, 6, `Recovering faint letters in ${regionLabel}...`);
+                        if (rankOcr(soft) > score) { best = soft; score = rankOcr(soft); }
+                    }
+                    if (countHebrew(best.text) < 12 || (Number(best.confidence) || 0) < 35) {
+                        const raw = await recognizePass(regionCanvas, 11, `Trying original scan in ${regionLabel}...`);
+                        if (rankOcr(raw) > score) best = raw;
+                    }
+                    return best;
+                };
 
+                // Igros Moshe-era seforim commonly use two narrow columns. Detect
+                // the central gutter and OCR each column independently, right-to-left.
+                // If the page is single-column or detection is uncertain, retain the
+                // full-page recognition path rather than risking a bad split.
+                const twoColumns = cropRect ? null : detectHebrewTwoColumnRegions(hiDpiRawCanvas);
+                let bestData;
+                if (twoColumns) {
+                    statusSub.textContent = 'Two-column page detected — reading right column, then left...';
+                    const rightData = await recognizeBestForRegion(
+                        preprocessSeforimCanvas(twoColumns.right, selectedOcrFilter), 'right column'
+                    );
+                    const leftData = await recognizeBestForRegion(
+                        preprocessSeforimCanvas(twoColumns.left, selectedOcrFilter), 'left column'
+                    );
+                    bestData = {
+                        text: [rightData.text, leftData.text].filter(Boolean).join('\n\n'),
+                        confidence: Math.round(((Number(rightData.confidence) || 0) + (Number(leftData.confidence) || 0)) / 2)
+                    };
+                } else {
+                    bestData = await recognizeBestForRegion(processedCanvas, 'page');
+                }
+
+                let chosenText = bestData.text || '';
+                if (countHebrew(chosenText) < 3 && countHebrew(nativeFallbackText) >= 3) {
+                    chosenText = nativeFallbackText;
+                    statusSub.textContent = 'Using Windows OCR fallback — dedicated Hebrew model found no text.';
+                }
+                const cleaned = cleanHebrewSeforimText(chosenText);
+                const hebrewCount = countHebrew(cleaned);
                 progressBar.style.width = '100%';
-                const conf = data.confidence ? ` (${Math.round(data.confidence)}% conf)` : '';
-                statusSub.textContent = `Completed — ${modelMeta.label}${conf}`;
-                ocrTextarea.value = cleaned || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף פילטר.';
-                setTimeout(() => progressWrap.classList.add('hidden'), 500);
+                const conf = Number(bestData.confidence) ? ` (${Math.round(bestData.confidence)}% confidence)` : '';
+                statusSub.textContent = hebrewCount >= 3
+                    ? `Completed — ${twoColumns ? 'right-to-left two-column' : 'full-page'} · best of ${attempts.length} OCR passes · ${modelMeta.label}${conf}`
+                    : 'OCR could not confidently recognize Hebrew text. Try selecting a text column or using the Rashi mode.';
+                ocrTextarea.value = cleaned || 'לא זוהה טקסט. הסריקה נוסתה בשלוש שיטות; נסה לבחור עמודה אחת, להגדיל את האזור או להחליף בין כתב רגיל לכתב רש״י.';
+                setTimeout(() => progressWrap.classList.add('hidden'), 700);
                 return cleaned;
             } catch (err) {
                 console.error('OCR Error:', err);
@@ -3654,6 +3864,7 @@
         // 12. INSTALLABLE APP, UPDATE CHECKS & WINDOWS FILE EXPLORER LAUNCH HANDLER
         // =========================================================================
         let deferredPwaPrompt = null;
+        let appServiceWorkerRegistration = null;
         const APP_BUILD_ID = document.querySelector('meta[name="app-build-id"]')?.content || 'development';
         const appBaseUrl = new URL('./', window.location.href);
         let announcedAppBuildId = null;
@@ -3665,16 +3876,24 @@
         }
 
         async function checkForAppUpdate() {
-            if (APP_BUILD_ID === '__APP_BUILD_ID__' || APP_BUILD_ID === 'development' || !navigator.onLine) return;
+            if (!navigator.onLine) return { status: 'offline' };
+            if (location.protocol === 'file:') return { status: 'local-copy' };
+            if (APP_BUILD_ID === '__APP_BUILD_ID__' || APP_BUILD_ID === 'development') return { status: 'unpublished' };
             try {
                 const versionUrl = new URL('app-version.json', appBaseUrl);
                 versionUrl.searchParams.set('check', String(Date.now()));
                 const response = await fetch(versionUrl, { cache: 'no-store' });
-                if (!response.ok) return;
+                if (response.status === 404) return { status: 'unpublished' };
+                if (!response.ok) return { status: 'unreachable', httpStatus: response.status };
                 const info = await response.json();
-                if (info.version && info.version !== APP_BUILD_ID) showAppUpdateNotice(info.version);
-            } catch (e) {
-                // Update checks are best-effort; the installed app keeps working offline.
+                if (!info.version) return { status: 'unpublished' };
+                if (info.version !== APP_BUILD_ID) {
+                    showAppUpdateNotice(info.version);
+                    return { status: 'available', version: info.version };
+                }
+                return { status: 'current' };
+            } catch (error) {
+                return { status: 'unreachable' };
             }
         }
 
@@ -3682,13 +3901,48 @@
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
                 const serviceWorkerUrl = new URL('service-worker.js', appBaseUrl);
                 navigator.serviceWorker.register(serviceWorkerUrl, { scope: appBaseUrl.pathname })
-                    .then(() => checkForAppUpdate())
+                    .then((registration) => {
+                        appServiceWorkerRegistration = registration;
+                    })
                     .catch((e) => console.warn('App update support could not start:', e));
-                window.setInterval(checkForAppUpdate, 5 * 60 * 1000);
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible') checkForAppUpdate();
-                });
             }
+
+            document.getElementById('btnCheckAppUpdate')?.addEventListener('click', async (event) => {
+                const button = event.currentTarget;
+                const label = button.querySelector('span');
+                const originalLabel = label?.textContent || 'Check for Updates';
+                button.disabled = true;
+                if (label) label.textContent = 'Checking…';
+                try {
+                    if (!navigator.onLine) {
+                        showToast('You are offline. Connect to the internet and try again.');
+                        return;
+                    }
+                    if (location.protocol === 'file:') {
+                        showToast('This is a standalone local copy. Download the latest Windows package to update it.');
+                        return;
+                    }
+                    if ('serviceWorker' in navigator && !appServiceWorkerRegistration) {
+                        appServiceWorkerRegistration = await navigator.serviceWorker.getRegistration(appBaseUrl.pathname);
+                    }
+                    if (appServiceWorkerRegistration) {
+                        try {
+                            await appServiceWorkerRegistration.update();
+                        } catch (error) {
+                            console.warn('Service worker update check failed:', error);
+                        }
+                    }
+                    const result = await checkForAppUpdate();
+                    if (result.status === 'available') showToast('Update found. Choose Reload to install it.');
+                    else if (result.status === 'current') showToast('You’re up to date.');
+                    else if (result.status === 'unpublished') showToast('No published version is available at this app address yet.');
+                    else if (result.status === 'offline') showToast('You are offline. Connect to the internet and try again.');
+                    else showToast('Could not reach the published app version. Check your connection and try again.');
+                } finally {
+                    button.disabled = false;
+                    if (label) label.textContent = originalLabel;
+                }
+            });
 
             document.getElementById('btnApplyAppUpdate')?.addEventListener('click', () => window.location.reload());
             document.getElementById('btnDismissAppUpdate')?.addEventListener('click', () => {
@@ -4092,6 +4346,8 @@
                         }
                         const customWorker = await Tesseract.createWorker('heb', 1, {
                             langPath: blobUrl,
+                            workerPath: './vendor/tesseract-worker.min.js',
+                            corePath: './vendor/tesseract-core',
                             gzip: false
                         });
                         tesseractWorkers['custom_local'] = customWorker;
@@ -4255,7 +4511,6 @@
                 }
             });
 
-            els.btnAddBookmark.addEventListener('click', () => toggleBookmarkOnCurrentPage());
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
 
             els.btnSaveQuickHaarah.addEventListener('click', () => {

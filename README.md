@@ -14,11 +14,13 @@ The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). O
 - Export and print annotated pages
 - Study data export/import for bookmarks, highlights, notes, and per book reading metadata
 
-## Storage and internet access
+## Storage and offline use
 
 PDFs, recent books, notes, bookmarks, highlights, and indexed text are kept in browser storage for the site. They are not synchronized between browsers or computers. Clearing the browser's site data can remove them.
 
-The app downloads PDF.js, PDF-Lib, Tesseract.js, icons, and fonts from third party CDNs. Tesseract language data and some OCR engines are also fetched when needed. The app therefore needs an internet connection to load these dependencies or download OCR data. The service worker keeps an app shell available for offline launch, but opening PDFs and OCR still depends on the required libraries/models being available in the browser cache.
+The Pages build bundles the reader's runtime locally: Tailwind, PDF.js and its worker, PDF-Lib, Tesseract.js and its worker, all four Tesseract WASM variants, Phosphor icon fonts, and the Hebrew OCR models. The Rivok old-print Hebrew model, standard Hebrew model, and Rashi model are included in the deployment. The service worker precaches the generated vendor asset manifest and all OCR models during installation.
+
+**Offline use requires one successful online installation/update first.** After the service worker has finished installing and caching the assets, the reader and its OCR engines can run without a network connection. Keep the site's storage intact; clearing browser data removes the offline cache. This is still the browser/PWA build, not yet a self-contained Windows installer.
 
 ## Updates
 
@@ -26,6 +28,8 @@ GitHub Pages publishes the `main` branch. The Pages workflow builds each commit 
 
 **Export Study Data** creates a JSON file containing study metadata. It does not include PDF files or the OCR search index. Keep the original PDFs separately and re-open/re-index them in the same browser after restoring study data.
 
-## Development
+## Development and verification
 
-Edit `index.html` and reload the served page. The application has no package manager or automated test setup at this time.
+Edit `index.html` and reload the served page. `scripts/prepare-pages.sh` builds the same static artifact used for GitHub Pages. `scripts/verify-offline-bundle.py _site` checks that every runtime script, stylesheet, font, OCR model, and worker dependency is present locally and included in the service-worker cache manifest. The `Verify offline runtime and Hebrew OCR` GitHub Actions workflow runs that build, then launches the published artifact in Chromium, checks that PDF.js, PDF-Lib, Tesseract.js, the local WASM core, and the bundled Hebrew model recognize a synthetic Hebrew sample, verifies two-column gutter detection, disables the network, reloads from the service-worker cache, and recognizes the Hebrew sample again.
+
+That browser smoke test is an integration check, not a seforim accuracy benchmark. Real scanned pages—especially two-column 1970s print such as Igros Moshe—still need comparison against a known-good transcription before OCR quality can be signed off.

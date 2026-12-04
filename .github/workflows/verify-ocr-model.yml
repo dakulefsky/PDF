@@ -1,0 +1,85 @@
+name: Verify bundled Hebrew OCR model
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'service-worker.js'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/verify-ocr-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-model-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Download the pinned Rivok model
+        run: |
+          set -euo pipefail
+          MODEL_REV=afb05c908baaa15c695cd599539a606df9d7afa6
+          MODEL_BASE="https://raw.githubusercontent.com/RivoksLab/tesseract-heb-rivok/${MODEL_REV}"
+          mkdir -p _site/tessdata
+          curl --fail --location --retry 3 "${MODEL_BASE}/tessdata/heb_rivok.traineddata" -o _site/tessdata/heb_rivok.traineddata
+          curl --fail --location --retry 3 "${MODEL_BASE}/LICENSE" -o _site/tessdata/LICENSE
+          curl --fail --location --retry 3 "${MODEL_BASE}/NOTICE" -o _site/tessdata/NOTICE
+          test "$(wc -c < _site/tessdata/heb_rivok.traineddata)" -gt 5000000
+          test -s _site/tessdata/LICENSE
+          test -s _site/tessdata/NOTICE
+
+      - name: Verify every runtime dependency is packaged locally
+        run: |
+          set -euo pipefail
+          mkdir -p _site/vendor/tesseract-core _site/tessdata
+          curl --fail --location --retry 3 https://cdn.tailwindcss.com/3.4.17 -o _site/vendor/tailwindcss.js
+          curl --fail --location --retry 3 https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o _site/vendor/pdf.min.js
+          curl --fail --location --retry 3 https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o _site/vendor/pdf.worker.min.js
+          curl --fail --location --retry 3 https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js -o _site/vendor/pdf-lib.min.js
+          curl --fail --location --retry 3 https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js -o _site/vendor/tesseract.min.js
+          curl --fail --location --retry 3 https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js -o _site/vendor/tesseract-worker.min.js
+          CORE_BASE=https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0
+          for asset in tesseract-core.wasm.js tesseract-core.wasm tesseract-core-simd.wasm.js tesseract-core-simd.wasm tesseract-core-lstm.wasm.js tesseract-core-lstm.wasm tesseract-core-simd-lstm.wasm.js tesseract-core-simd-lstm.wasm; do
+            curl --fail --location --retry 3 "${CORE_BASE}/${asset}" -o "_site/vendor/tesseract-core/${asset}"
+          done
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/AvtechScientific/tessdata_contrib/dfae088deccd8a1b2b16027f8ff4fec782099e4e/heb_rashi/fast/heb_rashi.traineddata -o _site/tessdata/heb_rashi.traineddata
+          HEB_REV=e12c65a915945e4c28e237a9b52bc4a8f39a0cec
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/${HEB_REV}/heb.traineddata" -o _site/tessdata/heb.traineddata
+          npm pack @phosphor-icons/web@2.1.1 --pack-destination /tmp
+          mkdir -p /tmp/phosphor _site/vendor/phosphor/regular _site/vendor/phosphor/fill
+          tar -xzf /tmp/phosphor-icons-web-2.1.1.tgz -C /tmp/phosphor
+          cp -R /tmp/phosphor/package/src/regular/. _site/vendor/phosphor/regular/
+          cp -R /tmp/phosphor/package/src/fill/. _site/vendor/phosphor/fill/
+          test -s _site/vendor/tesseract-core/tesseract-core-simd-lstm.wasm
+          test -s _site/tessdata/heb_rashi.traineddata
+          test -s _site/tessdata/heb.traineddata
+          grep -F 'src="./vendor/tailwindcss.js"' index.html
+          grep -F 'src="./vendor/pdf.min.js"' index.html
+          grep -F 'src="./vendor/pdf-lib.min.js"' index.html
+          grep -F 'src="./vendor/tesseract.min.js"' index.html
+          grep -F "workerPath: './vendor/tesseract-worker.min.js'" index.html
+          grep -F "corePath: './vendor/tesseract-core'" index.html
+          grep -F "langPath: './tessdata'" index.html
+          grep -F "'./vendor-assets.json'" service-worker.js
+          grep -F "'./tessdata/heb_rivok.traineddata'" service-worker.js
+          grep -F "'./tessdata/heb_rashi.traineddata'" service-worker.js
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.in_script=False; self.code=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag == "script" and not dict(attrs).get("src"): self.in_script=True
+              def handle_endtag(self, tag):
+                  if tag == "script": self.in_script=False
+              def handle_data(self, data):
+                  if self.in_script: self.code.append(data)
+          p=Scripts(); p.feed(Path("index.html").read_text()); Path("/tmp/app-inline.js").write_text("\\n".join(p.code))
+          PY
+          node --check /tmp/app-inline.js
+          node --check service-worker.js

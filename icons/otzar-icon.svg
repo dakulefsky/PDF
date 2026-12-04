@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1c1917"/>
-  <path d="M256 176c-54-40-112-38-154-18v182c46-20 101-19 154 20 53-39 108-40 154-20V158c-42-20-100-22-154 18Z" fill="#fffdf9" stroke="#e7e5e0" stroke-width="10" stroke-linejoin="round"/>
-  <path d="M256 177v182M122 208c40-13 82-8 116 13m152-13c-40-13-82-8-116 13M122 253c40-13 82-8 116 13m152-13c-40-13-82-8-116 13" fill="none" stroke="#b45309" stroke-width="12" stroke-linecap="round"/>
-  <path d="m142 125 18 30 34 5-25 23 6 34-33-16-30 16 6-34-25-23 34-5 15-30Z" fill="#fbbf24"/>
+  <title>Otzar Seforim</title>
+  <rect width="512" height="512" rx="112" fill="#242522"/>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#c5a56a" stroke-opacity=".42" stroke-width="3"/>
+  <path d="M256 365c-47-34-101-47-157-34V165c57-15 111-2 157 34 46-36 100-49 157-34v166c-56-13-110 0-157 34Z" fill="#f5f0e5" stroke="#d8c9aa" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M256 199v166" fill="none" stroke="#a67c3b" stroke-width="11" stroke-linecap="round"/>
+  <path d="M119 207c37-7 75 1 108 22M119 249c37-7 75 1 108 22M393 207c-37-7-75 1-108 22M393 249c-37-7-75 1-108 22" fill="none" stroke="#c8b99a" stroke-width="7" stroke-linecap="round"/>
+  <path d="M256 119c-22 0-39 16-39 37 0 16 10 27 25 31l-17 24h28l17-24c15-5 25-16 25-31 0-21-17-37-39-37Z" fill="#c5a56a"/>
+  <path d="M256 138v34" stroke="#242522" stroke-width="8" stroke-linecap="round"/>
+  <path d="M256 365v34" stroke="#c5a56a" stroke-width="10" stroke-linecap="round"/>
 </svg>
