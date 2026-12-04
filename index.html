@@ -1591,10 +1591,15 @@
         // =========================================================================
         // 4. PDF LOADING & RENDERING ENGINE
         // =========================================================================
+        let pdfLoadSequence = 0;
+        let activePdfLoadingTask = null;
+
         async function loadPdfFromBytes(uint8Array, title, customId = null) {
+            const loadSequence = ++pdfLoadSequence;
             try {
-                const safeCopy = new Uint8Array(uint8Array.byteLength);
-                safeCopy.set(uint8Array);
+                // Keep the caller's byte array for recents/tabs. PDF.js receives its
+                // own transferable copy, avoiding an unnecessary third full-file copy.
+                const safeCopy = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array);
                 state.rawPdfBytes = safeCopy;
 
                 const id = customId || `sefer_${title.replace(/\s+/g, '_')}_${safeCopy.byteLength}`;
@@ -1602,11 +1607,22 @@
                 state.seferTitle = title.replace(/\.pdf$/i, '');
 
                 const workerCopy = safeCopy.slice(0);
+                if (activePdfLoadingTask) {
+                    try { await activePdfLoadingTask.destroy(); } catch (e) {}
+                }
                 const loadingTask = pdfjsLib.getDocument({ data: workerCopy, isEvalSupported: false });
-                state.pdfDoc = await loadingTask.promise;
-                state.totalPages = state.pdfDoc.numPages;
+                activePdfLoadingTask = loadingTask;
+                const loadedDoc = await loadingTask.promise;
+                if (loadSequence !== pdfLoadSequence) {
+                    try { await loadedDoc.destroy(); } catch (e) {}
+                    return;
+                }
+                state.pdfDoc = loadedDoc;
+                activePdfLoadingTask = null;
+                state.totalPages = loadedDoc.numPages;
 
                 const savedMeta = await loadSeferMetadata(id);
+                if (loadSequence !== pdfLoadSequence) return;
                 if (savedMeta) {
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
                     state.spreadMode = savedMeta.spreadMode || state.spreadMode;
@@ -1678,8 +1694,14 @@
                 await upsertRecentSefer(id, state.seferTitle, state.totalPages, state.rawPdfBytes);
                 indexActiveSeferInBackground();
             } catch (err) {
+                if (loadSequence !== pdfLoadSequence) return;
+                if (activePdfLoadingTask) {
+                    try { await activePdfLoadingTask.destroy(); } catch (e) {}
+                    activePdfLoadingTask = null;
+                }
                 console.error('Error loading PDF:', err);
-                showToast('Could not open PDF file.');
+                const message = String(err?.message || err || 'Unknown PDF error');
+                showToast(message.length > 100 ? 'Could not open this PDF. The file may be damaged or too large.' : `Could not open PDF: ${message}`);
             }
         }
 
