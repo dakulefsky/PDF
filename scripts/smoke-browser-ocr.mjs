@@ -68,19 +68,19 @@ try {
     return split ? {
       detected: true,
       gutterX: split.gutterX,
-      leftWidth: split.left.width,
-      rightWidth: split.right.width
-    } : { detected: false };
+      leftWidth: split.leftRect?.w,
+      rightWidth: split.rightRect?.w,
+      debug: window.__twoColumnLayoutDebug
+    } : { detected: false, debug: window.__twoColumnLayoutDebug };
   });
 
+  console.log('Two-column Hebrew layout smoke result:', JSON.stringify(columns));
   if (!columns.detected) {
     throw new Error('Two-column detector failed to find the central gutter in a synthetic two-column Hebrew page.');
   }
   if (columns.leftWidth < 400 || columns.rightWidth < 400) {
     throw new Error('Two-column detector produced an implausible column crop: ' + JSON.stringify(columns));
   }
-  console.log('Two-column Hebrew layout smoke result:', JSON.stringify(columns));
-
   // Wait until the service worker has cached the complete artifact and controls this tab.
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) throw new Error('Service workers are unavailable in this browser.');
