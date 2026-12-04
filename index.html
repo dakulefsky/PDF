@@ -1677,6 +1677,7 @@
                 }
 
                 await autoFitPageHeight();
+                if (loadSequence !== pdfLoadSequence) return;
 
                 els.activeSeferTitle.textContent = state.seferTitle;
                 els.totalPagesLabel.textContent = state.totalPages;
@@ -1687,6 +1688,7 @@
                 applyTrimMarginsUI();
                 applyPaperTone(state.paperTone);
                 await renderSpread();
+                if (loadSequence !== pdfLoadSequence) return;
                 renderBookmarksList();
                 renderPdfOutline();
                 renderHaarosList();
