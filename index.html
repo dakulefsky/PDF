@@ -2796,10 +2796,12 @@
                 }
             }
 
-            const sx = cropRect ? Math.max(0, Math.min(fallbackCanvas.width - 1, Math.floor(cropRect.x))) : 0;
-            const sy = cropRect ? Math.max(0, Math.min(fallbackCanvas.height - 1, Math.floor(cropRect.y))) : 0;
-            const sw = cropRect ? Math.max(1, Math.min(fallbackCanvas.width - sx, Math.floor(cropRect.w))) : fallbackCanvas.width;
-            const sh = cropRect ? Math.max(1, Math.min(fallbackCanvas.height - sy, Math.floor(cropRect.h))) : fallbackCanvas.height;
+            const normW = (logicalCanvas && logicalCanvas.width) ? logicalCanvas.width : fallbackCanvas.width;
+            const normH = (logicalCanvas && logicalCanvas.height) ? logicalCanvas.height : fallbackCanvas.height;
+            const sx = cropRect ? Math.max(0, Math.min(fallbackCanvas.width - 1, Math.floor(cropRect.x / normW * fallbackCanvas.width))) : 0;
+            const sy = cropRect ? Math.max(0, Math.min(fallbackCanvas.height - 1, Math.floor(cropRect.y / normH * fallbackCanvas.height))) : 0;
+            const sw = cropRect ? Math.max(1, Math.min(fallbackCanvas.width - sx, Math.floor(cropRect.w / normW * fallbackCanvas.width))) : fallbackCanvas.width;
+            const sh = cropRect ? Math.max(1, Math.min(fallbackCanvas.height - sy, Math.floor(cropRect.h / normH * fallbackCanvas.height))) : fallbackCanvas.height;
 
             const scaleFactor = 2.5;
             const outCanvas = document.createElement('canvas');
