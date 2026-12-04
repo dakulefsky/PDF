@@ -153,16 +153,25 @@ try {
     });
     const rightCrop = await window.renderHighDpiPdfCrop(1, toLogical(split.rightRect), sourceCanvas, logicalCanvas);
     const leftCrop = await window.renderHighDpiPdfCrop(1, toLogical(split.leftRect), sourceCanvas, logicalCanvas);
+    const countInk = canvas => {
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 180) count++;
+      return count;
+    };
     return {
       activeTitle, totalPages, columnsDetected: true,
-      rightCrop: { width: rightCrop.width, height: rightCrop.height },
-      leftCrop: { width: leftCrop.width, height: leftCrop.height },
+      rightCrop: { width: rightCrop.width, height: rightCrop.height, inkPixels: countInk(rightCrop) },
+      leftCrop: { width: leftCrop.width, height: leftCrop.height, inkPixels: countInk(leftCrop) },
       fullPageWidth: sourceCanvas.width
     };
   });
   console.log('App PDF load/cancel and two-column crop smoke result:', JSON.stringify(appLoadSmoke));
   if (appLoadSmoke.activeTitle !== 'Latest' || appLoadSmoke.totalPages !== 2 ||
-      !appLoadSmoke.columnsDetected || appLoadSmoke.rightCrop.width >= appLoadSmoke.fullPageWidth * 2) {
+      !appLoadSmoke.columnsDetected ||
+      appLoadSmoke.rightCrop.width >= appLoadSmoke.fullPageWidth * 0.9 ||
+      appLoadSmoke.leftCrop.width >= appLoadSmoke.fullPageWidth * 0.9 ||
+      appLoadSmoke.rightCrop.inkPixels < 100 || appLoadSmoke.leftCrop.inkPixels < 100) {
     throw new Error('The app PDF loader did not preserve the newest file or its high-resolution two-column crop failed.');
   }
 
