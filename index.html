@@ -1600,11 +1600,8 @@
                 // Keep the caller's byte array for recents/tabs. PDF.js receives its
                 // own transferable copy, avoiding an unnecessary third full-file copy.
                 const safeCopy = uint8Array instanceof Uint8Array ? uint8Array : new Uint8Array(uint8Array);
-                state.rawPdfBytes = safeCopy;
-
                 const id = customId || `sefer_${title.replace(/\s+/g, '_')}_${safeCopy.byteLength}`;
-                state.seferId = id;
-                state.seferTitle = title.replace(/\.pdf$/i, '');
+                const nextSeferTitle = title.replace(/\.pdf$/i, '');
 
                 const workerCopy = safeCopy.slice(0);
                 if (activePdfLoadingTask) {
@@ -1617,7 +1614,12 @@
                     try { await loadedDoc.destroy(); } catch (e) {}
                     return;
                 }
+                // Commit the new document only after PDF.js has parsed it
+                // successfully. A damaged file must not corrupt the current reader.
                 state.pdfDoc = loadedDoc;
+                state.rawPdfBytes = safeCopy;
+                state.seferId = id;
+                state.seferTitle = nextSeferTitle;
                 activePdfLoadingTask = null;
                 state.totalPages = loadedDoc.numPages;
 
