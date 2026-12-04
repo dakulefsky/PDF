@@ -81,6 +81,57 @@ try {
   if (columns.leftWidth < 400 || columns.rightWidth < 400) {
     throw new Error('Two-column detector produced an implausible column crop: ' + JSON.stringify(columns));
   }
+
+  const pdfLoadSmoke = await page.evaluate(async () => {
+    const source = await PDFLib.PDFDocument.create();
+    const sourcePage = source.addPage([612, 792]);
+    sourcePage.drawText('Otzar Seforim PDF loading and rendering check');
+    const bytes = await source.save();
+    const loaded = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    try {
+      const pdfPage = await loaded.getPage(1);
+      const viewport = pdfPage.getViewport({ scale: 1 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext('2d', { alpha: false });
+      await pdfPage.render({ canvasContext: ctx, viewport }).promise;
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let darkPixels = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] < 180) darkPixels++;
+      }
+      return { pages: loaded.numPages, width: canvas.width, height: canvas.height, darkPixels };
+    } finally {
+      await loaded.destroy();
+    }
+  });
+  console.log('PDF load/render smoke result:', JSON.stringify(pdfLoadSmoke));
+  if (pdfLoadSmoke.pages !== 1 || pdfLoadSmoke.darkPixels < 20) {
+    throw new Error('PDF.js loaded the sample but failed to render its page content.');
+  }
+
+  const preprocessSmoke = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 800;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#222';
+    ctx.font = '36px sans-serif';
+    for (let y = 80; y < 740; y += 65) ctx.fillText('Hebrew OCR preprocessing check', 30, y);
+    const result = window.preprocessSeforimCanvas(canvas, 'adaptive');
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let darkPixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i] < 180) darkPixels++;
+    return { sameCanvas: result === canvas, width: canvas.width, height: canvas.height, darkPixels };
+  });
+  console.log('OCR preprocessing smoke result:', JSON.stringify(preprocessSmoke));
+  if (!preprocessSmoke.sameCanvas || preprocessSmoke.darkPixels < 100) {
+    throw new Error('Low-memory OCR preprocessing failed its in-place image check.');
+  }
+
   // Wait until the service worker has cached the complete artifact and controls this tab.
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) throw new Error('Service workers are unavailable in this browser.');
