@@ -7,7 +7,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -33,6 +33,44 @@ jobs:
           APP_BUILD_ID: ${{ github.sha }}
         run: bash scripts/prepare-pages.sh
 
+      - name: Add Windows installer helper
+        run: |
+          cat > _site/Install_or_Update.vbs <<'VBS'
+          Option Explicit
+          Dim fso, sh, sourceDir, appDir, desktopLnk, lnk, targetHtml
+          Set fso = CreateObject("Scripting.FileSystemObject")
+          Set sh = CreateObject("WScript.Shell")
+          sourceDir = fso.GetParentFolderName(WScript.ScriptFullName)
+          appDir = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\\OtzarSeforim"
+          If Not fso.FolderExists(appDir) Then fso.CreateFolder(appDir)
+          CopyFolderContents sourceDir, appDir
+          targetHtml = appDir & "\\index.html"
+          desktopLnk = sh.SpecialFolders("Desktop") & "\\Otzar Seforim.lnk"
+          Set lnk = sh.CreateShortcut(desktopLnk)
+          lnk.TargetPath = targetHtml
+          lnk.WorkingDirectory = appDir
+          lnk.Description = "Otzar Seforim PDF Reader"
+          lnk.Save
+          MsgBox "Otzar Seforim files were installed or updated. Your browser profile data remains intact.", 64, "Otzar Seforim"
+          sh.Run """" & desktopLnk & """", 1, False
+          Sub CopyFolderContents(src, dst)
+            Dim folder, file, subfolder
+            Set folder = fso.GetFolder(src)
+            For Each file In folder.Files
+              If LCase(file.Name) <> "install_or_update.vbs" Then fso.CopyFile file.Path, fso.BuildPath(dst, file.Name), True
+            Next
+            For Each subfolder In folder.SubFolders
+              If Not fso.FolderExists(fso.BuildPath(dst, subfolder.Name)) Then fso.CreateFolder(fso.BuildPath(dst, subfolder.Name))
+              CopyFolderContents subfolder.Path, fso.BuildPath(dst, subfolder.Name)
+            Next
+          End Sub
+          VBS
+
+      - name: Build Windows update package
+        run: |
+          cd _site
+          zip -qr ../OtzarSeforim_Windows.zip .
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
@@ -41,3 +79,12 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Publish GitHub Release with Windows package
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.sha }}
+          name: Otzar Seforim build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: OtzarSeforim_Windows.zip
