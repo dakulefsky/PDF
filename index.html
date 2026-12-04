@@ -3876,16 +3876,24 @@
         }
 
         async function checkForAppUpdate() {
-            if (APP_BUILD_ID === '__APP_BUILD_ID__' || APP_BUILD_ID === 'development' || !navigator.onLine) return;
+            if (!navigator.onLine) return { status: 'offline' };
+            if (location.protocol === 'file:') return { status: 'local-copy' };
+            if (APP_BUILD_ID === '__APP_BUILD_ID__' || APP_BUILD_ID === 'development') return { status: 'unpublished' };
             try {
                 const versionUrl = new URL('app-version.json', appBaseUrl);
                 versionUrl.searchParams.set('check', String(Date.now()));
                 const response = await fetch(versionUrl, { cache: 'no-store' });
-                if (!response.ok) return;
+                if (response.status === 404) return { status: 'unpublished' };
+                if (!response.ok) return { status: 'unreachable', httpStatus: response.status };
                 const info = await response.json();
-                if (info.version && info.version !== APP_BUILD_ID) showAppUpdateNotice(info.version);
-            } catch (e) {
-                // Update checks are best-effort; the installed app keeps working offline.
+                if (!info.version) return { status: 'unpublished' };
+                if (info.version !== APP_BUILD_ID) {
+                    showAppUpdateNotice(info.version);
+                    return { status: 'available', version: info.version };
+                }
+                return { status: 'current' };
+            } catch (error) {
+                return { status: 'unreachable' };
             }
         }
 
@@ -3903,25 +3911,33 @@
                 const button = event.currentTarget;
                 const label = button.querySelector('span');
                 const originalLabel = label?.textContent || 'Check for Updates';
-                if (!navigator.onLine) {
-                    showToast('Connect to the internet to check for updates.');
-                    return;
-                }
                 button.disabled = true;
                 if (label) label.textContent = 'Checking…';
                 try {
+                    if (!navigator.onLine) {
+                        showToast('You are offline. Connect to the internet and try again.');
+                        return;
+                    }
+                    if (location.protocol === 'file:') {
+                        showToast('This is a standalone local copy. Download the latest Windows package to update it.');
+                        return;
+                    }
                     if ('serviceWorker' in navigator && !appServiceWorkerRegistration) {
                         appServiceWorkerRegistration = await navigator.serviceWorker.getRegistration(appBaseUrl.pathname);
                     }
                     if (appServiceWorkerRegistration) {
-                        await appServiceWorkerRegistration.update();
+                        try {
+                            await appServiceWorkerRegistration.update();
+                        } catch (error) {
+                            console.warn('Service worker update check failed:', error);
+                        }
                     }
-                    await checkForAppUpdate();
-                    if (!announcedAppBuildId) showToast('You’re up to date.');
-                    else showToast('Update found. Choose Reload to update when ready.');
-                } catch (e) {
-                    console.warn('Manual app update check failed:', e);
-                    showToast('Could not check for updates. Please try again.');
+                    const result = await checkForAppUpdate();
+                    if (result.status === 'available') showToast('Update found. Choose Reload to install it.');
+                    else if (result.status === 'current') showToast('You’re up to date.');
+                    else if (result.status === 'unpublished') showToast('No published version is available at this app address yet.');
+                    else if (result.status === 'offline') showToast('You are offline. Connect to the internet and try again.');
+                    else showToast('Could not reach the published app version. Check your connection and try again.');
                 } finally {
                     button.disabled = false;
                     if (label) label.textContent = originalLabel;
