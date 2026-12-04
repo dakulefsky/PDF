@@ -1,6 +1,16 @@
 name: Verify offline runtime and Hebrew OCR
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'service-worker.js'
+      - 'manifest.webmanifest'
+      - 'icons/**'
+      - 'scripts/**'
+      - '.github/workflows/deploy-pages.yml'
+      - '.github/workflows/verify-offline-runtime.yml'
   pull_request:
     branches: [main]
     paths:
