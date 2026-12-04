@@ -3049,7 +3049,7 @@
             const threshold = Math.max(0.012, sideInk * 0.42);
             while (lo > Math.floor(bins.length * 0.28) && smooth[lo - 1] <= threshold) lo--;
             while (hi < Math.ceil(bins.length * 0.72) && smooth[hi + 1] <= threshold) hi++;
-            const gapRatio = (hi - lo + 1) * stepX / w;
+            const gapRatio = (hi - lo + 1) * stepX / bins.length;
             if (gapRatio < 0.006 || gapRatio > 0.085) return null;
 
             const gutterX = Math.round(((lo + hi + 1) / 2) * stepX * scaleX);
@@ -3093,11 +3093,12 @@
                 const hiDpiRawCanvas = twoColumns
                     ? null
                     : await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
-                const previewSource = twoColumns ? sourcePdfCanvas : hiDpiRawCanvas;
-                const processedCanvas = preprocessSeforimCanvas(previewSource, selectedOcrFilter);
+                const processedCanvas = twoColumns ? null : preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
 
                 if (previewBox && previewImg) {
-                    previewImg.src = processedCanvas.toDataURL('image/jpeg', 0.78);
+                    // A lightweight JPEG preview is enough; don't preprocess a
+                    // second full-page bitmap just to populate the preview.
+                    previewImg.src = (twoColumns ? sourcePdfCanvas : processedCanvas).toDataURL('image/jpeg', 0.72);
                     previewBox.classList.remove('hidden');
                 }
 
@@ -3119,13 +3120,15 @@
                         return embeddedText;
                     }
 
-                    statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
-                    const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
-                    const nativeHebrewCount = (String(winNativeText || '').match(/[\u0590-\u05FF]/g) || []).length;
-                    if (nativeHebrewCount >= 3) {
-                        // Keep native OCR as a last-resort fallback. The dedicated
-                        // Hebrew model below gets first chance at recognizing old print.
-                        nativeFallbackText = cleanHebrewSeforimText(winNativeText);
+                    if (!twoColumns) {
+                        statusSub.textContent = 'Checking Windows.Media.Ocr native engine...';
+                        const winNativeText = await tryWindowsNativeMediaOcr(processedCanvas);
+                        const nativeHebrewCount = (String(winNativeText || '').match(/[\u0590-\u05FF]/g) || []).length;
+                        if (nativeHebrewCount >= 3) {
+                            // Keep native OCR as a last-resort fallback. The dedicated
+                            // Hebrew model below gets first chance at recognizing old print.
+                            nativeFallbackText = cleanHebrewSeforimText(winNativeText);
+                        }
                     }
                 }
 
@@ -3177,15 +3180,23 @@
                 let bestData;
                 if (twoColumns) {
                     statusSub.textContent = 'Two-column page detected — rendering right column...';
+                    const logicalW = lastOcrLogicalCanvas?.width || sourcePdfCanvas.width;
+                    const logicalH = lastOcrLogicalCanvas?.height || sourcePdfCanvas.height;
+                    const toLogicalRect = (rect) => ({
+                        x: rect.x / sourcePdfCanvas.width * logicalW,
+                        y: rect.y / sourcePdfCanvas.height * logicalH,
+                        w: rect.w / sourcePdfCanvas.width * logicalW,
+                        h: rect.h / sourcePdfCanvas.height * logicalH
+                    });
                     const rightCanvas = await renderHighDpiPdfCrop(
-                        lastOcrPageNumber, twoColumns.rightRect, sourcePdfCanvas, lastOcrLogicalCanvas
+                        lastOcrPageNumber, toLogicalRect(twoColumns.rightRect), sourcePdfCanvas, lastOcrLogicalCanvas
                     );
                     const rightProcessed = preprocessSeforimCanvas(rightCanvas, selectedOcrFilter);
                     const rightData = await recognizeBestForRegion(rightProcessed, 'right column');
 
                     statusSub.textContent = 'Rendering left column...';
                     const leftCanvas = await renderHighDpiPdfCrop(
-                        lastOcrPageNumber, twoColumns.leftRect, sourcePdfCanvas, lastOcrLogicalCanvas
+                        lastOcrPageNumber, toLogicalRect(twoColumns.leftRect), sourcePdfCanvas, lastOcrLogicalCanvas
                     );
                     const leftProcessed = preprocessSeforimCanvas(leftCanvas, selectedOcrFilter);
                     const leftData = await recognizeBestForRegion(leftProcessed, 'left column');
