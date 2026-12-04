@@ -1034,7 +1034,12 @@
 
                 <!-- Desktop App & Backup -->
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100">
-                    <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                    <div class="flex items-center gap-2">
+                        <button id="btnCheckAppUpdate" class="px-3 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                            <i class="ph ph-arrow-clockwise text-sm"></i>
+                            <span>Check for Updates</span>
+                        </button>
+                        <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
                         <i class="ph ph-desktop text-sm"></i>
                         <span>Update / Download Windows App</span>
                     </button>
@@ -3859,6 +3864,7 @@
         // 12. INSTALLABLE APP, UPDATE CHECKS & WINDOWS FILE EXPLORER LAUNCH HANDLER
         // =========================================================================
         let deferredPwaPrompt = null;
+        let appServiceWorkerRegistration = null;
         const APP_BUILD_ID = document.querySelector('meta[name="app-build-id"]')?.content || 'development';
         const appBaseUrl = new URL('./', window.location.href);
         let announcedAppBuildId = null;
@@ -3888,22 +3894,39 @@
                 const serviceWorkerUrl = new URL('service-worker.js', appBaseUrl);
                 navigator.serviceWorker.register(serviceWorkerUrl, { scope: appBaseUrl.pathname })
                     .then((registration) => {
-                        const checkAndUpdate = () => {
-                            // The version JSON detects a release; update() makes the browser
-                            // actually fetch and install the new service worker for this PWA.
-                            if (navigator.onLine) {
-                                registration.update().catch((e) => console.warn('App update check failed:', e));
-                            }
-                            checkForAppUpdate();
-                        };
-                        checkAndUpdate();
-                        window.setInterval(checkAndUpdate, 5 * 60 * 1000);
-                        document.addEventListener('visibilitychange', () => {
-                            if (document.visibilityState === 'visible') checkAndUpdate();
-                        });
+                        appServiceWorkerRegistration = registration;
                     })
                     .catch((e) => console.warn('App update support could not start:', e));
             }
+
+            document.getElementById('btnCheckAppUpdate')?.addEventListener('click', async (event) => {
+                const button = event.currentTarget;
+                const label = button.querySelector('span');
+                const originalLabel = label?.textContent || 'Check for Updates';
+                if (!navigator.onLine) {
+                    showToast('Connect to the internet to check for updates.');
+                    return;
+                }
+                button.disabled = true;
+                if (label) label.textContent = 'Checking…';
+                try {
+                    if ('serviceWorker' in navigator && !appServiceWorkerRegistration) {
+                        appServiceWorkerRegistration = await navigator.serviceWorker.getRegistration(appBaseUrl.pathname);
+                    }
+                    if (appServiceWorkerRegistration) {
+                        await appServiceWorkerRegistration.update();
+                    }
+                    await checkForAppUpdate();
+                    if (!announcedAppBuildId) showToast('You’re up to date.');
+                    else showToast('Update found. Choose Reload to update when ready.');
+                } catch (e) {
+                    console.warn('Manual app update check failed:', e);
+                    showToast('Could not check for updates. Please try again.');
+                } finally {
+                    button.disabled = false;
+                    if (label) label.textContent = originalLabel;
+                }
+            });
 
             document.getElementById('btnApplyAppUpdate')?.addEventListener('click', () => window.location.reload());
             document.getElementById('btnDismissAppUpdate')?.addEventListener('click', () => {
