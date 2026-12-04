@@ -1807,7 +1807,7 @@
 
             const page = await state.pdfDoc.getPage(pageNum);
             // High-DPI supersampling (minimum 2.5x) so small Rashi & Gemara print renders razor-sharp
-            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
+            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
             const baseScale = (isTwoPage ? 0.92 : 1.15) * state.zoom;
             const viewport = page.getViewport({ scale: baseScale });
 
@@ -2074,7 +2074,7 @@
             if (!canvas || !sheet) return;
 
             const page = await state.splitPdfDoc.getPage(state.splitCurrentPage);
-            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
+            const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
             const scale = 0.92 * state.zoom;
             const viewport = page.getViewport({ scale });
 
