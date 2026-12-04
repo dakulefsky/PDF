@@ -2995,16 +2995,25 @@
             if (!canvas || canvas.width < 500 || canvas.height < 500) return null;
             const w = canvas.width;
             const h = canvas.height;
-            const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            if (!ctx) return null;
-            const sample = ctx.getImageData(0, 0, w, h).data;
-            const stepX = Math.max(1, Math.floor(w / 900));
-            const stepY = Math.max(1, Math.floor(h / 260));
+            // Analyse a small thumbnail, not the full-resolution PDF canvas.
+            // getImageData on a 3.2x page can otherwise allocate hundreds of MB.
+            const probeW = Math.min(900, w);
+            const probeH = Math.min(1200, h);
+            const probe = document.createElement('canvas');
+            probe.width = probeW;
+            probe.height = probeH;
+            const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+            if (!probeCtx) return null;
+            probeCtx.drawImage(canvas, 0, 0, probeW, probeH);
+            const sample = probeCtx.getImageData(0, 0, probeW, probeH).data;
+            const stepX = Math.max(1, Math.floor(probeW / 900));
+            const stepY = Math.max(1, Math.floor(probeH / 260));
+            const scaleX = w / probeW;
             const bins = [];
-            for (let x = 0; x < w; x += stepX) {
+            for (let x = 0; x < probeW; x += stepX) {
                 let ink = 0, seen = 0;
-                for (let y = Math.floor(h * 0.09); y < Math.floor(h * 0.91); y += stepY) {
-                    const p = (y * w + x) * 4;
+                for (let y = Math.floor(probeH * 0.09); y < Math.floor(probeH * 0.91); y += stepY) {
+                    const p = (y * probeW + x) * 4;
                     const lum = 0.299 * sample[p] + 0.587 * sample[p + 1] + 0.114 * sample[p + 2];
                     if (lum < 185) ink++;
                     seen++;
@@ -3043,23 +3052,15 @@
             const gapRatio = (hi - lo + 1) * stepX / w;
             if (gapRatio < 0.006 || gapRatio > 0.085) return null;
 
-            const gutterX = Math.round(((lo + hi + 1) / 2) * stepX);
+            const gutterX = Math.round(((lo + hi + 1) / 2) * stepX * scaleX);
             const margin = Math.max(8, Math.round(w * 0.008));
             const leftWidth = Math.max(0, gutterX - margin);
             const rightX = Math.min(w, gutterX + margin);
             if (leftWidth < w * 0.30 || (w - rightX) < w * 0.30) return null;
-
-            const makeCrop = (x, width) => {
-                const out = document.createElement('canvas');
-                out.width = width;
-                out.height = h;
-                out.getContext('2d').drawImage(canvas, x, 0, width, h, 0, 0, width, h);
-                return out;
-            };
-            // Hebrew reading order: right-hand column first, then left-hand column.
+            // Return coordinates only; PDF.js will render each column directly.
             return {
-                right: makeCrop(rightX, w - rightX),
-                left: makeCrop(0, leftWidth),
+                rightRect: { x: rightX, y: 0, w: w - rightX, h },
+                leftRect: { x: 0, y: 0, w: leftWidth, h },
                 gutterX
             };
         }
@@ -3086,11 +3087,17 @@
 
             try {
                 let nativeFallbackText = '';
-                const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
-                const processedCanvas = preprocessSeforimCanvas(hiDpiRawCanvas, selectedOcrFilter);
+                // Detect columns on the already-rendered reader canvas. Detection
+                // downsamples internally, so only a small thumbnail is analysed.
+                const twoColumns = cropRect ? null : detectHebrewTwoColumnRegions(sourcePdfCanvas);
+                const hiDpiRawCanvas = twoColumns
+                    ? null
+                    : await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
+                const previewSource = twoColumns ? sourcePdfCanvas : hiDpiRawCanvas;
+                const processedCanvas = preprocessSeforimCanvas(previewSource, selectedOcrFilter);
 
                 if (previewBox && previewImg) {
-                    previewImg.src = processedCanvas.toDataURL('image/png');
+                    previewImg.src = processedCanvas.toDataURL('image/jpeg', 0.78);
                     previewBox.classList.remove('hidden');
                 }
 
@@ -3167,16 +3174,22 @@
                 // the central gutter and OCR each column independently, right-to-left.
                 // If the page is single-column or detection is uncertain, retain the
                 // full-page recognition path rather than risking a bad split.
-                const twoColumns = cropRect ? null : detectHebrewTwoColumnRegions(hiDpiRawCanvas);
                 let bestData;
                 if (twoColumns) {
-                    statusSub.textContent = 'Two-column page detected — reading right column, then left...';
-                    const rightData = await recognizeBestForRegion(
-                        preprocessSeforimCanvas(twoColumns.right, selectedOcrFilter), 'right column'
+                    statusSub.textContent = 'Two-column page detected — rendering right column...';
+                    const rightCanvas = await renderHighDpiPdfCrop(
+                        lastOcrPageNumber, twoColumns.rightRect, sourcePdfCanvas, lastOcrLogicalCanvas
                     );
-                    const leftData = await recognizeBestForRegion(
-                        preprocessSeforimCanvas(twoColumns.left, selectedOcrFilter), 'left column'
+                    const rightProcessed = preprocessSeforimCanvas(rightCanvas, selectedOcrFilter);
+                    const rightData = await recognizeBestForRegion(rightProcessed, 'right column');
+
+                    statusSub.textContent = 'Rendering left column...';
+                    const leftCanvas = await renderHighDpiPdfCrop(
+                        lastOcrPageNumber, twoColumns.leftRect, sourcePdfCanvas, lastOcrLogicalCanvas
                     );
+                    const leftProcessed = preprocessSeforimCanvas(leftCanvas, selectedOcrFilter);
+                    const leftData = await recognizeBestForRegion(leftProcessed, 'left column');
+
                     bestData = {
                         text: [rightData.text, leftData.text].filter(Boolean).join('\n\n'),
                         confidence: Math.round(((Number(rightData.confidence) || 0) + (Number(leftData.confidence) || 0)) / 2)
