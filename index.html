@@ -261,8 +261,8 @@
         .modern-toggle.active::after {
             transform: translateX(16px);
         }
-        /* Page bookmarks are managed in the sidebar, not as page-corner ribbons. */
-/* Margin Ha'arah Pin */
+
+        /* Margin Ha'arah Pin */
         .haarah-pin {
             position: absolute;
             transform: translate(-50%, -50%);
@@ -608,11 +608,6 @@
             <button id="btnWindowsDefault" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer" title="Settings">
                 <i class="ph ph-gearSix text-base"></i>
             </button>
-            <button id="btnInstallPwaAction" class="h-8 px-2.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Install Otzar Seforim as an app">
-                <i class="ph ph-download-simple text-sm"></i>
-                <span class="hidden sm:inline">Install App</span>
-            </button>
-            <button id="btnDirectDownloadExe" class="hidden"></button>
             <button id="btnEmailHtmlTop" class="hidden" aria-hidden="true"></button>
         </div>
     </header>
@@ -646,7 +641,7 @@
     <div class="flex-1 flex overflow-hidden relative">
 
         <!-- ======================================================================
-             LEFT SIDEBAR: LIBRARY, BOOKMARKS, SEARCH & LEXICON
+             LEFT SIDEBAR: LIBRARY, BOOKMARKS & BOOK DETAILS
              ====================================================================== -->
         <aside id="leftSidebar" class="sidebar-drawer w-68 bg-white border-r border-stone-200/80 flex flex-col z-30 shrink-0">
             <!-- Sidebar Tabs -->
@@ -658,7 +653,7 @@
                     סימניות
                 </button>
                 <button data-left-tab="search" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition">
-                    חיפוש
+                    פרטי ספר
                 </button>
             </div>
 
@@ -701,16 +696,16 @@
                 <div id="outlineList" class="hidden flex-1 overflow-y-auto p-2 space-y-0.5"></div>
             </div>
 
-            <!-- TAB 3: LIBRARY SEARCH (metadata, labels, and PDF outline only) -->
+            <!-- TAB 3: BOOK DETAILS & CONTENTS SEARCH -->
             <div id="tabPanelSearch" class="hidden flex-1 flex flex-col overflow-hidden">
                 <div class="p-3 border-b border-stone-100 space-y-2">
                     <div class="relative">
                         <i class="ph ph-magnifying-glass absolute left-2.5 top-2.5 text-stone-400 text-xs"></i>
-                        <input id="indexSearchInput" type="text" dir="auto" placeholder="חפש בשם הספר, מחבר או תוכן עניינים..." aria-label="Search book metadata and contents" class="w-full bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-stone-400" />
+                        <input id="indexSearchInput" type="text" dir="auto" placeholder="חפש שם ספר, מחבר או תוכן עניינים..." class="w-full bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-stone-400" />
                     </div>
                     <div class="flex items-center justify-between text-[11px] text-stone-400">
                         <span id="indexStatusLabel">Ready to index metadata</span>
-                        <button id="btnIndexCurrent" class="text-stone-600 hover:underline font-medium">Refresh metadata</button>
+                        <button id="btnIndexCurrent" class="text-stone-600 hover:underline font-medium">Refresh book details</button>
                     </div>
                     <div id="indexProgressWrapper" class="hidden w-full bg-stone-100 h-1 rounded-full overflow-hidden">
                         <div id="indexProgressBar" class="bg-amber-600 h-full transition-all duration-200" style="width: 0%"></div>
@@ -718,7 +713,7 @@
                 </div>
                 <div id="searchResultsList" class="flex-1 overflow-y-auto p-2 space-y-1.5">
                     <div class="text-center py-10 px-4 text-xs text-stone-400">
-                        חיפוש לפי פרטי הספר, מחבר, מילות מפתח ותוכן העניינים המובנה בקובץ. הטקסט הסרוק ונתוני OCR אינם נכללים בחיפוש.
+                        Search matches book metadata, PDF page labels, and the PDF's own table of contents. It does not search scanned page text or OCR.
                     </div>
                 </div>
             </div>
@@ -1034,18 +1029,13 @@
                     </div>
                 </div>
 
-                <!-- Desktop App & Backup -->
+                <!-- Updates & Backup -->
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100">
                     <div class="flex items-center gap-2">
                         <button id="btnCheckAppUpdate" class="px-3 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
                             <i class="ph ph-arrow-clockwise text-sm"></i>
                             <span>Check for Updates</span>
                         </button>
-                        <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph ph-desktop text-sm"></i>
-                        <span>Update / Download Windows App</span>
-                    </button>
-
                     <div class="flex items-center gap-1.5">
                         <button id="btnExportBackupJson" class="px-2.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs text-stone-600 cursor-pointer">
                             Export Study Data
@@ -1121,7 +1111,6 @@
                         <i class="ph ph-copy"></i>
                         <span>העתק (Copy)</span>
                     </button>
-                    
                 </div>
             </div>
         </div>
@@ -1722,8 +1711,6 @@
                 els.bookmarkIcon.className = isSpreadBookmarked
                     ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
                     : 'ph ph-bookmark-simple text-base';
-                // Bookmarks remain available from the sidebar and keyboard shortcut.
-
                 els.seferSpreadContainer.style.flexDirection = (state.spreadMode === 2 && state.isRTL) ? 'row-reverse' : 'row';
 
                 if (turnDirection) {
@@ -2120,8 +2107,6 @@
                 container.innerHTML = `<div class="col-span-full text-center py-10 text-xs text-stone-400">No annotated Dafim yet. Add a bookmark, highlight, or note to see them here.</div>`;
             }
         }
-
-        // The reader intentionally has no built-in roshei teivos expansion panel.
 
         // =========================================================================
         // 7. STUDY TOOLS: FREEHAND HIGHLIGHTER & MARGIN HA'AROS
@@ -3986,7 +3971,6 @@
         // =========================================================================
         // 12. INSTALLABLE APP, UPDATE CHECKS & WINDOWS FILE EXPLORER LAUNCH HANDLER
         // =========================================================================
-        let deferredPwaPrompt = null;
         let appServiceWorkerRegistration = null;
         const APP_BUILD_ID = document.querySelector('meta[name="app-build-id"]')?.content || 'development';
         const appBaseUrl = new URL('./', window.location.href);
@@ -4107,20 +4091,6 @@
                 document.getElementById('appUpdateNotice')?.classList.add('hidden');
             });
 
-            window.addEventListener('beforeinstallprompt', (e) => {
-                e.preventDefault();
-                deferredPwaPrompt = e;
-            });
-
-            window.addEventListener('appinstalled', () => {
-                document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
-                showToast('Otzar Seforim was installed. It checks for updates when you open it.');
-            });
-
-            if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
-                document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
-            }
-
             if ('launchQueue' in window) {
                 window.launchQueue.setConsumer(async (launchParams) => {
                     if (!launchParams.files || launchParams.files.length === 0) return;
@@ -4194,7 +4164,6 @@
             attachOcrSelectionEvents(document.getElementById('ocrCanvasA'), els.pdfCanvasA);
             attachOcrSelectionEvents(document.getElementById('ocrCanvasB'), els.pdfCanvasB);
             initPinchAndPanGestures();
-            // Page-corner bookmark controls were removed; use the Bookmarks sidebar.
 
             els.btnToggleLeftSidebar.addEventListener('click', () => {
                 els.leftSidebar.classList.toggle('collapsed');
@@ -4998,21 +4967,6 @@
             document.getElementById('btnWelcomeEmailHtml').addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnEmailHtmlTop').addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnWelcomeDownloadExe').addEventListener('click', downloadLatestWindowsPackage);
-            const btnDirectDownloadExe = document.getElementById('btnDirectDownloadExe');
-            if (btnDirectDownloadExe) {
-                btnDirectDownloadExe.addEventListener('click', downloadSelfContainedExeBuilder);
-            }
-            document.getElementById('btnDownloadBat').addEventListener('click', downloadLatestWindowsPackage);
-            document.getElementById('btnInstallPwaAction').addEventListener('click', async () => {
-                if (deferredPwaPrompt) {
-                    deferredPwaPrompt.prompt();
-                    await deferredPwaPrompt.userChoice;
-                    deferredPwaPrompt = null;
-                } else {
-                    showToast('Use your browser menu to install or add Otzar Seforim to your Home Screen.');
-                }
-            });
-
             // Study metadata export/import (.JSON). PDF files and the OCR search index are not included.
             document.getElementById('btnExportBackupJson')?.addEventListener('click', async () => {
                 try {
