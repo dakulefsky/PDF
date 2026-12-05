@@ -373,14 +373,14 @@
 
         /* Unified control language: consistent typography, focus, disabled and press states.
            Intentional segmented controls, color swatches and toggles keep their own treatment. */
-        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn) {
+        button:not(.hl-swatch):not(.modern-toggle):not(.seg-pill-btn) {
             font-family: inherit;
             -webkit-tap-highlight-color: transparent;
             transition-property: color, background-color, border-color, box-shadow, opacity, transform;
             transition-duration: 140ms;
             transition-timing-function: ease-out;
         }
-        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn):focus-visible {
+        button:not(.hl-swatch):not(.modern-toggle):not(.seg-pill-btn):focus-visible {
             outline: 2px solid rgba(180, 83, 9, 0.72);
             outline-offset: 2px;
             box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
@@ -4194,21 +4194,7 @@
             attachOcrSelectionEvents(document.getElementById('ocrCanvasA'), els.pdfCanvasA);
             attachOcrSelectionEvents(document.getElementById('ocrCanvasB'), els.pdfCanvasB);
             initPinchAndPanGestures();
-
-            if (els.silkRibbonA) {
-                els.silkRibbonA.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    toggleBookmarkOnCurrentPage(state.currentPage);
-                });
-            }
-            if (els.silkRibbonB) {
-                els.silkRibbonB.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (state.spreadMode === 2 && state.currentPage + 1 <= state.totalPages) {
-                        toggleBookmarkOnCurrentPage(state.currentPage + 1);
-                    }
-                });
-            }
+            // Page-corner bookmark controls were removed; use the Bookmarks sidebar.
 
             els.btnToggleLeftSidebar.addEventListener('click', () => {
                 els.leftSidebar.classList.toggle('collapsed');
