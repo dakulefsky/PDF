@@ -4,13 +4,13 @@ A PDF reader for studying Seforim that runs in a browser. The app is served from
 
 ## Run it
 
-The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). Open it in a modern browser and choose **Open a Sefer (PDF)**. Use **Install App** in the toolbar, or the browser's Add to Home Screen command on mobile. The app can also accept multiple PDFs, but it opens the first selected file immediately and adds the others to Recents.
+The live app is [dakulefsky.github.io/PDF](https://dakulefsky.github.io/PDF/). Open it in a modern browser and choose **Open a Sefer (PDF)**. On the welcome screen, choose **Download Windows App** to get the current Windows package. In Settings, use **Check for Updates** for a manual update check; published browser builds also check automatically and offer a safe reload. The app can also accept multiple PDFs, but it opens the first selected file immediately and adds the others to Recents.
 
 ## Features
 
 - Daf navigation, one or two page spreads, zoom, and reading preferences
 - Bookmarks, highlights, and Ha'aros (study notes)
-- Manual Hebrew OCR for reading/copying; search indexes only embedded PDF metadata, table-of-contents entries, and non-default page labels
+- Manual Hebrew OCR for reading/copying; book search covers embedded PDF metadata, table-of-contents entries, and non-default page labels (not scanned page text or OCR)
 - Export and print annotated pages
 - Study data export/import for bookmarks, highlights, notes, and per book reading metadata
 
