@@ -608,11 +608,6 @@
             <button id="btnWindowsDefault" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer" title="Settings">
                 <i class="ph ph-gearSix text-base"></i>
             </button>
-            <button id="btnInstallPwaAction" class="h-8 px-2.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Install Otzar Seforim as an app">
-                <i class="ph ph-download-simple text-sm"></i>
-                <span class="hidden sm:inline">Install App</span>
-            </button>
-            <button id="btnDirectDownloadExe" class="hidden"></button>
             <button id="btnEmailHtmlTop" class="hidden" aria-hidden="true"></button>
         </div>
     </header>
@@ -1034,18 +1029,13 @@
                     </div>
                 </div>
 
-                <!-- Desktop App & Backup -->
+                <!-- Updates & Backup -->
                 <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100">
                     <div class="flex items-center gap-2">
                         <button id="btnCheckAppUpdate" class="px-3 py-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-200 text-stone-700 text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
                             <i class="ph ph-arrow-clockwise text-sm"></i>
                             <span>Check for Updates</span>
                         </button>
-                        <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph ph-desktop text-sm"></i>
-                        <span>Update / Download Windows App</span>
-                    </button>
-
                     <div class="flex items-center gap-1.5">
                         <button id="btnExportBackupJson" class="px-2.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs text-stone-600 cursor-pointer">
                             Export Study Data
@@ -3981,7 +3971,6 @@
         // =========================================================================
         // 12. INSTALLABLE APP, UPDATE CHECKS & WINDOWS FILE EXPLORER LAUNCH HANDLER
         // =========================================================================
-        let deferredPwaPrompt = null;
         let appServiceWorkerRegistration = null;
         const APP_BUILD_ID = document.querySelector('meta[name="app-build-id"]')?.content || 'development';
         const appBaseUrl = new URL('./', window.location.href);
@@ -4101,20 +4090,6 @@
                 dismissedAppBuildId = announcedAppBuildId;
                 document.getElementById('appUpdateNotice')?.classList.add('hidden');
             });
-
-            window.addEventListener('beforeinstallprompt', (e) => {
-                e.preventDefault();
-                deferredPwaPrompt = e;
-            });
-
-            window.addEventListener('appinstalled', () => {
-                document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
-                showToast('Otzar Seforim was installed. It checks for updates when you open it.');
-            });
-
-            if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
-                document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
-            }
 
             if ('launchQueue' in window) {
                 window.launchQueue.setConsumer(async (launchParams) => {
@@ -4992,21 +4967,6 @@
             document.getElementById('btnWelcomeEmailHtml').addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnEmailHtmlTop').addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnWelcomeDownloadExe').addEventListener('click', downloadLatestWindowsPackage);
-            const btnDirectDownloadExe = document.getElementById('btnDirectDownloadExe');
-            if (btnDirectDownloadExe) {
-                btnDirectDownloadExe.addEventListener('click', downloadSelfContainedExeBuilder);
-            }
-            document.getElementById('btnDownloadBat').addEventListener('click', downloadLatestWindowsPackage);
-            document.getElementById('btnInstallPwaAction').addEventListener('click', async () => {
-                if (deferredPwaPrompt) {
-                    deferredPwaPrompt.prompt();
-                    await deferredPwaPrompt.userChoice;
-                    deferredPwaPrompt = null;
-                } else {
-                    showToast('Use your browser menu to install or add Otzar Seforim to your Home Screen.');
-                }
-            });
-
             // Study metadata export/import (.JSON). PDF files and the OCR search index are not included.
             document.getElementById('btnExportBackupJson')?.addEventListener('click', async () => {
                 try {
