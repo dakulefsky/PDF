@@ -3519,7 +3519,7 @@
 
             els.bookViewport.addEventListener('mousedown', (e) => {
                 if (!state.pdfDoc || state.activeTool !== 'read' || state.zoom <= 1.02) return;
-                if (e.target.closest('.haarah-pin') || e.target.closest('.bookmark-ribbon')) return;
+                if (e.target.closest('.haarah-pin')) return;
                 state.isPanning = true;
                 panStartX = e.clientX - state.panX;
                 panStartY = e.clientY - state.panY;
