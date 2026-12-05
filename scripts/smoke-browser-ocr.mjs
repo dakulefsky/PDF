@@ -206,7 +206,15 @@ try {
         hasMetadataMarker: records.some(record => String(record.text).includes('MetadataSearchMarker')),
         hasPageText: records.some(record => /PRINTED TEXT|LEFT COLUMN|RIGHT COLUMN/i.test(String(record.text))),
         hasOcrButton: !!document.getElementById('btnOcrCurrentPageIndex'),
-        hasOcrIndexAction: !!document.getElementById('btnOcrSaveToIndex')
+        hasOcrIndexAction: !!document.getElementById('btnOcrSaveToIndex'),
+        hasRosheiExpansion: !!document.getElementById('btnOcrExpandRosheiTeivos'),
+        hasPageBookmarkRibbons: !!document.getElementById('silkRibbonA') || !!document.getElementById('silkRibbonB'),
+        hasLexiconTab: !!document.getElementById('tabPanelLexicon') || !!document.getElementById('lexiconSearchInput'),
+        searchDescription: document.getElementById('searchResultsList')?.textContent || '',
+        hasPwaInstallButton: !!document.getElementById('btnInstallPwaAction'),
+        hasManualUpdateButton: !!document.getElementById('btnCheckAppUpdate'),
+        hasDuplicateWindowsDownload: !!document.getElementById('btnDownloadBat'),
+        hasWelcomeWindowsDownload: !!document.getElementById('btnWelcomeDownloadExe')
       };
     } finally {
       db.close();
@@ -215,6 +223,13 @@ try {
   console.log('Metadata-only index smoke result:', JSON.stringify(metadataIndexSmoke));
   if (!metadataIndexSmoke.hasMetadataMarker || metadataIndexSmoke.hasPageText ||
       metadataIndexSmoke.hasOcrButton || metadataIndexSmoke.hasOcrIndexAction ||
+      metadataIndexSmoke.hasRosheiExpansion || metadataIndexSmoke.hasPageBookmarkRibbons ||
+      metadataIndexSmoke.hasLexiconTab ||
+      metadataIndexSmoke.hasPwaInstallButton ||
+      !metadataIndexSmoke.hasManualUpdateButton ||
+      metadataIndexSmoke.hasDuplicateWindowsDownload ||
+      !metadataIndexSmoke.hasWelcomeWindowsDownload ||
+      !/does not search scanned page text or OCR/i.test(metadataIndexSmoke.searchDescription) ||
       metadataIndexSmoke.storeNames.includes('search_index') ||
       !metadataIndexSmoke.storeNames.includes('metadata_index')) {
     throw new Error('Search index is not metadata-only: ' + JSON.stringify(metadataIndexSmoke));
