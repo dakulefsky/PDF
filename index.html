@@ -262,31 +262,6 @@
             transform: translateX(16px);
         }
 
-        /* Bookmark Silk Ribbon */
-        .bookmark-ribbon {
-            position: absolute;
-            top: -2px;
-            left: 28px;
-            width: 20px;
-            height: 36px;
-            background: linear-gradient(180deg, #991b1b 0%, #b91c1c 100%);
-            clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
-            z-index: 35;
-            cursor: pointer;
-            opacity: 0.22;
-            transform: translateY(-18px);
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
-        }
-        .bookmark-ribbon:hover {
-            opacity: 0.75;
-            transform: translateY(-6px);
-        }
-        .bookmark-ribbon.active {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
         /* Margin Ha'arah Pin */
         .haarah-pin {
             position: absolute;
@@ -398,14 +373,14 @@
 
         /* Unified control language: consistent typography, focus, disabled and press states.
            Intentional segmented controls, color swatches and toggles keep their own treatment. */
-        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn) {
+        button:not(.hl-swatch):not(.modern-toggle):not(.seg-pill-btn) {
             font-family: inherit;
             -webkit-tap-highlight-color: transparent;
             transition-property: color, background-color, border-color, box-shadow, opacity, transform;
             transition-duration: 140ms;
             transition-timing-function: ease-out;
         }
-        button:not(.hl-swatch):not(.modern-toggle):not(.bookmark-ribbon):not(.seg-pill-btn):focus-visible {
+        button:not(.hl-swatch):not(.modern-toggle):not(.seg-pill-btn):focus-visible {
             outline: 2px solid rgba(180, 83, 9, 0.72);
             outline-offset: 2px;
             box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.14);
@@ -671,7 +646,7 @@
     <div class="flex-1 flex overflow-hidden relative">
 
         <!-- ======================================================================
-             LEFT SIDEBAR: LIBRARY, BOOKMARKS, SEARCH & LEXICON
+             LEFT SIDEBAR: LIBRARY, BOOKMARKS & BOOK DETAILS
              ====================================================================== -->
         <aside id="leftSidebar" class="sidebar-drawer w-68 bg-white border-r border-stone-200/80 flex flex-col z-30 shrink-0">
             <!-- Sidebar Tabs -->
@@ -683,7 +658,7 @@
                     סימניות
                 </button>
                 <button data-left-tab="search" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition">
-                    חיפוש
+                    פרטי ספר
                 </button>
             </div>
 
@@ -726,16 +701,16 @@
                 <div id="outlineList" class="hidden flex-1 overflow-y-auto p-2 space-y-0.5"></div>
             </div>
 
-            <!-- TAB 3: FULL-TEXT SEARCH -->
+            <!-- TAB 3: BOOK DETAILS & CONTENTS SEARCH -->
             <div id="tabPanelSearch" class="hidden flex-1 flex flex-col overflow-hidden">
                 <div class="p-3 border-b border-stone-100 space-y-2">
                     <div class="relative">
                         <i class="ph ph-magnifying-glass absolute left-2.5 top-2.5 text-stone-400 text-xs"></i>
-                        <input id="indexSearchInput" type="text" dir="auto" placeholder="חפש בתוך הספרים..." class="w-full bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-stone-400" />
+                        <input id="indexSearchInput" type="text" dir="auto" placeholder="חפש שם ספר, מחבר או תוכן עניינים..." class="w-full bg-stone-50 border border-stone-200 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder-stone-400 focus:outline-none focus:bg-white focus:border-stone-400" />
                     </div>
                     <div class="flex items-center justify-between text-[11px] text-stone-400">
                         <span id="indexStatusLabel">Ready to index metadata</span>
-                        <button id="btnIndexCurrent" class="text-stone-600 hover:underline font-medium">Refresh metadata</button>
+                        <button id="btnIndexCurrent" class="text-stone-600 hover:underline font-medium">Refresh book details</button>
                     </div>
                     <div id="indexProgressWrapper" class="hidden w-full bg-stone-100 h-1 rounded-full overflow-hidden">
                         <div id="indexProgressBar" class="bg-amber-600 h-full transition-all duration-200" style="width: 0%"></div>
@@ -743,7 +718,7 @@
                 </div>
                 <div id="searchResultsList" class="flex-1 overflow-y-auto p-2 space-y-1.5">
                     <div class="text-center py-10 px-4 text-xs text-stone-400">
-                        Search uses only embedded PDF metadata, page labels, and the PDF's own table of contents. Scanned page text and OCR results are never indexed.
+                        Search matches book metadata, PDF page labels, and the PDF's own table of contents. It does not search scanned page text or OCR.
                     </div>
                 </div>
             </div>
@@ -799,7 +774,6 @@
 
                     <!-- Page Slot A (Single Page OR Right Page in RTL 2-Page Spread) -->
                     <div id="pageSlotA" class="page-sheet relative select-none">
-                        <div id="silkRibbonA" class="bookmark-ribbon" title="Click to toggle Bookmark on this Daf (Ctrl+D)"></div>
                         <canvas id="pdfCanvasA" class="block"></canvas>
                         <canvas id="hlCanvasA" class="absolute inset-0 pointer-events-none z-20"></canvas>
                         <canvas id="ocrCanvasA" class="absolute inset-0 pointer-events-none z-25"></canvas>
@@ -811,7 +785,6 @@
 
                     <!-- Page Slot B (Second Page in 2-Page Spread) -->
                     <div id="pageSlotB" class="page-sheet relative select-none hidden">
-                        <div id="silkRibbonB" class="bookmark-ribbon" title="Click to toggle Bookmark on this Daf"></div>
                         <canvas id="pdfCanvasB" class="block"></canvas>
                         <canvas id="hlCanvasB" class="absolute inset-0 pointer-events-none z-20"></canvas>
                         <canvas id="ocrCanvasB" class="absolute inset-0 pointer-events-none z-25"></canvas>
@@ -1148,7 +1121,6 @@
                         <i class="ph ph-copy"></i>
                         <span>העתק (Copy)</span>
                     </button>
-                    <button id="btnOcrExpandRosheiTeivos" class="hidden"></button>
                 </div>
             </div>
         </div>
@@ -1450,45 +1422,6 @@
             });
         }
 
-        const TORAH_LEXICON = [
-            { term: 'רש״י', expansion: 'רבי שלמה יצחקי', meaning: 'Leading commentator on Tanach and Talmud (1040–1105)' },
-            { term: 'תוס׳', expansion: 'תוספות', meaning: 'Medieval French & German Tosafist commentators on the Talmud' },
-            { term: 'רמב״ם', expansion: 'רבי משה בן מימון', meaning: 'Maimonides, author of Mishneh Torah' },
-            { term: 'שו״ע', expansion: 'שולחן ערוך', meaning: 'Code of Jewish Law by R. Yosef Karo' },
-            { term: 'קמ״ל', expansion: 'קא משמע לן', meaning: 'This is what it comes to teach us' },
-            { term: 'אע״פ', expansion: 'אף על פי', meaning: 'Even though / Although' },
-            { term: 'אע״ג', expansion: 'אף על גב', meaning: 'Even though (Aramaic)' },
-            { term: 'מנא ה״מ', expansion: 'מנא הני מילי', meaning: 'From where in Scripture are these words derived?' },
-            { term: 'ת״ש', expansion: 'תא שמע', meaning: 'Come and hear (introducing a proof)' },
-            { term: 'א״ל', expansion: 'אמר ליה', meaning: 'He said to him' },
-            { term: 'א״ר', expansion: 'אמר רבי', meaning: 'Rabbi ... said' },
-            { term: 'ב״ה / ב״ש', expansion: 'בית הלל / בית שמאי', meaning: 'House of Hillel / House of Shammai' },
-            { term: 'יו״ט', expansion: 'יום טוב', meaning: 'Festival / Holiday' },
-            { term: 'ע״ז', expansion: 'עבודה זרה', meaning: 'Idolatry / Tractate Avodah Zarah' },
-            { term: 'סה״כ', expansion: 'סך הכל', meaning: 'Total / Altogether' },
-            { term: 'לכאו׳', expansion: 'לכאורה', meaning: 'Seemingly / At first glance' },
-            { term: 'דו״ק', expansion: 'דוק ותשכח', meaning: 'Examine carefully and you will find' },
-            { term: 'עכ״ל', expansion: 'עד כאן לשונו', meaning: 'End of quote' },
-            { term: 'ועי׳', expansion: 'ועיין', meaning: 'And see / refer to' },
-            { term: 'משא״כ', expansion: 'מה שאין כן', meaning: 'Which is not the case for...' }
-        ];
-
-        function expandHebrewRosheiTeivosInText(text) {
-            let out = text;
-            const replacements = [
-                [/קמ[״"]ל/g, 'קא משמע לן'],
-                [/אע[״"]פ/g, 'אף על פי'],
-                [/אע[״"]ג/g, 'אף על גב'],
-                [/ת[״"]ש/g, 'תא שמע'],
-                [/א[״"]ל/g, 'אמר ליה'],
-                [/לכאו[׳']/g, 'לכאורה'],
-                [/עכ[״"]ל/g, 'עד כאן לשונו'],
-                [/משא[״"]כ/g, 'מה שאין כן']
-            ];
-            for (const [rx, full] of replacements) out = out.replace(rx, full);
-            return out;
-        }
-
         // IndexedDB Offline Storage
         const DB_NAME = 'OtzarSeforimOfflineDB';
         const DB_VERSION = 2;
@@ -1788,13 +1721,6 @@
                 els.bookmarkIcon.className = isSpreadBookmarked
                     ? 'ph-fill ph-bookmark-simple text-base text-amber-700'
                     : 'ph ph-bookmark-simple text-base';
-                if (els.silkRibbonA) {
-                    els.silkRibbonA.classList.toggle('active', isBookmarkedA);
-                }
-                if (els.silkRibbonB) {
-                    els.silkRibbonB.classList.toggle('active', isBookmarkedB);
-                }
-
                 els.seferSpreadContainer.style.flexDirection = (state.spreadMode === 2 && state.isRTL) ? 'row-reverse' : 'row';
 
                 if (turnDirection) {
@@ -2190,39 +2116,6 @@
             if (shownCount === 0) {
                 container.innerHTML = `<div class="col-span-full text-center py-10 text-xs text-stone-400">No annotated Dafim yet. Add a bookmark, highlight, or note to see them here.</div>`;
             }
-        }
-
-        function renderLexiconList(query = '') {
-            const listEl = document.getElementById('lexiconResultsList');
-            const countLbl = document.getElementById('lexiconCountLabel');
-            if (!listEl) return;
-            listEl.innerHTML = '';
-
-            const q = query.trim().toLowerCase();
-            const cleanQ = q.replace(/["״']/g, '');
-            const matches = TORAH_LEXICON.filter(item => {
-                if (!q) return true;
-                const tClean = item.term.replace(/["״']/g, '').toLowerCase();
-                return item.term.toLowerCase().includes(q) ||
-                       tClean.includes(cleanQ) ||
-                       item.expansion.toLowerCase().includes(q) ||
-                       item.meaning.toLowerCase().includes(q);
-            });
-
-            if (countLbl) countLbl.textContent = `${matches.length} terms`;
-
-            matches.forEach(item => {
-                const row = document.createElement('div');
-                row.className = 'p-2.5 rounded-lg bg-stone-50/80 hover:bg-stone-100 border border-stone-200/60 transition space-y-0.5';
-                row.innerHTML = `
-                    <div class="flex items-center justify-between gap-2" dir="rtl">
-                        <span class="hebrew-serif text-sm font-bold text-amber-900">${escapeHtml(item.term)}</span>
-                        <span class="hebrew-serif text-xs font-semibold text-stone-800">${escapeHtml(item.expansion)}</span>
-                    </div>
-                    <div class="text-[11px] text-stone-500">${escapeHtml(item.meaning)}</div>
-                `;
-                listEl.appendChild(row);
-            });
         }
 
         // =========================================================================
@@ -3621,7 +3514,7 @@
 
             els.bookViewport.addEventListener('mousedown', (e) => {
                 if (!state.pdfDoc || state.activeTool !== 'read' || state.zoom <= 1.02) return;
-                if (e.target.closest('.haarah-pin') || e.target.closest('.bookmark-ribbon')) return;
+                if (e.target.closest('.haarah-pin')) return;
                 state.isPanning = true;
                 panStartX = e.clientX - state.panX;
                 panStartY = e.clientY - state.panY;
@@ -4297,21 +4190,6 @@
             attachOcrSelectionEvents(document.getElementById('ocrCanvasB'), els.pdfCanvasB);
             initPinchAndPanGestures();
 
-            if (els.silkRibbonA) {
-                els.silkRibbonA.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    toggleBookmarkOnCurrentPage(state.currentPage);
-                });
-            }
-            if (els.silkRibbonB) {
-                els.silkRibbonB.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (state.spreadMode === 2 && state.currentPage + 1 <= state.totalPages) {
-                        toggleBookmarkOnCurrentPage(state.currentPage + 1);
-                    }
-                });
-            }
-
             els.btnToggleLeftSidebar.addEventListener('click', () => {
                 els.leftSidebar.classList.toggle('collapsed');
             });
@@ -4330,15 +4208,8 @@
                     document.getElementById('tabPanelRecents').classList.toggle('hidden', tab !== 'recents');
                     document.getElementById('tabPanelBookmarks').classList.toggle('hidden', tab !== 'bookmarks');
                     document.getElementById('tabPanelSearch').classList.toggle('hidden', tab !== 'search');
-                    document.getElementById('tabPanelLexicon')?.classList.toggle('hidden', tab !== 'lexicon');
                     if (tab === 'search') els.indexSearchInput.focus();
-                    if (tab === 'lexicon') document.getElementById('lexiconSearchInput')?.focus();
                 });
-            });
-
-            renderLexiconList('');
-            document.getElementById('lexiconSearchInput')?.addEventListener('input', (e) => {
-                renderLexiconList(e.target.value);
             });
 
             els.pdfFileInput.addEventListener('change', async (e) => {
@@ -4624,12 +4495,6 @@
             document.getElementById('btnOcrFullPage').addEventListener('click', async () => {
                 if (!state.pdfDoc) return;
                 await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage, document.getElementById('ocrCanvasA'));
-            });
-            document.getElementById('btnOcrExpandRosheiTeivos')?.addEventListener('click', () => {
-                const area = document.getElementById('ocrResultTextarea');
-                if (!area || !area.value.trim()) return;
-                area.value = expandHebrewRosheiTeivosInText(area.value);
-                showToast('ראשי תיבות פוענחו (Expanded Abbreviations)');
             });
             document.getElementById('btnOcrCopy').addEventListener('click', () => {
                 const txt = document.getElementById('ocrResultTextarea').value;
