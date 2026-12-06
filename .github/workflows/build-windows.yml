@@ -77,6 +77,9 @@ jobs:
       - name: Verify chapter indexing
         run: npm run verify:chapters
         timeout-minutes: 2
+      - name: Verify metadata-only search and contents OCR cache
+        run: npm run verify:metadata-index
+        timeout-minutes: 2
       - name: Verify GitHub updater configuration
         run: npm run verify:updater
         timeout-minutes: 2
