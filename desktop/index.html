@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1c1917">
+    <meta name="app-build-id" content="__APP_BUILD_ID__">
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icons/otzar-icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="../icons/otzar-icon-192.png">
+    <title>Otzar Seforim — אוצר הספרים</title>
+
+    <!-- Runtime assets: bundled locally in the Windows app; CDN-backed in the browser/PWA build. -->
+    <script>
+        (function () {
+            const desktop = !!window.desktopAPI;
+            const localStyles = [
+                './vendor/tailwind.css',
+                '../node_modules/pdfjs-dist/web/pdf_viewer.css',
+                '../node_modules/@fontsource/frank-ruhl-libre/400.css',
+                '../node_modules/@fontsource/frank-ruhl-libre/500.css',
+                '../node_modules/@fontsource/frank-ruhl-libre/600.css',
+                '../node_modules/@fontsource/frank-ruhl-libre/700.css',
+                '../node_modules/@fontsource/heebo/400.css',
+                '../node_modules/@fontsource/heebo/500.css',
+                '../node_modules/@fontsource/heebo/600.css',
+                '../node_modules/@fontsource/inter/400.css',
+                '../node_modules/@fontsource/inter/500.css',
+                '../node_modules/@fontsource/inter/600.css',
+                '../node_modules/@fontsource/newsreader/400.css',
+                '../node_modules/@fontsource/newsreader/500.css',
+                '../node_modules/@fontsource/newsreader/600.css',
+                '../node_modules/@phosphor-icons/web/src/regular/style.css'
+            ];
+            if (desktop) {
+                localStyles.forEach((href) => {
+                    const link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = href;
+                    document.head.appendChild(link);
+                });
+            } else {
+                document.write('<script src="https://cdn.tailwindcss.com"><\/script>');
+                document.write('<link rel="stylesheet" href="https://unpkg.com/pdfjs-dist@6.5.438/web/pdf_viewer.css">');
+                document.write('<link rel="preconnect" href="https://fonts.googleapis.com">');
+                document.write('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+                document.write('<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700&family=Heebo:wght@400;500;600&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">');
+            }
+            const scripts = desktop ? [
+                '../chapter-indexer.js',
+                '../node_modules/pdf-lib/dist/pdf-lib.min.js',
+                '../node_modules/tesseract.js/dist/tesseract.min.js'
+            ] : [
+                '../chapter-indexer.js',
+                'https://unpkg.com/@phosphor-icons/web',
+                'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+                'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+            ];
+            scripts.forEach((src) => document.write('<script src="' + src + '"><\/script>'));
+        })();
+    </script>
+
+    <style>
+        :root {
+            --bg-desk: #f6f5f2;
+            --bg-panel: #ffffff;
+            --ink-primary: #1c1917;
+            --ink-secondary: #57534e;
+            --ink-muted: #a8a29e;
+            --accent-warm: #b45309;
+            --border-subtle: #e7e5e0;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--bg-desk);
+            color: var(--ink-primary);
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        .hebrew-serif {
+            font-family: 'Frank Ruhl Libre', 'Times New Roman', serif;
+        }
+
+        .hebrew-ui {
+            font-family: 'Heebo', 'Inter', sans-serif;
+        }
+
+        .editorial-serif {
+            font-family: 'Newsreader', Georgia, serif;
+        }
+
+        /* Minimalist Scrollbars */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(28, 25, 23, 0.16);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(28, 25, 23, 0.32);
+        }
+
+        /* Reading Desk Canvas */
+        .reading-desk {
+            background-color: #f1efe9;
+            background-image: radial-gradient(circle at 50% 35%, #f8f7f4 0%, #eae6dd 100%);
+            transition: background 0.25s ease;
+        }
+        .reading-desk.desk-midnight {
+            background-color: #0c0c0e;
+            background-image: radial-gradient(circle at 50% 35%, #18181b 0%, #09090b 100%);
+        }
+
+        /* Sefer Page Spread Container */
+        .sefer-spread-wrapper {
+            transition: box-shadow 0.25s ease;
+            transform-origin: center center;
+        }
+
+        .page-sheet {
+            position: relative;
+            background-color: #fffdf9;
+            box-shadow:
+                0 1px 2px rgba(28, 25, 23, 0.06),
+                0 12px 32px -4px rgba(28, 25, 23, 0.12),
+                0 0 0 1px rgba(28, 25, 23, 0.07);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        #appUpdateNotice {
+            position: fixed;
+            top: 3.75rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 80;
+            max-width: calc(100vw - 2rem);
+        }
+
+        #bookViewport { position: relative; }
+        #continuousScrollContainer { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #f1efe9; padding: 22px 0 84px; }
+        #continuousPdfViewer { direction: ltr; min-width: 100%; }
+        #btnToggleScroll.active { background: #1c1917; border-color: #1c1917; color: #fff; }
+        #btnToggleScroll.active i { color: #fbbf24; }
+        #continuousPdfViewer .page { margin: 0 auto 18px; border: 0; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,.08), 0 10px 28px rgba(28,25,23,.13); overflow: hidden; }
+        #continuousPdfViewer .textLayer { user-select: text; }
+        .otzar-scroll-highlight-layer, .otzar-scroll-ocr-layer, .otzar-scroll-pins-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .otzar-scroll-highlight-layer { z-index: 20; pointer-events: none; }
+        .otzar-scroll-ocr-layer { z-index: 25; pointer-events: none; }
+        .otzar-scroll-pins-layer { z-index: 30; pointer-events: none; }
+        .otzar-scroll-page.trim-margins .canvasWrapper,
+        .otzar-scroll-page.trim-margins .textLayer,
+        .otzar-scroll-page.trim-margins .annotationLayer,
+        .otzar-scroll-page.trim-margins .otzar-scroll-annotation-layers { transform: scale(1.14); transform-origin: center center; }
+
+        /* Subtle Spine Crease for 2-Page Spread */
+        .spine-crease-left::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 28px;
+            background: linear-gradient(to left, rgba(28, 25, 23, 0.11) 0%, rgba(28, 25, 23, 0.03) 45%, transparent 100%);
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        .spine-crease-right::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 28px;
+            background: linear-gradient(to right, rgba(28, 25, 23, 0.11) 0%, rgba(28, 25, 23, 0.03) 45%, transparent 100%);
+            pointer-events: none;
+            z-index: 25;
+        }
+
+        /* Page Turn Transitions */
+        @keyframes turnForwardRTL {
+            0% { opacity: 0.88; transform: translateX(-8px) scale(0.996); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        @keyframes turnBackwardRTL {
+            0% { opacity: 0.88; transform: translateX(8px) scale(0.996); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .anim-turn-next-rtl {
+            animation: turnForwardRTL 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .anim-turn-prev-rtl {
+            animation: turnBackwardRTL 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Page Tint Modes (2026 Paper Tone Engine) */
+        .page-tint-sepia {
+            filter: sepia(0.24) contrast(1.03) brightness(0.98);
+        }
+        .page-tint-contrast {
+            filter: contrast(1.38) grayscale(0.25) brightness(1.03);
+        }
+        .page-tint-dark {
+            filter: invert(0.91) hue-rotate(180deg) sepia(0.14) contrast(1.06);
+        }
+
+        /* 2026 Modern Segmented Pill & Switch Controls */
+        .seg-pill-group {
+            background: rgba(231, 229, 224, 0.65);
+            padding: 3px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            border: 1px solid rgba(28, 25, 23, 0.06);
+        }
+        .seg-pill-btn {
+            border-radius: 7px;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: #57534e;
+            transition: all 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+        }
+        .ocr-engine-group {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            width: 100%;
+            gap: 3px;
+        }
+        .ocr-engine-group .ocr-engine-btn {
+            width: 100%;
+            text-align: center;
+        }
+        .seg-pill-btn.active {
+            background: #ffffff;
+            color: #1c1917;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 1px rgba(0,0,0,0.04);
+            font-weight: 600;
+        }
+        .modern-toggle {
+            width: 38px;
+            height: 22px;
+            border-radius: 999px;
+            background: #d6d3cd;
+            position: relative;
+            transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            flex-shrink: 0;
+            border: none;
+        }
+        .modern-toggle.active {
+            background: #1c1917;
+        }
+        .modern-toggle::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .modern-toggle.active::after {
+            transform: translateX(16px);
+        }
+
+        /* Margin Ha'arah Pin */
+        .haarah-pin {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            min-width: 22px;
+            height: 22px;
+            padding: 0 5px;
+            background: #fffbeb;
+            color: #92400e;
+            border: 1px solid #f59e0b;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Frank Ruhl Libre', serif;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 30;
+            box-shadow: 0 2px 6px rgba(28, 25, 23, 0.12);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        .haarah-pin:hover {
+            transform: translate(-50%, -50%) scale(1.12);
+            background: #fef3c7;
+            z-index: 40;
+        }
+
+        /* Sidebar Transitions */
+        .sidebar-drawer {
+            transition: width 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+        }
+        .sidebar-drawer.collapsed {
+            width: 0 !important;
+            min-width: 0 !important;
+            opacity: 0;
+            overflow: hidden;
+            border-width: 0 !important;
+        }
+
+        /* Modal Backdrop */
+        .modal-backdrop {
+            background: rgba(28, 25, 23, 0.35);
+            backdrop-filter: blur(4px);
+        }
+
+        /* Auto-Trim Scanner Margins */
+        .page-sheet.trim-margins canvas {
+            transform: scale(1.14);
+            transform-origin: center center;
+        }
+
+        /* Optical Magnifier Loupe (Hold Alt) */
+        #opticalLoupe {
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(28, 25, 23, 0.15), inset 0 0 12px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Subtle Keycap Badge */
+        .kbd-cap {
+            font-family: 'Inter', sans-serif;
+            font-size: 10px;
+            font-weight: 500;
+            padding: 2px 5px;
+            border-radius: 4px;
+            background: #f5f5f4;
+            color: #57534e;
+            border: 1px solid #e7e5e4;
+        }
+
+        /* Print Stylesheet for Annotated Daf / Shiur Sheet */
+        @media print {
+            body > *:not(#printStagingArea) {
+                display: none !important;
+            }
+            body, html {
+                background: #ffffff !important;
+                overflow: visible !important;
+                height: auto !important;
+                width: auto !important;
+            }
+            #printStagingArea {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                background: #ffffff !important;
+            }
+            .print-daf-page {
+                page-break-after: always;
+                break-after: page;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                padding: 0;
+                margin: 0 auto;
+            }
+            .print-daf-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+            .print-daf-page img {
+                max-width: 100%;
+                max-height: 96vh;
+                width: auto;
+                height: auto;
+                object-fit: contain;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col select-none overflow-hidden">
+
+    <!-- ==========================================================================
+         TOP NAVIGATION BAR
+         ========================================================================== -->
+    <header class="h-13 bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-4 flex items-center justify-between z-40 shrink-0 relative">
+        <!-- Top Reading Progress Line -->
+        <div id="readingProgressTrack" class="hidden absolute top-0 left-0 right-0 h-[2px] bg-stone-200/60 overflow-hidden pointer-events-none">
+            <div id="readingProgressBar" class="h-full bg-amber-700 transition-all duration-200" style="width: 0%; float: right;"></div>
+        </div>
+
+        <!-- Left Section: Sidebar Toggle, Brand & Open Buttons -->
+        <div class="flex items-center gap-2.5">
+            <button id="btnToggleLeftSidebar" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition" title="Toggle Library Sidebar">
+                <i class="ph ph-sidebar-simple text-lg"></i>
+            </button>
+
+            <div class="flex items-center gap-2 pr-2 border-r border-stone-200">
+                <span class="hebrew-serif text-lg font-bold tracking-tight text-stone-900">אוצר הספרים</span>
+                <span class="text-xs text-stone-400 font-medium hidden sm:inline">Otzar Seforim</span>
+            </div>
+
+            <!-- Open PDF -->
+            <label for="pdfFileInput" class="h-8 px-3.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer transition shadow-sm">
+                <i class="ph ph-book-open text-sm"></i>
+                <span>Open Sefer</span>
+            </label>
+            <input id="pdfFileInput" type="file" accept="application/pdf,.pdf" multiple class="hidden" />
+
+            <!-- Hidden folder loader (triggered from Library sidebar) -->
+            <button id="btnScanFolder" class="hidden" title="Load Local Seforim Folder"></button>
+            <input id="folderInputFallback" type="file" webkitdirectory directory multiple class="hidden" />
+        </div>
+
+        <!-- Center Section: Active Sefer & Daf Controls -->
+        <div id="centerDocControls" class="hidden items-center gap-1.5">
+            <!-- Next Page (Left Arrow in RTL) -->
+            <button id="btnStepLeft" class="h-8 w-8 rounded-lg hover:bg-stone-100 flex items-center justify-center text-stone-600 hover:text-stone-900 transition" title="Next Page (←)">
+                <i class="ph ph-caret-left text-base"></i>
+            </button>
+
+            <!-- Active Sefer Title & Daf Pill -->
+            <div class="flex items-center gap-2 bg-stone-100/70 border border-stone-200/70 rounded-lg px-3 py-1">
+                <span id="activeSeferTitle" class="hebrew-serif text-sm font-semibold text-stone-800 max-w-[160px] lg:max-w-[240px] truncate" dir="auto">
+                    מסכת ברכות
+                </span>
+
+                <div class="h-3.5 w-px bg-stone-300/80"></div>
+
+                <!-- Interactive Daf Jumper Trigger -->
+                <button id="dafBadgeHebrew" class="hebrew-serif text-xs font-bold text-amber-900 bg-amber-100/80 hover:bg-amber-200/70 px-2.5 py-0.5 rounded transition cursor-pointer" title="Click to go to another Daf">
+                    דף ב.
+                </button>
+
+                <!-- Hidden raw page input kept for internal sync -->
+                <div class="hidden items-center gap-1 text-xs text-stone-400 font-mono pl-0.5">
+                    <input id="pageNumberInput" type="number" min="1" value="1" />
+                    <span id="totalPagesLabel">1</span>
+                </div>
+            </div>
+
+            <!-- Prev Page (Right Arrow in RTL) -->
+            <button id="btnStepRight" class="h-8 w-8 rounded-lg hover:bg-stone-100 flex items-center justify-center text-stone-600 hover:text-stone-900 transition" title="Previous Page (→)">
+                <i class="ph ph-caret-right text-base"></i>
+            </button>
+
+            <!-- Return to Previous Daf Chip (Appears after a jump) -->
+            <button id="btnReturnJump" class="hidden h-7 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-xs font-medium items-center gap-1 transition cursor-pointer">
+                <i class="ph ph-arrow-u-up-left text-xs"></i>
+                <span id="returnJumpLabel" class="hebrew-serif font-bold">חזור לדף ב.</span>
+            </button>
+        </div>
+
+        <!-- Right Section: Simple Study Tools & Settings -->
+        <div class="flex items-center gap-1.5">
+            <button id="btnToggleDirection" class="hidden">
+                <span id="dirLabel">עב RTL</span>
+            </button>
+
+            <!-- Study Tools (Only shown when a Sefer is open) -->
+            <div id="studyToolsBar" class="hidden items-center gap-1.5 relative">
+                <!-- 1-Page / 2-Page Spread -->
+                <button id="btnToggleSpread" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="1 Page or 2 Pages">
+                    <i id="spreadIcon" class="ph ph-file text-sm text-stone-500"></i>
+                    <span id="spreadText" class="hidden sm:inline">1-Page</span>
+                </button>
+
+                <button id="btnToggleScroll" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="Continuous vertical scrolling" aria-pressed="false">
+                    <i class="ph ph-scroll text-sm"></i><span class="hidden sm:inline">Scroll</span>
+                </button>
+
+                <!-- Simple Mode Selector -->
+                <div class="seg-pill-group">
+                    <button id="btnToolRead" class="seg-pill-btn active">
+                        Read
+                    </button>
+                    <button id="btnToolHighlight" class="seg-pill-btn flex items-center gap-1.5">
+                        <span id="activeHlDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span>Highlight</span>
+                    </button>
+                    <button id="btnToolNote" class="seg-pill-btn">
+                        Add Note
+                    </button>
+                    <button id="btnToolOcr" class="seg-pill-btn">
+                        Copy Text
+                    </button>
+                </div>
+
+                <!-- Floating Copy-Text Helper Bar -->
+                <div id="ocrFloatingBar" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-50 items-center gap-2.5 bg-stone-900 text-white px-3.5 py-1.5 rounded-xl shadow-lg whitespace-nowrap">
+                    <span class="text-xs text-stone-200">Drag a box over any paragraph, or:</span>
+                    <button id="btnQuickScanFullPage" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-semibold text-xs transition cursor-pointer">
+                        Copy Full Page (עמוד שלם)
+                    </button>
+                </div>
+
+                <!-- Floating Highlight Color Popover -->
+                <div id="hlPalettePopover" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-50 items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-stone-200 shadow-lg">
+                    <button data-hl-color="rgba(251, 191, 36, 0.38)" data-dot="#fbbf24" class="hl-swatch w-4 h-4 rounded-full bg-amber-400 ring-2 ring-stone-800"></button>
+                    <button data-hl-color="rgba(52, 211, 153, 0.35)" data-dot="#34d399" class="hl-swatch w-4 h-4 rounded-full bg-emerald-400 opacity-60 hover:opacity-100"></button>
+                    <button data-hl-color="rgba(96, 165, 250, 0.35)" data-dot="#60a5fa" class="hl-swatch w-4 h-4 rounded-full bg-blue-400 opacity-60 hover:opacity-100"></button>
+                    <button data-hl-color="rgba(244, 114, 182, 0.35)" data-dot="#f472b6" class="hl-swatch w-4 h-4 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
+                    <div class="w-px h-3.5 bg-stone-200 mx-0.5"></div>
+                    <button id="btnUndoHighlight" class="text-[11px] font-medium text-stone-600 hover:text-stone-900 px-1">Undo</button>
+                    <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
+                </div>
+
+                <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
+                    <i class="ph ph-printer text-base"></i>
+                </button>
+
+                <button id="btnQuickPaperTone" class="hidden"></button>
+
+                <div class="h-4 w-px bg-stone-200 mx-0.5"></div>
+
+                <!-- Right Drawer Toggle (Notes) -->
+                <button id="btnToggleRightSidebar" class="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition text-xs font-medium" title="Open Notes">
+                    <span class="hebrew-ui text-sm font-semibold">הערות</span>
+                    <span id="notesCountBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-stone-200/80 text-stone-700 font-mono">0</span>
+                </button>
+            </div>
+
+            <!-- Simple Settings Button -->
+            <button id="btnWindowsDefault" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer" title="Settings">
+                <i class="ph ph-gearSix text-base"></i>
+            </button>
+            <button id="btnInstallPwaAction" class="h-8 px-2.5 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Install Otzar Seforim as an app">
+                <i class="ph ph-download-simple text-sm"></i>
+                <span class="hidden sm:inline">Install App</span>
+            </button>
+            <button id="btnDirectDownloadExe" class="hidden"></button>
+            <button id="btnEmailHtmlTop" class="hidden" aria-hidden="true"></button>
+        </div>
+    </header>
+
+    <div id="appUpdateNotice" class="hidden" role="status" aria-live="polite">
+        <div class="flex items-center gap-3 rounded-xl border border-amber-200 bg-white px-4 py-3 text-sm text-stone-800 shadow-xl">
+            <span>A new version is ready.</span>
+            <button id="btnApplyAppUpdate" class="rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-stone-700">Reload to update</button>
+            <button id="btnDismissAppUpdate" class="text-xs text-stone-500 hover:text-stone-900">Later</button>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         SIMPLE BOOK TABS BAR (Only shown when 2 or more books are open)
+         ========================================================================== -->
+    <div id="openSeforimTabsBar" class="hidden h-8 bg-stone-100/90 border-b border-stone-200/80 px-4 items-center justify-between gap-2 z-30 shrink-0">
+        <div id="openTabsContainer" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1"></div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnToggleSplitChavrusa" class="h-6 px-2.5 rounded-md bg-white hover:bg-stone-50 border border-stone-200/90 text-[11px] font-medium text-stone-700 flex items-center gap-1 transition cursor-pointer">
+                <i class="ph ph-columns text-xs text-amber-700"></i>
+                <span>Side-by-Side</span>
+            </button>
+            <button id="btnOpenRambamSampleTab" class="hidden"></button>
+            <button id="btnToggleDafGrid" class="hidden"></button>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         MAIN WORKSPACE
+         ========================================================================== -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- ======================================================================
+             LEFT SIDEBAR: LIBRARY, BOOKMARKS & SEARCH
+             ====================================================================== -->
+        <aside id="leftSidebar" class="sidebar-drawer w-68 bg-white border-r border-stone-200/80 flex flex-col z-30 shrink-0">
+            <!-- Sidebar Tabs -->
+            <div class="p-2 border-b border-stone-100 grid grid-cols-3 gap-1 bg-stone-50/50">
+                <button data-left-tab="recents" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium bg-white text-stone-900 shadow-sm transition">
+                    ספרים
+                </button>
+                <button data-left-tab="bookmarks" class="left-tab-btn py-1.5 px-1.5 rounded-md text-[11px] font-medium text-stone-500 hover:text-stone-800 transition">
+                    סימניות
+                </button>
+            </div>
+
+            <!-- TAB 1: RECENTS & FOLDER -->
+            <div id="tabPanelRecents" class="flex-1 flex flex-col overflow-hidden">
+                <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-stone-100">
+                    <span class="text-[11px] font-medium text-stone-400 uppercase tracking-wider">Recent Seforim</span>
+                    <button id="btnClearRecents" class="text-[11px] text-stone-400 hover:text-red-600 transition">Clear</button>
+                </div>
+                <div id="recentsList" class="flex-1 overflow-y-auto p-2 space-y-1">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Local Folder Section -->
+                <div id="folderLibrarySection" class="hidden border-t border-stone-200 flex-col max-h-56">
+                    <div class="px-3.5 py-2 bg-stone-50 flex items-center justify-between border-b border-stone-100">
+                        <span class="text-[11px] font-medium text-stone-600">Local Folder</span>
+                        <span id="folderCountBadge" class="text-[11px] font-mono text-stone-500">0</span>
+                    </div>
+                    <div class="p-2 border-b border-stone-100">
+                        <input id="folderFilterInput" type="text" placeholder="Filter folder..." dir="auto" class="w-full bg-stone-50 border border-stone-200 rounded-md px-2.5 py-1 text-xs focus:outline-none focus:border-stone-400" />
+                    </div>
+                    <div id="folderFilesList" class="flex-1 overflow-y-auto p-1.5 space-y-0.5"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: BOOKMARKS & OUTLINE -->
+            <div id="tabPanelBookmarks" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="p-2.5 border-b border-stone-100 flex items-center justify-between gap-2">
+                    <div class="seg-pill-group">
+                        <button id="btnSubTabSavedBm" class="seg-pill-btn active text-[11px]">סימניות</button>
+                        <button id="btnSubTabOutline" class="seg-pill-btn text-[11px]">תוכן הספר</button>
+                    </div>
+                    <button id="btnQuickAddBookmark" class="text-xs font-medium text-amber-800 hover:text-amber-950 flex items-center gap-1 px-1.5 py-1 rounded hover:bg-amber-50/60 transition">
+                        <i class="ph ph-plus"></i>
+                        <span>Save Daf</span>
+                    </button>
+                </div>
+                <div id="bookmarksList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+                <div id="outlineList" class="hidden flex-1 overflow-y-auto p-2 space-y-0.5"></div>
+            </div>
+
+
+        </aside>
+
+        <!-- ======================================================================
+             CENTER READING DESK
+             ====================================================================== -->
+        <main id="readingStage" class="reading-desk flex-1 relative flex flex-col items-center justify-center overflow-hidden">
+
+            <!-- Drag & Drop Overlay -->
+            <div id="dropZoneOverlay" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute inset-4 rounded-xl border-2 border-dashed border-stone-400 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
+                <i class="ph ph-book-open-text text-4xl text-stone-700 mb-2"></i>
+                <p class="text-base font-semibold text-stone-900">Drop PDF Sefer to Open</p>
+                <p class="text-xs text-stone-500 mt-0.5">Automatically saved in this browser</p>
+            </div>
+
+            <!-- EMPTY / WELCOME STATE -->
+            <div id="welcomeScreen" class="max-w-md w-full mx-6 p-8 bg-white rounded-2xl border border-stone-200/90 shadow-sm z-10 text-center">
+                <div class="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200/60 flex items-center justify-center mx-auto mb-3">
+                    <i class="ph ph-book-open-text text-2xl text-amber-900"></i>
+                </div>
+                <h1 class="hebrew-serif text-3xl font-bold text-stone-900">אוצר הספרים</h1>
+                <p class="text-sm text-stone-500 mt-1">Simple, distraction-free Seforim reader</p>
+
+                <!-- Primary Actions -->
+                <div class="flex flex-col gap-2.5 my-7">
+                    <label for="pdfFileInput" class="p-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-medium text-sm transition cursor-pointer flex items-center justify-center gap-2 shadow-sm">
+                        <i class="ph ph-folder-open text-base"></i>
+                        <span>Open a Sefer (PDF)</span>
+                    </label>
+                </div>
+
+                <p class="text-xs leading-relaxed text-stone-500 -mt-3 mb-5">PDFs and study notes are stored in this browser. The app loads its libraries and fonts from the internet; OCR models may also need to download.</p>
+
+                <!-- Quiet Footer Links -->
+                <div class="pt-4 border-t border-stone-100 flex items-center justify-center gap-4 text-xs text-stone-400">
+                    <button id="btnWelcomeDownloadExe" class="hover:text-stone-700 transition cursor-pointer">
+                        Download Windows App
+                    </button>
+                    <span>•</span>
+                    <button id="btnWelcomeEmailHtml" class="hover:text-stone-700 transition cursor-pointer">
+                        Save HTML Copy
+                    </button>
+                    <button id="btnWelcomeSetupWin" class="hidden"></button>
+                </div>
+            </div>
+
+            <!-- ACTIVE BOOK VIEWPORT -->
+            <div id="bookViewport" class="hidden w-full h-full flex items-center justify-center overflow-auto p-4 md:p-6">
+                <div id="seferSpreadContainer" class="sefer-spread-wrapper relative flex items-center justify-center">
+
+                    <!-- Page Slot A (Single Page OR Right Page in RTL 2-Page Spread) -->
+                    <div id="pageSlotA" class="page-sheet relative select-none">
+                        <canvas id="pdfCanvasA" class="block"></canvas>
+                        <canvas id="hlCanvasA" class="absolute inset-0 pointer-events-none z-20"></canvas>
+                        <canvas id="ocrCanvasA" class="absolute inset-0 pointer-events-none z-25"></canvas>
+                        <div id="pinsLayerA" class="absolute inset-0 pointer-events-none z-30"></div>
+                        <div id="pageFooterA" class="absolute bottom-2 left-0 right-0 text-center pointer-events-none z-20">
+                            <span class="px-2 py-0.5 rounded bg-stone-900/5 text-[10px] text-stone-500 hebrew-serif"></span>
+                        </div>
+                    </div>
+
+                    <!-- Page Slot B (Second Page in 2-Page Spread) -->
+                    <div id="pageSlotB" class="page-sheet relative select-none hidden">
+                        <canvas id="pdfCanvasB" class="block"></canvas>
+                        <canvas id="hlCanvasB" class="absolute inset-0 pointer-events-none z-20"></canvas>
+                        <canvas id="ocrCanvasB" class="absolute inset-0 pointer-events-none z-25"></canvas>
+                        <div id="pinsLayerB" class="absolute inset-0 pointer-events-none z-30"></div>
+                        <div id="pageFooterB" class="absolute bottom-2 left-0 right-0 text-center pointer-events-none z-20">
+                            <span class="px-2 py-0.5 rounded bg-stone-900/5 text-[10px] text-stone-500 hebrew-serif"></span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div id="continuousScrollContainer" class="hidden" aria-label="Continuous PDF pages">
+                    <div id="continuousPdfViewer" class="pdfViewer"></div>
+                </div>
+
+                <!-- Chavrusa Secondary Sefer Split-View Pane -->
+                <div id="chavrusaSplitPane" class="hidden ml-5 pl-5 border-l-2 border-stone-300/80 flex-col items-center justify-center shrink-0">
+                    <div class="mb-2 w-full flex items-center justify-between gap-2 bg-white/95 border border-stone-200/90 px-3 py-1.5 rounded-xl shadow-sm">
+                        <div class="flex items-center gap-1.5">
+                            <button id="btnSplitPrev" class="w-6 h-6 rounded hover:bg-stone-100 flex items-center justify-center text-stone-600" title="Next Page in Companion Sefer">
+                                <i class="ph ph-caret-left text-xs"></i>
+                            </button>
+                            <select id="splitSeferSelector" dir="auto" class="bg-transparent text-xs font-semibold hebrew-serif text-stone-900 focus:outline-none cursor-pointer max-w-[170px] truncate"></select>
+                            <span id="splitDafLabel" class="text-[11px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded hebrew-serif">דף ב.</span>
+                            <button id="btnSplitNext" class="w-6 h-6 rounded hover:bg-stone-100 flex items-center justify-center text-stone-600" title="Previous Page in Companion Sefer">
+                                <i class="ph ph-caret-right text-xs"></i>
+                            </button>
+                        </div>
+                        <button id="btnCloseSplitPane" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400 hover:text-stone-800" title="Close Split View (V)">
+                            <i class="ph ph-x text-xs"></i>
+                        </button>
+                    </div>
+                    <div id="splitPageSheet" class="page-sheet relative select-none">
+                        <canvas id="splitPdfCanvas" class="block"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Side Click Zones for Turning Pages -->
+            <button id="edgeFlipLeft" class="hidden fixed left-3 top-1/2 -translate-y-1/2 w-10 h-20 rounded-xl bg-white/80 hover:bg-white border border-stone-200/80 shadow-sm items-center justify-center text-stone-500 hover:text-stone-900 transition opacity-0 hover:opacity-100 z-20" title="Turn Page Left (←)">
+                <i class="ph ph-caret-left text-xl"></i>
+            </button>
+            <button id="edgeFlipRight" class="hidden fixed right-3 top-1/2 -translate-y-1/2 w-10 h-20 rounded-xl bg-white/80 hover:bg-white border border-stone-200/80 shadow-sm items-center justify-center text-stone-500 hover:text-stone-900 transition opacity-0 hover:opacity-100 z-20" title="Turn Page Right (→)">
+                <i class="ph ph-caret-right text-xl"></i>
+            </button>
+
+            <!-- Bottom Floating Zoom & Page Scrubber Bar -->
+            <div id="bottomHud" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 bg-white/90 hover:bg-white backdrop-blur-md border border-stone-200/90 px-3.5 py-1.5 rounded-full shadow-sm opacity-80 hover:opacity-100 transition-opacity duration-200">
+                <!-- Zoom Controls -->
+                <div class="flex items-center gap-1">
+                    <button id="btnZoomOut" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom out (−)">
+                        <i class="ph ph-minus text-xs"></i>
+                    </button>
+                    <span id="zoomPercentLabel" class="text-[11px] font-mono text-stone-700 w-10 text-center tabular-nums">100%</span>
+                    <input id="zoomSlider" type="range" min="50" max="600" step="5" value="100" class="w-24 sm:w-32 h-1.5 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
+                    <button id="btnZoomIn" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom in (+)">
+                        <i class="ph ph-plus text-xs"></i>
+                    </button>
+                    <button id="btnFitPage" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-1 rounded-full hover:bg-stone-100 transition" title="Fit page height">
+                        Fit Height
+                    </button>
+                    <button id="btnFitWidth" class="text-[11px] font-medium text-stone-500 hover:text-stone-900 px-2 py-1 rounded-full hover:bg-stone-100 transition" title="Fit page width">
+                        Fit Width
+                    </button>
+                    <button id="btnTrimMargins" class="hidden"></button>
+                </div>
+
+                <div class="h-3.5 w-px bg-stone-200"></div>
+
+                <!-- Page Slider -->
+                <div class="flex items-center gap-2 w-28 sm:w-40">
+                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-1 bg-stone-200 rounded-lg" />
+                </div>
+
+                <div class="h-3.5 w-px bg-stone-200"></div>
+
+                <button id="btnBottomDafGrid" class="hidden"></button>
+
+                <button id="btnFullscreen" class="w-6 h-6 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Full Screen">
+                    <i class="ph ph-corners-out text-xs"></i>
+                </button>
+            </div>
+
+            <!-- Optical Glass Magnifier Loupe (Hold Alt over Daf) -->
+            <canvas id="opticalLoupe" width="210" height="210" class="hidden fixed pointer-events-none z-50 rounded-full border-2 border-stone-800/80 bg-white"></canvas>
+        </main>
+
+        <!-- ======================================================================
+             RIGHT SIDEBAR: HA'AROS & CHIDDUSHIM (NOTES)
+             ====================================================================== -->
+        <aside id="rightSidebar" class="sidebar-drawer collapsed w-80 bg-white border-l border-stone-200/80 flex flex-col z-30 shrink-0">
+            <div class="p-3.5 border-b border-stone-100 flex items-center justify-between">
+                <div>
+                    <h2 class="hebrew-serif text-base font-bold text-stone-900">הערות וחידושים</h2>
+                    <p class="text-[11px] text-stone-400">Margin notes &amp; chiddushim</p>
+                </div>
+                <button id="btnExportHaaros" class="px-2.5 py-1 rounded-md border border-stone-200 hover:border-stone-300 text-xs font-medium text-stone-700 flex items-center gap-1 transition" title="Export Notes to File">
+                    <i class="ph ph-export text-xs"></i>
+                    <span>Export</span>
+                </button>
+            </div>
+
+            <!-- Add New Note Box -->
+            <div class="p-3 border-b border-stone-100 bg-stone-50/50 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span id="haarahTargetPageLabel" class="font-semibold text-amber-900 hebrew-serif">דף ב.</span>
+                    <span class="text-[11px] text-stone-400">Tip: Press <kbd class="kbd-cap">N</kbd> to pin on Daf</span>
+                </div>
+                <textarea id="quickHaarahInput" rows="3" dir="auto" placeholder="כתוב חידוש או הערה על הדף..." class="w-full bg-white border border-stone-200 rounded-lg p-2.5 text-sm text-stone-800 placeholder-stone-400 focus:outline-none focus:border-stone-400 resize-none hebrew-serif"></textarea>
+                <div class="flex justify-end">
+                    <button id="btnSaveQuickHaarah" class="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition">
+                        Save Note
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Current Page vs All Sefer -->
+            <div class="px-3.5 py-2 border-b border-stone-100 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-3">
+                    <button id="filterNotesPage" class="font-semibold text-stone-900">This Daf</button>
+                    <button id="filterNotesAll" class="text-stone-400 hover:text-stone-700">Entire Sefer</button>
+                </div>
+            </div>
+
+            <!-- Notes List -->
+            <div id="haarosList" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
+        </aside>
+    </div>
+
+    <!-- ==========================================================================
+         MODAL 1: PIN NOTE ON DAF (HA'ARAH)
+         ========================================================================== -->
+    <div id="pinNoteModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="modalPinBadge" class="w-6 h-6 rounded-md bg-amber-100 border border-amber-300 text-amber-900 hebrew-serif font-bold text-xs flex items-center justify-center">א</span>
+                    <h3 class="hebrew-serif text-base font-bold text-stone-900">הערה על הדף</h3>
+                </div>
+                <button id="btnClosePinModal" class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-700 hover:bg-stone-100">
+                    <i class="ph ph-x text-base"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <textarea id="modalPinTextarea" rows="4" dir="auto" placeholder="כתוב הערה או חידוש על מקום זה בדף..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-sm hebrew-serif text-stone-900 focus:outline-none focus:bg-white focus:border-stone-400 resize-none"></textarea>
+                <div class="flex items-center justify-between">
+                    <button id="btnDeletePinNote" class="hidden px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 transition">
+                        Delete
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button id="btnCancelPinModal" class="px-3.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs font-medium text-stone-600 transition">
+                            Cancel
+                        </button>
+                        <button id="btnConfirmPinModal" class="px-4 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition">
+                            Save Note
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         MODAL 2: QUICK DAF / PAGE JUMPER (Ctrl+K or G)
+         ========================================================================== -->
+    <div id="dafJumperModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-start justify-center pt-24 p-4">
+        <div class="w-full max-w-sm bg-white border border-stone-200 rounded-xl shadow-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-stone-100 flex items-center justify-between">
+                <span class="hebrew-serif text-base font-bold text-stone-900">קפוץ לדף / עמוד</span>
+                <button id="btnCloseDafModal" class="text-stone-400 hover:text-stone-700">
+                    <i class="ph ph-x text-base"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3">
+                <input id="gematriaDafInput" type="text" dir="rtl" placeholder="לדוגמא: ב. או יד: או 25" class="w-full bg-stone-50 border border-stone-200 rounded-lg px-3.5 py-2 text-lg hebrew-serif text-stone-900 text-center focus:outline-none focus:bg-white focus:border-stone-400" />
+                <p class="text-[11px] text-stone-400 text-center">
+                    Use <code class="text-stone-700 font-semibold">.</code> for Amud Aleph (ע״א) or <code class="text-stone-700 font-semibold">:</code> for Amud Bet (ע״ב)
+                </p>
+                <button id="btnConfirmDafJump" class="w-full py-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-medium text-xs transition cursor-pointer">
+                    Go to Daf
+                </button>
+
+                <!-- Daf Offset Calibration (For PDFs with Cover/Intro pages) -->
+                <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-2 text-[11px]">
+                    <span id="dafOffsetStatusLabel" class="text-stone-400">דף ב. starts on PDF p. 1</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btnSetCurrentAsDafBet" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 font-medium transition cursor-pointer" title="Make the current PDF page count as Daf Bet Amud Aleph (דף ב.)">
+                            Set current p. as דף ב.
+                        </button>
+                        <button id="btnResetDafOffset" class="px-1.5 py-1 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition cursor-pointer" title="Reset Daf offset to page 1">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         MODAL 3: SIMPLE SETTINGS
+         ========================================================================== -->
+    <div id="windowsDefaultModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+                <h3 class="text-sm font-semibold text-stone-900">הגדרות תצוגה (Settings)</h3>
+                <button id="btnCloseWinModal" class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition">
+                    <i class="ph ph-x text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <!-- Page Color -->
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-2">צבע הדף (Page Color)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button data-paper-tone="none" class="paper-tone-card p-2.5 rounded-xl border-2 border-stone-900 bg-white text-center cursor-pointer">
+                            <div class="w-full h-6 rounded bg-[#fafaf9] border border-stone-200 mb-1.5"></div>
+                            <div class="text-xs font-medium text-stone-900">רגיל (White)</div>
+                        </button>
+                        <button data-paper-tone="sepia" class="paper-tone-card p-2.5 rounded-xl border border-stone-200 bg-white text-center cursor-pointer">
+                            <div class="w-full h-6 rounded bg-[#f4ead5] border border-amber-200 mb-1.5"></div>
+                            <div class="text-xs font-medium text-stone-700">קלף (Warm)</div>
+                        </button>
+                        <button data-paper-tone="dark" class="paper-tone-card p-2.5 rounded-xl border border-stone-200 bg-white text-center cursor-pointer">
+                            <div class="w-full h-6 rounded bg-[#18181b] border border-stone-700 mb-1.5"></div>
+                            <div class="text-xs font-medium text-stone-700">כהה (Dark)</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Simple Options -->
+                <div class="divide-y divide-stone-100 border border-stone-200/70 rounded-xl bg-stone-50/50 px-3.5">
+                    <div class="py-3 flex items-center justify-between">
+                        <span class="text-xs font-medium text-stone-800">תצוגת עמודים (Page View)</span>
+                        <div class="seg-pill-group">
+                            <button id="prefSpread1" class="seg-pill-btn active">1 Page</button>
+                            <button id="prefSpread2" class="seg-pill-btn">2 Pages</button>
+                        </div>
+                    </div>
+
+                    <div class="py-3 flex items-center justify-between">
+                        <span class="text-xs font-medium text-stone-800">כיוון דפדוף (Direction)</span>
+                        <div class="seg-pill-group">
+                            <button id="prefDirRtl" class="seg-pill-btn active">עברית (RTL)</button>
+                            <button id="prefDirLtr" class="seg-pill-btn">English (LTR)</button>
+                        </div>
+                    </div>
+
+                    <div class="py-3 flex items-center justify-between">
+                        <span class="text-xs font-medium text-stone-800">הגדל כתב / הסר שוליים לבנים</span>
+                        <button id="btnSettingsTrimMargins" class="px-2.5 py-1 rounded-lg bg-white border border-stone-200 hover:border-stone-400 text-xs font-medium text-stone-700 cursor-pointer">
+                            Toggle Crop
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Desktop App & Backup -->
+                <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100">
+                    <button id="btnDownloadBat" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="ph ph-desktop text-sm"></i>
+                        <span>Update / Download Windows App</span>
+                    </button>
+
+                    <div class="flex items-center gap-1.5">
+                        <button id="btnExportBackupJson" class="px-2.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs text-stone-600 cursor-pointer">
+                            Export Study Data
+                        </button>
+                        <label for="importBackupJsonInput" class="px-2.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs text-stone-600 cursor-pointer">
+                            Import Study Data
+                        </label>
+                        <input id="importBackupJsonInput" type="file" accept=".json,application/json" class="hidden" />
+                    </div>
+                </div>
+
+                <!-- Hidden elements preserved for internal compatibility -->
+                <div class="hidden">
+                    <button id="prefToggleAutoHideSidebar"></button>
+                    <button id="btnDownloadStandalone"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         MODAL 4: SIMPLE COPY HEBREW TEXT (OCR)
+         ========================================================================== -->
+    <div id="ocrModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-sm font-semibold text-stone-900 hebrew-ui">העתקת טקסט מהדף (Copy Text)</h3>
+                    <p id="ocrStatusSub" class="text-[11px] text-stone-400">קורא טקסט עברי...</p>
+                </div>
+                <button id="btnCloseOcrModal" class="w-7 h-7 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-700 hover:bg-stone-100">
+                    <i class="ph ph-x text-base"></i>
+                </button>
+            </div>
+
+            <!-- OCR engines: automatic old-print recognition, pointed print, Rivok, and Rashi script -->
+            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
+                <div class="seg-pill-group ocr-engine-group">
+                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
+                        אוטומטי (מודל קבוע לספר)
+                    </button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">
+                        עברית רגילה (Standard)
+                    </button>
+                    <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
+                        דפוס ישן (Rivok)
+                    </button>
+                    <button data-engine="heocr_literature" class="ocr-engine-btn seg-pill-btn">
+                        ספרים מודרניים (HeOCR)
+                    </button>
+                    <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">
+                        ספרים ישנים (HeOCR)
+                    </button>
+                    <button data-engine="heocr_pointed" class="ocr-engine-btn seg-pill-btn">
+                        טקסט מנוקד (HeOCR)
+                    </button>
+                    <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
+                        כתב רש״י (DictaRashi)
+                    </button>
+                    <button data-engine="heb_combined" class="ocr-engine-btn seg-pill-btn">
+                        מעורב (Hebrew + Rashi)
+                    </button>
+                </div>
+
+                <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
+                    סרוק עמוד שלם
+                </button>
+
+                <!-- Hidden advanced controls -->
+                <div class="hidden">
+                    <input id="customTrainedDataInput" type="file" accept=".traineddata" />
+                    <button id="btnRerunOcr"></button>
+                    <div id="ocrCropPreviewBox"><img id="ocrCropPreviewImg" alt="" /></div>
+                </div>
+            </div>
+
+            <div class="p-5 space-y-3">
+                <!-- Progress Bar -->
+                <div id="ocrProgressWrap" class="w-full bg-stone-100 h-1 rounded-full overflow-hidden">
+                    <div id="ocrProgressBar" class="bg-amber-600 h-full transition-all duration-200" style="width: 15%"></div>
+                </div>
+
+                <textarea id="ocrResultTextarea" rows="6" dir="rtl" placeholder="קורא טקסט מהדף..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3.5 text-base hebrew-serif text-stone-900 leading-relaxed focus:outline-none focus:bg-white focus:border-stone-400"></textarea>
+
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button id="btnOcrToHaarah" class="px-3.5 py-2 rounded-xl border border-stone-200 hover:bg-stone-50 text-xs font-medium text-stone-700 transition cursor-pointer">
+                        + הוסף להערות (Add to Notes)
+                    </button>
+                    <button id="btnOcrCopy" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="ph ph-copy"></i>
+                        <span>העתק (Copy)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         MODAL 5: PRINT & EXPORT ANNOTATED DAF (Ctrl+P)
+         ========================================================================== -->
+    <div id="printExportModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-2xl shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-stone-900 text-white flex items-center justify-center shadow-sm">
+                        <i class="ph ph-printer text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-stone-900">Print &amp; Export Annotated Daf</h3>
+                        <p id="printModalSubLabel" class="text-[11px] text-stone-400 hebrew-serif">דף ב.</p>
+                    </div>
+                </div>
+                <button id="btnClosePrintModal" class="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition">
+                    <i class="ph ph-x text-base"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Page Scope Selector -->
+                <div>
+                    <label class="block text-xs font-semibold text-stone-800 mb-2">Pages to Include</label>
+                    <div class="seg-pill-group w-full grid grid-cols-3">
+                        <button data-print-range="current" class="print-range-btn seg-pill-btn active text-center">Current Daf</button>
+                        <button data-print-range="spread" class="print-range-btn seg-pill-btn text-center">Spread</button>
+                        <button data-print-range="custom" class="print-range-btn seg-pill-btn text-center">Range</button>
+                    </div>
+
+                    <div id="printCustomRangeRow" class="hidden mt-2.5 items-center gap-2 bg-stone-50 p-2.5 rounded-xl border border-stone-200/80 text-xs">
+                        <span class="text-stone-500">From PDF p.</span>
+                        <input id="printRangeStart" type="number" min="1" value="1" class="w-14 bg-white border border-stone-200 rounded-md px-2 py-1 text-center font-mono text-stone-800 focus:outline-none focus:border-stone-400" />
+                        <span class="text-stone-500">to</span>
+                        <input id="printRangeEnd" type="number" min="1" value="1" class="w-14 bg-white border border-stone-200 rounded-md px-2 py-1 text-center font-mono text-stone-800 focus:outline-none focus:border-stone-400" />
+                        <span class="text-[11px] text-stone-400 ml-auto">(Max 20 p.)</span>
+                    </div>
+                </div>
+
+                <!-- Annotation Layer Toggles -->
+                <div class="divide-y divide-stone-100 border border-stone-200/70 rounded-xl bg-stone-50/40 px-3.5">
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-semibold text-stone-800">Freehand Highlights</div>
+                            <div class="text-[11px] text-stone-500">Overlay your marker strokes on the Daf</div>
+                        </div>
+                        <button id="togglePrintHighlights" class="modern-toggle active" role="switch" aria-checked="true"></button>
+                    </div>
+
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-semibold text-stone-800">Margin Pins &amp; Gilyon Ha'aros</div>
+                            <div class="text-[11px] text-stone-500">Print numbered pins (<span class="hebrew-serif font-bold">א, ב</span>) and notes below the Daf</div>
+                        </div>
+                        <button id="togglePrintNotes" class="modern-toggle active" role="switch" aria-checked="true"></button>
+                    </div>
+                </div>
+
+                <!-- Export Progress Indicator -->
+                <div id="printExportStatusWrap" class="hidden items-center gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-2">
+                    <i class="ph ph-spinner animate-spin text-sm"></i>
+                    <span id="printExportStatusText">Rendering high-resolution annotated Daf...</span>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                    <button id="btnExportAnnotatedPng" class="px-3.5 py-2 rounded-xl border border-stone-200 hover:border-stone-300 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                        <i class="ph ph-image text-sm"></i>
+                        <span>Save Image (.PNG)</span>
+                    </button>
+
+                    <div class="flex items-center gap-2">
+                        <button id="btnExportAnnotatedPdf" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-100 hover:bg-stone-200/80 text-xs font-semibold text-stone-900 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                            <i class="ph ph-file-pdf text-sm text-amber-800"></i>
+                            <span>Export PDF</span>
+                        </button>
+                        <button id="btnPrintAnnotatedNow" class="flex-1 sm:flex-initial px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+                            <i class="ph ph-printer text-sm"></i>
+                            <span>Print Sheet</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================================
+         MODAL 6: DAF OVERVIEW MAP & ANNOTATIONS NAVIGATOR (T Key)
+         ========================================================================== -->
+    <div id="dafGridModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="w-full max-w-3xl bg-white/95 backdrop-blur-xl border border-stone-200/90 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]">
+            <div class="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-stone-900 text-white flex items-center justify-center">
+                        <i class="ph ph-squares-four text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-stone-900">Daf Map &amp; Annotations Overview</h3>
+                        <p class="text-[11px] text-stone-400">Jump to any Daf or filter pages with your bookmarks, highlights, and notes</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="seg-pill-group">
+                        <button data-grid-filter="all" class="daf-grid-filter-btn seg-pill-btn active text-[11px]">All Dafim</button>
+                        <button data-grid-filter="annotated" class="daf-grid-filter-btn seg-pill-btn text-[11px]">Annotated Only</button>
+                    </div>
+                    <button id="btnCloseDafGridModal" class="w-8 h-8 rounded-full flex items-center justify-center text-stone-400 hover:text-stone-900 hover:bg-stone-100">
+                        <i class="ph ph-x text-base"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="dafGridContainer" class="p-5 overflow-y-auto grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5" dir="rtl"></div>
+        </div>
+    </div>
+
+    <!-- Hidden Print Staging Container (Only visible during @media print) -->
+    <div id="printStagingArea" class="hidden"></div>
+
+    <!-- Subtle Notification Toast -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- ==========================================================================
+         APPLICATION LOGIC
+         ========================================================================== -->
+    <script type="module" src="../reader-app.mjs"></script>
+</body>
+</html>
