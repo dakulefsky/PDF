@@ -429,9 +429,9 @@ function createWindow() {
           await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
           if (canvas.width < 100 || canvas.height < 100) throw new Error('PDF.js rendered an invalid canvas');
 
-          const langPath = new URL('./desktop/vendor/tessdata/', location.href).href;
-          const workerPath = new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href;
-          const corePath = new URL('./node_modules/tesseract.js-core/', location.href).href;
+          const langPath = new URL('./vendor/tessdata/', location.href).href;
+          const workerPath = new URL('../node_modules/tesseract.js/dist/worker.min.js', location.href).href;
+          const corePath = new URL('../node_modules/tesseract.js-core/', location.href).href;
           for (const language of ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi']) {
             const worker = await Tesseract.createWorker(language, 1, {
               langPath, workerPath, corePath, gzip: false, cacheMethod: 'none'
