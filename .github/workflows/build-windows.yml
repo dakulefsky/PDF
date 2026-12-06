@@ -24,7 +24,8 @@ on:
     tags:
       - 'v*'
     branches:
-      - windows-desktop-app
+      - main
+      - windows-desktop-integration
     paths:
       - 'desktop/**'
       - 'scripts/**'
