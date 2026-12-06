@@ -319,7 +319,7 @@ function createWindow() {
     });
   }
 
-  mainWindow.loadURL(`http://127.0.0.1:${assetServerPort}/index.html`);
+  mainWindow.loadURL(`http://127.0.0.1:${assetServerPort}/desktop/index.html`);
   if (smokeTest) {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
