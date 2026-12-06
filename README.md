@@ -11,7 +11,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 - PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, 50–600% zoom, Fit Width/Fit Height, pinch-to-zoom, and pan
 - Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
 - PDF text-layer extraction and fully bundled local Hebrew OCR using Tesseract.js and the selected offline language model
-- Full-book search indexes every usable embedded PDF text layer first; scanned pages and broken/garbled hidden text layers are left for OCR instead of being treated as reliable text The index is cached against the PDF's own fingerprint, so reopening an unchanged book does not rebuild it.
+- The Contents panel prefers the PDF's own bookmarks, then detects likely Hebrew/English headings from the PDF text layer. Manually recognized OCR can be cached for contents detection only; page text is not indexed for full-text search.
 - Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
 - Annotated PNG and PDF export, printing, and study-data import/export
 - Native Windows File → Open Sefer (Ctrl+O), PDF file association, and opening PDFs from Windows Explorer
@@ -44,7 +44,7 @@ PDF pages are rendered to high-density canvases with an adaptive pixel budget to
 
 ### Data and backups
 
-PDFs, recent books, notes, bookmarks, highlights, preferences, and indexed text are stored in the Windows user-data profile. They are not synchronized between computers. Export Study Data creates a JSON backup of study metadata; it does not include the PDF files themselves. Keep original PDFs separately.
+PDFs, recent books, notes, bookmarks, highlights, preferences, generated contents, and the small manual OCR cache used for contents detection are stored in the Windows user-data profile. There is no full-text OCR/search index. They are not synchronized between computers. Export Study Data creates a JSON backup of study metadata; it does not include the PDF files themselves. Keep original PDFs separately.
 
 ## Browser/PWA version
 
