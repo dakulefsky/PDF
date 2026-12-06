@@ -154,7 +154,7 @@ async function main() {
   assert.match(appSource, /await waitForIndexedDbTransaction\(tx\)/);
 
 
-  assert.match(appSource, /targetPdfDoc\.fingerprints\?\.\[0\]/);
+  assert.match(appSource, /state\.pdfDoc\.fingerprints\?\.\[0\]/);
 
   assert.match(appSource, /documentFingerprint: recordFingerprint/);
 
