@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 
 async function main() {
-  const html = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+  const html = await fs.readFile(path.join(root, 'desktop', 'index.html'), 'utf8');
+  const browserHtml = await fs.readFile(path.join(root, 'index.html'), 'utf8');
   const readerApp = await fs.readFile(path.join(root, 'reader-app.mjs'), 'utf8');
   const appSource = html + '\n' + readerApp;
   const packageJson = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
@@ -23,8 +24,10 @@ async function main() {
   for (const removed of ['TORAH_LEXICON', 'renderLexiconList', 'expandHebrewRosheiTeivosInText', 'tabPanelLexicon', 'btnOcrExpandRosheiTeivos', 'chkCleanRosheiTeivos', 'bookmark-ribbon', 'silkRibbonA', 'silkRibbonB', 'ראשי תיבות', 'Roshei Teivos']) {
     assert.equal(appSource.includes(removed), false, 'removed roshei teivos feature must not return: ' + removed);
   }
-  assert.equal((html.match(/data-left-tab=/g) || []).length, 3, 'sidebar should expose only Recents, Bookmarks, and Search tabs');
-  assert.match(appSource, /'\.\/chapter-indexer\.js'/);
+  assert.equal((html.match(/data-left-tab=/g) || []).length, 2, 'desktop sidebar should expose only Recents and Bookmarks; search remains metadata-only in the browser app');
+  assert.match(browserHtml, /metadata_index/);
+  assert.doesNotMatch(browserHtml, /reader-app\\.mjs/);
+  assert.match(appSource, /'\.\.\/chapter-indexer\.js'/);
   assert.match(appSource, /state\.chapterIndex = savedMeta\.chapterIndex \|\| null/);
   assert.match(appSource, /state\.ocrModelOverride = savedMeta\.ocrModelOverride \|\| null/);
   assert.match(appSource, /ocrModelOverride: state\.ocrModelOverride/);
@@ -142,21 +145,27 @@ async function main() {
   assert.match(appSource, /const embeddedTextIsValid = cropRect/);
   assert.match(appSource, /isValidHebrewTextLayer\(embeddedText\) && isUsableEmbeddedPdfText\(embeddedText\)/);
   assert.match(appSource, /function waitForIndexedDbTransaction/);
+  assert.match(appSource, /const STORE_OCR_CACHE = 'chapter_ocr_cache'/);
+  assert.match(appSource, /async function saveChapterOcrCache/);
+  assert.match(appSource, /async function getChapterOcrCacheForSefer/);
+  assert.match(appSource, /record\\.documentFingerprint === fingerprint/);
+  assert.match(appSource, /deleteObjectStore\\('search_index'\\)/);
+  assert.doesNotMatch(appSource, /indexActiveSeferInBackground|indexSearchInput|getAllIndexedPages|savePageIndexRecord|textIndexFingerprint/);
   assert.match(appSource, /await waitForIndexedDbTransaction\(tx\)/);
-  assert.match(appSource, /function getPageIndexRecordsForSefer/);
-  assert.match(appSource, /function clearPageIndexRecordsForSefer/);
+
+
   assert.match(appSource, /targetPdfDoc\.fingerprints\?\.\[0\]/);
-  assert.match(appSource, /indexIsComplete/);
+
   assert.match(appSource, /documentFingerprint: recordFingerprint/);
-  assert.match(appSource, /const preserveOcr = source !== 'ocr'/);
-  assert.match(appSource, /preserveOcrFingerprint/);
-  assert.match(appSource, /clearPageIndexRecordsForSefer\(targetSeferId, targetFingerprint\)/);
-  assert.match(appSource, /savePageIndexRecord\(state\.seferId, state\.seferTitle, targetPage, txt, 'ocr'\)/);
-  assert.match(appSource, /indexVersion: 2/);
-  assert.match(appSource, /const maxToIndex = state\.totalPages/);
-  assert.match(appSource, /'no-usable-text-layer'/);
-  assert.match(appSource, /'pdf-text-layer'/);
-  assert.match(appSource, /savePageIndexRecord\(state\.seferId, state\.seferTitle, state\.currentPage, text, 'ocr'\)/);
+
+
+
+
+
+
+
+
+
   assert.match(appSource, /tryWindowsNativeMediaOcr\(hiDpiRawCanvas\)/);
   assert.match(appSource, /A saved reading zoom is intentional/);
 
@@ -214,7 +223,9 @@ async function main() {
   assert.match(windowsIconScript, /otzar-icon-512\.png/);
   assert.match(main, /ocrWorker\.recognize\(ocrCanvas\)/);
   assert.match(main, /heocr_literature/);
-  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 1\)/);
+  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 2\)/);
+  assert.match(main, /chapter_ocr_cache/);
+  assert.doesNotMatch(main, /search_index/);
   assert.match(main, /__desktop_persistence_smoke__/);
   assert.match(main, /IndexedDB study metadata did not persist/);
   assert.match(main, /forcePageMode: true/);
