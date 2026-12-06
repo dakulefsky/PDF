@@ -22,7 +22,8 @@ async function main() {
   for (const obsolete of ['tabPanelSearch', 'indexSearchInput', 'btnIndexCurrent', 'btnOcrSaveToIndex']) {
     assert.ok(!desktopHtml.includes(obsolete), `Obsolete full-text search control remains: ${obsolete}`);
   }
-  assert.match(desktopHtml, /btnOcrCurrentPageIndex/, 'Manual OCR-for-contents action must remain available.');
+  assert.match(reader, /סרוק דף זה ב־OCR/, 'Manual OCR-for-contents action must remain available in the contents panel.');
+  assert.match(reader, /saveChapterOcrCache\(state\.seferId, state\.seferTitle, state\.currentPage, text, 'ocr'\)/);
   assert.match(browserHtml, /metadata_index/, 'Browser/PWA metadata-only search must remain intact.');
   assert.ok(!browserHtml.includes('reader-app.mjs'), 'The browser/PWA must remain independent of the desktop reader module.');
   console.log('Metadata-only search and contents-only OCR cache checks passed.');
