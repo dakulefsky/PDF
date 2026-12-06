@@ -78,8 +78,6 @@
             rawPdfBytes: null,
             seferId: null,
             seferTitle: '',
-            textIndexFingerprint: null,
-            textIndexVersion: 0,
             chapterIndex: null,
             chapterIndexPromise: null,
             ocrModelOverride: null,
@@ -233,10 +231,10 @@
 
         // IndexedDB Offline Storage
         const DB_NAME = 'OtzarSeforimOfflineDB';
-        const DB_VERSION = 1;
+        const DB_VERSION = 2;
         const STORE_RECENTS = 'recent_seforim';
         const STORE_META = 'sefer_metadata';
-        const STORE_INDEX = 'search_index';
+        const STORE_OCR_CACHE = 'chapter_ocr_cache';
         let dbInstance = null;
 
         function openDatabase() {
@@ -247,7 +245,8 @@
                     const db = e.target.result;
                     if (!db.objectStoreNames.contains(STORE_RECENTS)) db.createObjectStore(STORE_RECENTS, { keyPath: 'id' });
                     if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'seferId' });
-                    if (!db.objectStoreNames.contains(STORE_INDEX)) db.createObjectStore(STORE_INDEX, { keyPath: 'key' });
+                    if (db.objectStoreNames.contains('search_index')) db.deleteObjectStore('search_index');
+                    if (!db.objectStoreNames.contains(STORE_OCR_CACHE)) db.createObjectStore(STORE_OCR_CACHE, { keyPath: 'key' });
                 };
                 req.onsuccess = (e) => {
                     dbInstance = e.target.result;
@@ -321,9 +320,7 @@
                     highlights: state.highlights,
                     dafStartOffset: state.dafStartOffset,
                     trimMargins: state.trimMargins,
-                    textIndexFingerprint: state.textIndexFingerprint,
-                    textIndexVersion: state.textIndexVersion,
-                    chapterIndex: state.chapterIndex,
+                                        chapterIndex: state.chapterIndex,
                     ocrModelOverride: state.ocrModelOverride
                 });
                 await waitForIndexedDbTransaction(tx);
@@ -344,88 +341,35 @@
             }
         }
 
-        async function savePageIndexRecord(seferId, seferTitle, pageNum, text, source = 'pdf-text-layer', fingerprint = null) {
+        // Keep manual OCR only as a private cache for chapter/contents detection.
+        // It is never exposed to full-text search or indexed as searchable page text.
+        async function saveChapterOcrCache(seferId, seferTitle, pageNum, text, source = 'ocr', fingerprint = null) {
+            if (!seferId || !text || source !== 'ocr') return false;
             try {
                 const db = await openDatabase();
-                const tx = db.transaction(STORE_INDEX, 'readwrite');
-                const store = tx.objectStore(STORE_INDEX);
+                const tx = db.transaction(STORE_OCR_CACHE, 'readwrite');
                 const recordFingerprint = fingerprint || (state.seferId === seferId && state.pdfDoc ? state.pdfDoc.fingerprints?.[0] || null : null);
-                const record = {
-                    key: `${seferId}::${pageNum}`,
-                    seferId,
-                    seferTitle,
-                    pageNum,
-                    text,
-                    source,
-                    documentFingerprint: recordFingerprint,
-                    indexVersion: 2,
-                    indexedAt: Date.now()
-                };
-                const request = store.get(record.key);
-                request.onsuccess = () => {
-                    const existing = request.result;
-                    const preserveOcr = source !== 'ocr'
-                        && existing?.source === 'ocr'
-                        && existing.documentFingerprint === recordFingerprint;
-                    if (!preserveOcr) store.put(record);
-                };
+                tx.objectStore(STORE_OCR_CACHE).put({
+                    key: `${seferId}::${pageNum}`, seferId, seferTitle, pageNum,
+                    text, source: 'ocr', documentFingerprint: recordFingerprint,
+                    cachedAt: Date.now()
+                });
                 await waitForIndexedDbTransaction(tx);
                 return true;
-            } catch (e) {
-                return false;
-            }
+            } catch (_) { return false; }
         }
 
-        async function getPageIndexRecordsForSefer(seferId) {
+        async function getChapterOcrCacheForSefer(seferId) {
             try {
                 const db = await openDatabase();
                 return await new Promise(resolve => {
-                    const tx = db.transaction(STORE_INDEX, 'readonly');
+                    const tx = db.transaction(STORE_OCR_CACHE, 'readonly');
                     const range = IDBKeyRange.bound(seferId + '::', seferId + '::' + String.fromCharCode(65535));
-                    const request = tx.objectStore(STORE_INDEX).getAll(range);
+                    const request = tx.objectStore(STORE_OCR_CACHE).getAll(range);
                     request.onsuccess = () => resolve(request.result || []);
                     request.onerror = () => resolve([]);
                 });
-            } catch (e) {
-                return [];
-            }
-        }
-
-        async function clearPageIndexRecordsForSefer(seferId, preserveOcrFingerprint = null) {
-            try {
-                const db = await openDatabase();
-                const tx = db.transaction(STORE_INDEX, 'readwrite');
-                const range = IDBKeyRange.bound(seferId + '::', seferId + '::' + String.fromCharCode(65535));
-                const request = tx.objectStore(STORE_INDEX).openCursor(range);
-                request.onsuccess = () => {
-                    const cursor = request.result;
-                    if (!cursor) return;
-                    const record = cursor.value;
-                    const preserveOcr = preserveOcrFingerprint
-                        && record.source === 'ocr'
-                        && record.documentFingerprint === preserveOcrFingerprint;
-                    if (!preserveOcr) cursor.delete();
-                    cursor.continue();
-                };
-                await waitForIndexedDbTransaction(tx);
-                return true;
-            } catch (e) {
-                return false;
-            }
-        }
-
-        async function getAllIndexedPages() {
-            try {
-                const db = await openDatabase();
-                return await new Promise((resolve) => {
-                    const tx = db.transaction(STORE_INDEX, 'readonly');
-                    const req = tx.objectStore(STORE_INDEX).getAll();
-                    req.onsuccess = () => resolve(req.result || []);
-                    req.onerror = () => resolve([]);
-                });
-            } catch (e) {
-                return [];
-            }
+            } catch (_) { return []; }
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
@@ -554,9 +498,6 @@
                 state.totalPages = state.pdfDoc.numPages;
                 state.pdfOcrProfile = null;
                 state.pdfOcrProfilePromise = detectPdfTypographyProfile(state.pdfDoc);
-                const currentTextIndexFingerprint = state.pdfDoc.fingerprints?.[0] || null;
-                state.textIndexFingerprint = null;
-                state.textIndexVersion = 0;
 
                 const savedMeta = await loadSeferMetadata(id);
                 if (savedMeta) {
@@ -576,10 +517,6 @@
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
-                    if (currentTextIndexFingerprint && savedMeta.textIndexFingerprint === currentTextIndexFingerprint && savedMeta.textIndexVersion === 2) {
-                        state.textIndexFingerprint = currentTextIndexFingerprint;
-                        state.textIndexVersion = 2;
-                    }
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -653,7 +590,6 @@
                 renderHaarosList();
 
                 await upsertRecentSefer(id, state.seferTitle, state.totalPages, state.rawPdfBytes);
-                indexActiveSeferInBackground();
             } catch (err) {
                 console.error('Error loading PDF:', err);
                 showToast('Could not open PDF file.');
@@ -1675,7 +1611,7 @@
             const targetSeferId = state.seferId;
             let buildPromise = state.chapterIndexPromise;
             if (!buildPromise) {
-                const existingPageRecords = await getPageIndexRecordsForSefer(targetSeferId);
+                const existingPageRecords = await getChapterOcrCacheForSefer(targetSeferId);
                 if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
                 buildPromise = state.chapterIndexPromise;
                 if (!buildPromise) {
@@ -1779,91 +1715,6 @@
 
                 els.haarosList.appendChild(card);
             });
-        }
-
-        // Background full-document indexer: prefer real, selectable PDF text.
-        // Scanned pages are recorded as empty instead of indexing corrupt hidden OCR layers.
-        let currentIndexingJobId = 0;
-
-        async function indexActiveSeferInBackground() {
-            if (!state.pdfDoc || !state.seferId) return;
-            const jobId = ++currentIndexingJobId;
-            const targetSeferId = state.seferId;
-            const targetSeferTitle = state.seferTitle;
-            const targetPdfDoc = state.pdfDoc;
-            const maxToIndex = state.totalPages;
-            const targetFingerprint = targetPdfDoc.fingerprints?.[0] || null;
-            let pagesWithText = 0;
-            let saveFailed = false;
-
-            if (targetFingerprint && state.textIndexFingerprint === targetFingerprint && state.textIndexVersion === 2) {
-                const existingRecords = await getPageIndexRecordsForSefer(targetSeferId);
-                if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                const indexIsComplete = existingRecords.length === maxToIndex
-                    && existingRecords.every(record => record.indexVersion === 2 && record.documentFingerprint === targetFingerprint);
-                if (indexIsComplete) {
-                    pagesWithText = existingRecords.filter(record => record.source === 'pdf-text-layer' && record.text).length;
-                    els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
-                    els.indexProgressWrapper.classList.add('hidden');
-                    return;
-                }
-            }
-
-            const cleared = await clearPageIndexRecordsForSefer(targetSeferId, targetFingerprint);
-            if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-            if (!cleared) {
-                els.indexStatusLabel.textContent = 'Could not refresh the full-book search index.';
-                return;
-            }
-
-            els.indexProgressWrapper.classList.remove('hidden');
-            for (let p = 1; p <= maxToIndex; p++) {
-                if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                let pageText = '';
-                try {
-                    const page = await targetPdfDoc.getPage(p);
-                    const content = await page.getTextContent();
-                    const rawText = content.items.map(it => it.str || '').join(' ');
-                    if (isUsableEmbeddedPdfText(rawText)) {
-                        pageText = cleanHebrewSeforimText(rawText);
-                        pagesWithText++;
-                    }
-                    if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                    const saved = await savePageIndexRecord(
-                        targetSeferId,
-                        targetSeferTitle,
-                        p,
-                        pageText,
-                        pageText ? 'pdf-text-layer' : 'no-usable-text-layer',
-                        targetFingerprint
-                    );
-                    if (!saved) saveFailed = true;
-                } catch (error) {
-                    if (jobId !== currentIndexingJobId || state.seferId !== targetSeferId) return;
-                    saveFailed = true;
-                    const saved = await savePageIndexRecord(targetSeferId, targetSeferTitle, p, '', 'text-extraction-error', targetFingerprint);
-                    if (!saved) saveFailed = true;
-                }
-
-                const pct = Math.round((p / maxToIndex) * 100);
-                els.indexProgressBar.style.width = pct + '%';
-                els.indexStatusLabel.textContent = 'Reading embedded text ' + p + '/' + maxToIndex + '...';
-                if (p % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
-            }
-
-            if (jobId === currentIndexingJobId && state.seferId === targetSeferId) {
-                if (saveFailed) {
-                    state.textIndexFingerprint = null;
-                    state.textIndexVersion = 0;
-                    els.indexStatusLabel.textContent = 'Some pages could not be indexed. The app will retry on the next open.';
-                } else {
-                    state.textIndexFingerprint = targetFingerprint;
-                    state.textIndexVersion = 2;
-                    els.indexStatusLabel.textContent = pagesWithText + '/' + maxToIndex + ' pages have selectable PDF text; scanned pages use OCR when needed.';
-                }
-                await saveSeferMetadata();
-                setTimeout(() => els.indexProgressWrapper.classList.add('hidden'), 2600);
-            }
         }
 
         // =========================================================================
@@ -3415,7 +3266,7 @@
                     document.getElementById('tabPanelRecents').classList.toggle('hidden', tab !== 'recents');
                     document.getElementById('tabPanelBookmarks').classList.toggle('hidden', tab !== 'bookmarks');
                     document.getElementById('tabPanelSearch').classList.toggle('hidden', tab !== 'search');
-                    if (tab === 'search') els.indexSearchInput.focus();
+                    if (tab === 'search') null.focus();
                 });
             });
 
@@ -3743,13 +3594,7 @@
                 saveSeferMetadata();
                 showToast('נוסף להערות על הדף');
             });
-            document.getElementById('btnOcrSaveToIndex').addEventListener('click', async () => {
-                const txt = document.getElementById('ocrResultTextarea').value.trim();
-                if (!txt || !state.seferId) return;
-                const targetPage = lastOcrPageNumber || state.currentPage;
-                await savePageIndexRecord(state.seferId, state.seferTitle, targetPage, txt, 'ocr');
-                showToast(`Saved OCR text for ${pageToDafLabel(targetPage)} to offline search index`);
-            });
+
 
             document.querySelectorAll('.hl-swatch').forEach(sw => {
                 sw.addEventListener('click', () => {
@@ -3792,65 +3637,6 @@
                     document.documentElement.requestFullscreen().catch(() => {});
                 } else {
                     document.exitFullscreen().catch(() => {});
-                }
-            });
-
-            els.indexSearchInput.addEventListener('input', async (e) => {
-                const q = e.target.value.trim();
-                els.searchResultsList.innerHTML = '';
-                if (q.length < 2) {
-                    els.searchResultsList.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">Type at least 2 characters to search.</div>`;
-                    return;
-                }
-
-                const allPages = await getAllIndexedPages();
-                const matches = allPages.filter(rec => rec.text.toLowerCase().includes(q.toLowerCase())).slice(0, 40);
-
-                if (matches.length === 0) {
-                    els.searchResultsList.innerHTML = `<div class="text-center py-8 text-xs text-stone-400">No matches found for "${escapeHtml(q)}".</div>`;
-                    return;
-                }
-
-                matches.forEach(m => {
-                    const idx = m.text.toLowerCase().indexOf(q.toLowerCase());
-                    const start = Math.max(0, idx - 30);
-                    const rawSnippet = m.text.slice(start, idx + q.length + 40);
-                    const safeSnippet = escapeHtml(rawSnippet).replace(
-                        new RegExp(`(${escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'),
-                        '<mark class="bg-amber-200/80 text-stone-900 rounded px-0.5">$1</mark>'
-                    );
-                    const safeTitle = escapeHtml(m.seferTitle);
-                    const item = document.createElement('div');
-                    item.className = 'p-2.5 rounded-lg bg-stone-50 hover:bg-stone-100 cursor-pointer transition space-y-1';
-                    item.innerHTML = `
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-bold text-stone-800 hebrew-serif truncate">${safeTitle}</span>
-                            <span class="text-amber-800 font-semibold hebrew-serif shrink-0">${pageToDafLabel(m.pageNum)}</span>
-                        </div>
-                        <p class="text-xs text-stone-500 hebrew-serif line-clamp-2" dir="auto">...${safeSnippet}...</p>
-                    `;
-                    item.addEventListener('click', async () => {
-                        if (m.seferId !== state.seferId) {
-                            const recents = await getAllRecents();
-                            const target = recents.find(r => r.id === m.seferId);
-                            if (target && target.pdfBytes) {
-                                await loadPdfFromBytes(target.pdfBytes, target.title, target.id);
-                            }
-                        }
-                        goToPage(m.pageNum);
-                    });
-                    els.searchResultsList.appendChild(item);
-                });
-            });
-
-            els.btnIndexCurrent.addEventListener('click', () => indexActiveSeferInBackground());
-
-            document.getElementById('btnOcrCurrentPageIndex').addEventListener('click', async () => {
-                if (!state.pdfDoc) return;
-                const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
-                if (text && state.seferId) {
-                    await savePageIndexRecord(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
-                    showToast(`Indexed ${pageToDafLabel(state.currentPage)} via Hebrew OCR`);
                 }
             });
 
