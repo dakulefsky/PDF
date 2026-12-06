@@ -6,5 +6,5 @@ release/
 Thumbs.db
 
 
-# Native Windows OCR helper build output
+# Generated Windows application icon
 icons/otzar-icon.ico
