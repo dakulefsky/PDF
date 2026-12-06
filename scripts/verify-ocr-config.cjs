@@ -62,7 +62,7 @@ async function main() {
   assert.match(appSource, /ocrTexts,/);
   assert.match(chapterTests, /Chapter indexing regression checks passed/);
 
-  assert.match(appSource, /grid-cols-3 gap-1/);
+  assert.match(appSource, /grid-cols-2 gap-1/);
   const staticIds = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match => match[1]);
   const idSet = new Set(staticIds);
   assert.equal(idSet.size, staticIds.length, 'HTML element IDs must be unique');
