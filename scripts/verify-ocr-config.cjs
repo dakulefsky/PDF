@@ -26,7 +26,7 @@ async function main() {
   }
   assert.equal((html.match(/data-left-tab=/g) || []).length, 2, 'desktop sidebar should expose only Recents and Bookmarks; search remains metadata-only in the browser app');
   assert.match(browserHtml, /metadata_index/);
-  assert.doesNotMatch(browserHtml, /reader-app\\.mjs/);
+  assert.doesNotMatch(browserHtml, /reader-app\.mjs/);
   assert.match(appSource, /'\.\.\/chapter-indexer\.js'/);
   assert.match(appSource, /state\.chapterIndex = savedMeta\.chapterIndex \|\| null/);
   assert.match(appSource, /state\.ocrModelOverride = savedMeta\.ocrModelOverride \|\| null/);
@@ -148,8 +148,8 @@ async function main() {
   assert.match(appSource, /const STORE_OCR_CACHE = 'chapter_ocr_cache'/);
   assert.match(appSource, /async function saveChapterOcrCache/);
   assert.match(appSource, /async function getChapterOcrCacheForSefer/);
-  assert.match(appSource, /record\\.documentFingerprint === fingerprint/);
-  assert.match(appSource, /deleteObjectStore\\('search_index'\\)/);
+  assert.match(appSource, /record\.documentFingerprint === fingerprint/);
+  assert.match(appSource, /deleteObjectStore\('search_index'\)/);
   assert.doesNotMatch(appSource, /indexActiveSeferInBackground|indexSearchInput|getAllIndexedPages|savePageIndexRecord|textIndexFingerprint/);
   assert.match(appSource, /await waitForIndexedDbTransaction\(tx\)/);
 
