@@ -1,0 +1,101 @@
+{
+  "name": "otzar-seforim-desktop",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Otzar Seforim — fully offline Windows PDF study reader",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "npm run prepare:windows-icon && npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && electron .",
+    "build:css": "tailwindcss -c desktop/tailwind.config.cjs -i desktop/tailwind.input.css -o desktop/vendor/tailwind.css --minify",
+    "dist:win": "npm run prepare:windows-icon && npm run build:css && npm run prepare:offline-assets && npm run verify:offline-assets && npm run verify:pdf-security && npm run verify:ocr-config && npm run verify:chapters && npm run verify:updater && npm run smoke:desktop && electron-builder --win dir --publish never && npm run smoke:packaged && electron-builder --win nsis --publish never",
+    "prepare:offline-assets": "node scripts/prepare-offline-assets.cjs",
+    "verify:offline-assets": "node scripts/verify-offline-assets.cjs",
+    "smoke:desktop": "electron . --smoke-test && electron . --smoke-test-persist",
+    "smoke:packaged": "node scripts/smoke-packaged.cjs",
+    "benchmark:ocr": "node scripts/benchmark-ocr.cjs",
+    "verify:updater": "node scripts/verify-updater-config.cjs",
+    "verify:pdf-security": "node scripts/verify-pdf-security.cjs",
+    "verify:ocr-config": "node scripts/verify-ocr-config.cjs",
+    "verify:chapters": "node scripts/verify-chapter-indexer.cjs",
+    "prepare:windows-icon": "node scripts/prepare-windows-icon.cjs",
+    "verify:metadata-index": "node scripts/verify-metadata-only-indexing.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.0.12",
+    "tailwindcss": "3.4.17",
+    "@tesseract.js-data/heb": "1.0.0"
+  },
+  "build": {
+    "appId": "com.dakulefsky.otzarseforim",
+    "productName": "Otzar Seforim",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "reader-app.mjs",
+      "chapter-indexer.js",
+      "manifest.webmanifest",
+      "icons/**/*",
+      "desktop/**/*",
+      "package.json",
+      "!desktop/app-update.yml"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Otzar-Seforim-Setup-${version}.${ext}",
+      "icon": "icons/otzar-icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Otzar Seforim"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF document",
+        "description": "Open PDF in Otzar Seforim",
+        "role": "Viewer"
+      }
+    ],
+    "artifactName": "Otzar-Seforim-Setup-${version}.${ext}",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "dakulefsky",
+        "repo": "PDF",
+        "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "desktop/app-update.yml",
+        "to": "app-update.yml"
+      }
+    ]
+  },
+  "dependencies": {
+    "@fontsource/frank-ruhl-libre": "5.2.6",
+    "@fontsource/heebo": "5.2.6",
+    "@fontsource/inter": "5.2.6",
+    "@fontsource/newsreader": "5.2.6",
+    "@phosphor-icons/web": "2.1.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "5.1.1",
+    "electron-updater": "6.6.2"
+  }
+}
