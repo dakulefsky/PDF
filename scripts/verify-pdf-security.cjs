@@ -20,7 +20,7 @@ async function main() {
   const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   const reader = await fs.readFile(path.join(root, 'reader-app.mjs'), 'utf8');
   const mainProcess = await fs.readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
-  const index = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+  const desktopIndex = await fs.readFile(path.join(root, 'desktop', 'index.html'), 'utf8');
 
   const installedVersion = pkg.dependencies?.['pdfjs-dist'];
   assert.ok(installedVersion && !installedVersion.startsWith('^') && !installedVersion.startsWith('~'),
@@ -38,7 +38,7 @@ async function main() {
     'Desktop CSP must permit WebAssembly compilation without permitting JavaScript eval.');
   assert.ok(!mainProcess.includes("'unsafe-eval'"),
     'Desktop CSP must not permit unsafe-eval.');
-  assert.ok(index.includes('reader-app.mjs'),
+  assert.ok(desktopIndex.includes('reader-app.mjs'),
     'The audited reader module must be loaded by the application.');
 
   console.log(`PDF.js security checks passed: pinned ${installedVersion}; patched CVE-2024-4367 and CVE-2026-16633 floors; eval and PDF scripting disabled.`);
