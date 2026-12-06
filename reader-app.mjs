@@ -3265,8 +3265,6 @@
                     const tab = btn.dataset.leftTab;
                     document.getElementById('tabPanelRecents').classList.toggle('hidden', tab !== 'recents');
                     document.getElementById('tabPanelBookmarks').classList.toggle('hidden', tab !== 'bookmarks');
-                    document.getElementById('tabPanelSearch').classList.toggle('hidden', tab !== 'search');
-                    if (tab === 'search') null.focus();
                 });
             });
 
@@ -3638,6 +3636,14 @@
                 } else {
                     document.exitFullscreen().catch(() => {});
                 }
+            });
+
+            document.getElementById('btnOcrCurrentPageIndex')?.addEventListener('click', async () => {
+                if (!state.pdfDoc || !state.seferId) return;
+                const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
+                if (!text) return;
+                const saved = await saveChapterOcrCache(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
+                showToast(saved ? 'OCR saved for contents detection' : 'Could not save OCR cache');
             });
 
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
