@@ -17,7 +17,8 @@
     "verify:pdf-security": "node scripts/verify-pdf-security.cjs",
     "verify:ocr-config": "node scripts/verify-ocr-config.cjs",
     "verify:chapters": "node scripts/verify-chapter-indexer.cjs",
-    "prepare:windows-icon": "node scripts/prepare-windows-icon.cjs"
+    "prepare:windows-icon": "node scripts/prepare-windows-icon.cjs",
+    "verify:metadata-index": "node scripts/verify-metadata-only-indexing.cjs"
   },
   "devDependencies": {
     "electron": "45.5.0",
