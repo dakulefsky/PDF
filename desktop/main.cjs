@@ -414,11 +414,11 @@ function createWindow() {
           }
           const pdf = await pdfjsLib.getDocument({
             data: new Uint8Array(sourceBytes),
-            cMapUrl: new URL('./node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapUrl: new URL('../node_modules/pdfjs-dist/cmaps/', location.href).href,
             cMapPacked: true,
-            standardFontDataUrl: new URL('./node_modules/pdfjs-dist/standard_fonts/', location.href).href,
-            iccUrl: new URL('./node_modules/pdfjs-dist/iccs/', location.href).href,
-            wasmUrl: new URL('./node_modules/pdfjs-dist/wasm/', location.href).href,
+            standardFontDataUrl: new URL('../node_modules/pdfjs-dist/standard_fonts/', location.href).href,
+            iccUrl: new URL('../node_modules/pdfjs-dist/iccs/', location.href).href,
+            wasmUrl: new URL('../node_modules/pdfjs-dist/wasm/', location.href).href,
             isEvalSupported: false
           }).promise;
           const page = await pdf.getPage(1);
