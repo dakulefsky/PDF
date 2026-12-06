@@ -1743,7 +1743,7 @@
         let lastOcrSelectionRect = null;
         let lastOcrPageNumber = null;
 
-        const desktopTessdataPath = new URL('./desktop/vendor/tessdata/', location.href).href;
+        const desktopTessdataPath = new URL('./desktop/vendor/tessdata/', import.meta.url).href;
         const OPEN_SOURCE_OCR_MODELS = {
             heb_best: {
                 lang: 'heb',
@@ -1810,8 +1810,8 @@
                 langPath: cfg.langPath,
                 gzip: window.desktopAPI ? false : cfg.gzip,
                 ...(window.desktopAPI ? {
-                    workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', location.href).href,
-                    corePath: new URL('./node_modules/tesseract.js-core/', location.href).href,
+                    workerPath: new URL('./node_modules/tesseract.js/dist/worker.min.js', import.meta.url).href,
+                    corePath: new URL('./node_modules/tesseract.js-core/', import.meta.url).href,
                     cacheMethod: 'write'
                 } : {}),
                 logger
