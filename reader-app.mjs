@@ -1562,12 +1562,25 @@
             status.textContent = saved
                 ? (saved.source === 'pdf-outline' ? 'תוכן מקורי מה־PDF' : 'תוכן שזוהה אוטומטית')
                 : 'מכין תוכן עניינים…';
+            const ocrCurrentPage = document.createElement('button');
+            ocrCurrentPage.type = 'button';
+            ocrCurrentPage.className = 'text-[10px] font-medium text-stone-600 hover:text-amber-900 px-2 py-1 rounded hover:bg-amber-50';
+            ocrCurrentPage.textContent = 'סרוק דף זה ב־OCR';
+            ocrCurrentPage.title = 'Save this page OCR only for table-of-contents detection';
+            ocrCurrentPage.addEventListener('click', async () => {
+                if (!state.pdfDoc || !state.seferId) return;
+                const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
+                if (!text) return;
+                const saved = await saveChapterOcrCache(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
+                showToast(saved ? 'OCR saved for contents detection' : 'Could not save OCR cache');
+                if (saved) await renderPdfOutline(true);
+            });
             const rebuild = document.createElement('button');
             rebuild.type = 'button';
             rebuild.className = 'text-[10px] font-semibold text-amber-800 hover:text-amber-950 px-2 py-1 rounded hover:bg-amber-50';
             rebuild.textContent = saved ? 'סרוק מחדש' : 'סרוק';
             rebuild.addEventListener('click', () => renderPdfOutline(true));
-            header.append(status, rebuild);
+            header.append(status, ocrCurrentPage, rebuild);
             const list = document.createElement('div');
             list.className = 'p-2 space-y-0.5';
             outlineEl.append(header, list);
@@ -3636,14 +3649,6 @@
                 } else {
                     document.exitFullscreen().catch(() => {});
                 }
-            });
-
-            document.getElementById('btnOcrCurrentPageIndex')?.addEventListener('click', async () => {
-                if (!state.pdfDoc || !state.seferId) return;
-                const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
-                if (!text) return;
-                const saved = await saveChapterOcrCache(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
-                showToast(saved ? 'OCR saved for contents detection' : 'Could not save OCR cache');
             });
 
             document.getElementById('btnQuickAddBookmark').addEventListener('click', () => toggleBookmarkOnCurrentPage());
