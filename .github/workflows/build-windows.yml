@@ -25,7 +25,6 @@ on:
       - 'v*'
     branches:
       - main
-      - windows-desktop-integration
     paths:
       - 'desktop/**'
       - 'scripts/**'
