@@ -176,8 +176,17 @@ async function main() {
   assert.doesNotMatch(preload, /windowsOcr/);
   assert.doesNotMatch(workflow, /prepare:native-ocr|setup-dotnet/);
   assert.match(appSource, /detectPdfTypographyProfile/);
-  assert.match(appSource, /fallbackModel = window\.desktopAPI \? 'heocr_literature' : 'heb_best'/);
+  assert.match(appSource, /fallbackModel = window\.desktopAPI \? 'heocr_phist' : 'heb_best'/);
   assert.match(appSource, /HeOCR Literature v1\.0 — modern Hebrew book print/);
+  assert.match(appSource, /\['otzaria_hybrid', 'heb_best', 'heocr_phist'\]\.includes\(savedPrefs\.defaultOcrEngine\)/);
+  assert.match(html, /data-engine="otzaria_hybrid"[^>]*>אוטומטי/);
+  assert.match(html, /data-engine="heb_best"[^>]*>עברית רגילה/);
+  assert.match(html, /data-engine="heocr_phist"[^>]*>דפוס ישן/);
+  assert.match(html, /<details class="ocr-advanced-models">/);
+  assert.match(html, /id="pageScrubberLabel"/);
+  assert.match(html, /#continuousScrollContainer::-webkit-scrollbar \{ width: 12px; \}/);
+  assert.ok(html.indexOf('id="studyToolsBar"') > html.indexOf('<main id="readingStage"'), 'study toolbar must live inside the reading workspace');
+  assert.ok(html.indexOf('id="studyToolsBar"') < html.indexOf('id="bookViewport"'), 'study toolbar must sit above the book viewport');
   assert.match(appSource, /pdfDoc\.getMetadata\(\)/);
   assert.match(appSource, /const sampleCount = Math\.min\(5, totalPages\)/);
   assert.match(appSource, /index \* \(totalPages - 1\) \/ \(sampleCount - 1\)/);
