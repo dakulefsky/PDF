@@ -176,12 +176,13 @@ async function main() {
   assert.doesNotMatch(preload, /windowsOcr/);
   assert.doesNotMatch(workflow, /prepare:native-ocr|setup-dotnet/);
   assert.match(appSource, /detectPdfTypographyProfile/);
-  assert.match(appSource, /fallbackModel = window\.desktopAPI \? 'heocr_phist' : 'heb_best'/);
+  assert.match(appSource, /fallbackModel = 'heb_best'/);
+  assert.match(appSource, /use regular Hebrew print \(standard seforim type, circa 1970s\)/);
   assert.match(appSource, /HeOCR Literature v1\.0 — modern Hebrew book print/);
-  assert.match(appSource, /\['otzaria_hybrid', 'heb_best', 'heocr_phist'\]\.includes\(savedPrefs\.defaultOcrEngine\)/);
+  assert.match(appSource, /\['otzaria_hybrid', 'heb_best'\]\.includes\(savedPrefs\.defaultOcrEngine\)/);
   assert.match(html, /data-engine="otzaria_hybrid"[^>]*>אוטומטי/);
-  assert.match(html, /data-engine="heb_best"[^>]*>עברית רגילה/);
-  assert.match(html, /data-engine="heocr_phist"[^>]*>דפוס ישן/);
+  assert.match(html, /data-engine="heb_best"[^>]*>דפוס רגיל \(סגנון שנות ה־70\)/);
+  assert.match(html, /data-engine="heocr_phist"[^>]*>HeOCR — דפוס היסטורי/);
   assert.match(html, /<details class="ocr-advanced-models">/);
   assert.match(html, /id="pageScrubberLabel"/);
   assert.match(html, /#continuousScrollContainer::-webkit-scrollbar \{ width: 12px; \}/);
