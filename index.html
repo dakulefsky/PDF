@@ -459,6 +459,21 @@
             outline-offset: 1px;
         }
 
+
+        /* OCR review: keep the source scan and editable recognition together. */
+        .ocr-review-modal { width: min(1120px, 96vw); max-height: 92vh; display: flex; flex-direction: column; }
+        .ocr-review-body { overflow-y: auto; min-height: 0; }
+        .ocr-review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+        .ocr-review-pane-title { font-size: 11px; font-weight: 600; color: #78716c; margin-bottom: 7px; }
+        .ocr-preview-frame { height: min(56vh, 620px); min-height: 280px; overflow: auto; display: flex; align-items: center; justify-content: center; background: #f5f5f4; border: 1px solid #e7e5e4; border-radius: 12px; padding: 8px; }
+        .ocr-preview-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+        .ocr-review-textarea { min-height: 280px; height: min(56vh, 620px); resize: vertical; }
+        @media (max-width: 760px) {
+            .ocr-review-modal { width: 96vw; max-height: 94vh; }
+            .ocr-review-grid { grid-template-columns: minmax(0, 1fr); }
+            .ocr-preview-frame { height: 34vh; min-height: 190px; }
+            .ocr-review-textarea { height: 34vh; min-height: 190px; }
+        }
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
@@ -906,7 +921,7 @@
          MODAL 1: PIN NOTE ON DAF (HA'ARAH)
          ========================================================================== -->
     <div id="pinNoteModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden">
+        <div class="w-full bg-white border border-stone-200 rounded-2xl shadow-xl overflow-hidden ocr-review-modal">
             <div class="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <span id="modalPinBadge" class="w-6 h-6 rounded-md bg-amber-100 border border-amber-300 text-amber-900 hebrew-serif font-bold text-xs flex items-center justify-center">א</span>
@@ -1071,18 +1086,25 @@
                 </button>
             </div>
 
-            <!-- Simple 2-Choice Bar: Regular Print vs Rashi Script -->
-            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex items-center justify-between gap-2">
-                <div class="seg-pill-group">
-                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
-                        כתב רגיל (Regular)
-                    </button>
-                    <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
-                        כתב רש״י (Rashi)
-                    </button>
+            <!-- Keep everyday choices visible; specialist OCR engines stay tucked away. -->
+            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
+                <div class="seg-pill-group ocr-engine-group">
+                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">אוטומטי</button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">דפוס רגיל (סגנון שנות ה־70)</button>
                 </div>
+                <details class="ocr-advanced-models">
+                    <summary>אפשרויות OCR נוספות</summary>
+                    <div class="seg-pill-group ocr-engine-group">
+                        <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">HeOCR — דפוס היסטורי</button>
+                        <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">Rivok — דפוס ישן</button>
+                        <button data-engine="heocr_literature" class="ocr-engine-btn seg-pill-btn">HeOCR — דפוס מודרני</button>
+                        <button data-engine="heocr_pointed" class="ocr-engine-btn seg-pill-btn">HeOCR — מנוקד</button>
+                        <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">DictaRashi</button>
+                        <button data-engine="heb_combined" class="ocr-engine-btn seg-pill-btn">עברית + רש״י</button>
+                    </div>
+                </details>
 
-                <button id="btnOcrFullPage" class="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
+                <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
                     סרוק עמוד שלם
                 </button>
 
@@ -1090,17 +1112,28 @@
                 <div class="hidden">
                     <input id="customTrainedDataInput" type="file" accept=".traineddata" />
                     <button id="btnRerunOcr"></button>
-                    <div id="ocrCropPreviewBox"><img id="ocrCropPreviewImg" alt="" /></div>
+                    
                 </div>
             </div>
 
-            <div class="p-5 space-y-3">
+            <div class="p-5 space-y-3 ocr-review-body">
                 <!-- Progress Bar -->
                 <div id="ocrProgressWrap" class="w-full bg-stone-100 h-1 rounded-full overflow-hidden">
                     <div id="ocrProgressBar" class="bg-amber-600 h-full transition-all duration-200" style="width: 15%"></div>
                 </div>
 
-                <textarea id="ocrResultTextarea" rows="6" dir="rtl" placeholder="קורא טקסט מהדף..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3.5 text-base hebrew-serif text-stone-900 leading-relaxed focus:outline-none focus:bg-white focus:border-stone-400"></textarea>
+                <div class="ocr-review-grid">
+                    <section class="ocr-review-source" aria-label="Original scanned area">
+                        <div class="ocr-review-pane-title">המקור (Original scan)</div>
+                        <div id="ocrCropPreviewBox" class="ocr-preview-frame">
+                            <img id="ocrCropPreviewImg" class="ocr-preview-image" alt="Original scanned page or selected region" />
+                        </div>
+                    </section>
+                    <section class="ocr-review-text">
+                        <div class="ocr-review-pane-title">טקסט מזוהה (Recognized text)</div>
+                        <textarea id="ocrResultTextarea" rows="12" dir="rtl" placeholder="קורא טקסט מהדף..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3.5 text-base hebrew-serif text-stone-900 leading-relaxed focus:outline-none focus:bg-white focus:border-stone-400 ocr-review-textarea"></textarea>
+                    </section>
+                </div>
 
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <button id="btnOcrToHaarah" class="px-3.5 py-2 rounded-xl border border-stone-200 hover:bg-stone-50 text-xs font-medium text-stone-700 transition cursor-pointer">
