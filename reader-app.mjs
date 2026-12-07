@@ -394,8 +394,14 @@
                 // does not prove the scan itself uses Rashi script.
                 const metadataText = [info.Subject, info.Keywords, ...metadataHints]
                     .filter(value => typeof value === 'string').join(' ').toLowerCase();
+                // A subject/keyword mentioning Rashi is about the book's content, not proof
+                // that its typography is Rashi script. Only explicit font/script metadata counts.
+                const fontScriptText = Object.entries(xmpValues || {})
+                    .filter(([key]) => /font|script/i.test(key))
+                    .flatMap(([, value]) => Array.isArray(value) ? value.flat(Infinity) : [value])
+                    .filter(value => typeof value === 'string').join(' ').toLowerCase();
 
-                const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(metadataText);
+                const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(fontScriptText);
                 const explicitPointed = /pointed|vowelled|vocalized|nikud|ניקוד|מנוקד/.test(metadataText);
                 const fontHebrewCounts = new Map();
                 let sampleHebrew = 0;
@@ -442,7 +448,11 @@
                     .map(([name]) => name)
                     .filter(Boolean);
                 const fontText = fontNames.join(' ');
-                const rashiFont = /rashi|rashiscript|כתב.?רש/.test(fontText);
+                const rashiHebrewCount = [...fontHebrewCounts.entries()]
+                    .filter(([name]) => /rashi|rashiscript|כתב.?רש/.test(name))
+                    .reduce((sum, [, count]) => sum + count, 0);
+                // Ignore incidental Rashi-font snippets (e.g. a footnote or a title-page flourish).
+                const rashiFont = rashiHebrewCount >= 12 && rashiHebrewCount / Math.max(1, sampleHebrew) >= 0.12;
                 const otherHebrewFontCount = [...fontHebrewCounts.entries()]
                     .filter(([name, count]) => count >= 8 && !/rashi|rashiscript|כתב.?רש/.test(name))
                     .reduce((sum, [, count]) => sum + count, 0);
