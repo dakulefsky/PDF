@@ -57,10 +57,10 @@ if (!gotLock) {
       installOfflineSmokeRequestGuard();
       registerExportHandler();
       await startAssetServer();
-      createWindow();
       // The Windows-native File/Edit/View/Help menu looked disconnected from the app UI.
       // All essential actions live in the app; keep the desktop chrome clean.
       Menu.setApplicationMenu(null);
+      createWindow();
       configureAutoUpdates();
       if (!smokeTest) setTimeout(async () => {
         silentUpdateCheck = true;
