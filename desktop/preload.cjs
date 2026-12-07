@@ -8,5 +8,12 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   },
   saveFile(filename, bytes) {
     return ipcRenderer.invoke('desktop:save-file', { filename, bytes });
+  },
+  checkForUpdates() {
+    return ipcRenderer.invoke('desktop:check-for-updates');
+  },
+  onUpdateStatus(callback) {
+    if (typeof callback !== 'function') return;
+    ipcRenderer.on('desktop:update-status', (_event, status) => callback(status));
   }
 });

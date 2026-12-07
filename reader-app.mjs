@@ -373,10 +373,10 @@
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
-            const fallbackModel = window.desktopAPI ? 'heocr_literature' : 'heb_best';
+            const fallbackModel = 'heb_best';
             const fallback = {
                 modelKey: fallbackModel,
-                reason: 'No reliable embedded typography metadata; use the platform default Hebrew model',
+                reason: 'No reliable embedded typography metadata; use regular Hebrew print (standard seforim type, circa 1970s), never infer Rashi script',
                 confidence: 'fallback',
                 fontNames: []
             };
@@ -394,8 +394,14 @@
                 // does not prove the scan itself uses Rashi script.
                 const metadataText = [info.Subject, info.Keywords, ...metadataHints]
                     .filter(value => typeof value === 'string').join(' ').toLowerCase();
+                // A subject/keyword mentioning Rashi is about the book's content, not proof
+                // that its typography is Rashi script. Only explicit font/script metadata counts.
+                const fontScriptText = Object.entries(xmpValues || {})
+                    .filter(([key]) => /font|script/i.test(key))
+                    .flatMap(([, value]) => Array.isArray(value) ? value.flat(Infinity) : [value])
+                    .filter(value => typeof value === 'string').join(' ').toLowerCase();
 
-                const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(metadataText);
+                const explicitRashi = /rashi|רש[״׳']?י|כתב\s*רש/.test(fontScriptText);
                 const explicitPointed = /pointed|vowelled|vocalized|nikud|ניקוד|מנוקד/.test(metadataText);
                 const fontHebrewCounts = new Map();
                 let sampleHebrew = 0;
@@ -442,7 +448,11 @@
                     .map(([name]) => name)
                     .filter(Boolean);
                 const fontText = fontNames.join(' ');
-                const rashiFont = /rashi|rashiscript|כתב.?רש/.test(fontText);
+                const rashiHebrewCount = [...fontHebrewCounts.entries()]
+                    .filter(([name]) => /rashi|rashiscript|כתב.?רש/.test(name))
+                    .reduce((sum, [, count]) => sum + count, 0);
+                // Ignore incidental Rashi-font snippets (e.g. a footnote or a title-page flourish).
+                const rashiFont = rashiHebrewCount >= 12 && rashiHebrewCount / Math.max(1, sampleHebrew) >= 0.12;
                 const otherHebrewFontCount = [...fontHebrewCounts.entries()]
                     .filter(([name, count]) => count >= 8 && !/rashi|rashiscript|כתב.?רש/.test(name))
                     .reduce((sum, [, count]) => sum + count, 0);
@@ -513,10 +523,12 @@
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
                     state.ocrModelOverride = savedMeta.ocrModelOverride || null;
-                    selectedOcrEngine = state.ocrModelOverride || savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    selectedOcrEngine = state.ocrModelOverride || (['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid');
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
+                    const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best'].includes(selectedOcrEngine);
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -526,10 +538,12 @@
                     state.trimMargins = false;
                     state.chapterIndex = null;
                     state.ocrModelOverride = null;
-                    selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    selectedOcrEngine = ['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid';
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
+                    const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
                 }
                 state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
@@ -654,6 +668,8 @@
             state.currentPage = target;
             els.pageNumberInput.value = target;
             els.pageScrubber.value = target;
+            const scrubberLabel = document.getElementById('pageScrubberLabel');
+            if (scrubberLabel) scrubberLabel.textContent = `${target} / ${state.totalPages}`;
             const dafText = pageToDafLabel(target);
             els.dafBadgeHebrew.textContent = dafText;
             els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
@@ -803,6 +819,8 @@
 
                 els.pageNumberInput.value = pageA;
                 els.pageScrubber.value = pageA;
+                const scrubberLabel = document.getElementById('pageScrubberLabel');
+                if (scrubberLabel) scrubberLabel.textContent = `${pageA} / ${state.totalPages}`;
                 const dafText = pageToDafLabel(pageA);
                 els.dafBadgeHebrew.textContent = dafText;
                 els.haarahTargetPageLabel.textContent = `${dafText} (עמ׳ ${pageA})`;
@@ -1735,7 +1753,7 @@
         // =========================================================================
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
-        let selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+        let selectedOcrEngine = ['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid';
         if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
@@ -1833,6 +1851,18 @@
                 .join('\n');
         }
 
+        // Tesseract's flat text can occasionally collapse spaces in Hebrew lines.
+        // Its structured word boxes retain the segmentation, so rebuild each line
+        // from word objects instead of trusting the flattened string.
+        function reconstructOcrTextWithWordSpacing(data) {
+            const lines = Array.isArray(data?.lines) ? data.lines : [];
+            const rebuilt = lines.map(line => {
+                const words = Array.isArray(line?.words) ? line.words : [];
+                return words.map(word => String(word?.text || '').trim()).filter(Boolean).join(' ');
+            }).filter(Boolean);
+            return rebuilt.length ? rebuilt.join('\n') : String(data?.text || '');
+        }
+
         function scoreHebrewOcrCandidate(text, confidence = 0) {
             const value = String(text || '').trim();
             if (!value) return 0;
@@ -1909,10 +1939,16 @@
                     const normY = cropRect ? (cropRect.y / normH) : 0;
                     const normCropW = cropRect ? (cropRect.w / normW) : 1;
                     const normCropH = cropRect ? (cropRect.h / normH) : 1;
-                    const sx = Math.max(0, Math.floor(normX * hiViewport.width));
-                    const sy = Math.max(0, Math.floor(normY * hiViewport.height));
-                    const sw = Math.max(40, Math.min(Math.floor(hiViewport.width) - sx, Math.floor(normCropW * hiViewport.width)));
-                    const sh = Math.max(40, Math.min(Math.floor(hiViewport.height) - sy, Math.floor(normCropH * hiViewport.height)));
+                    const pageWidth = Math.max(1, Math.floor(hiViewport.width));
+                    const pageHeight = Math.max(1, Math.floor(hiViewport.height));
+                    const sx = Math.max(0, Math.min(pageWidth - 1, Math.floor(normX * pageWidth)));
+                    const sy = Math.max(0, Math.min(pageHeight - 1, Math.floor(normY * pageHeight)));
+                    const ex = Math.max(sx + 1, Math.min(pageWidth, Math.ceil((normX + normCropW) * pageWidth)));
+                    const ey = Math.max(sy + 1, Math.min(pageHeight, Math.ceil((normY + normCropH) * pageHeight)));
+                    // Never inflate a small selection to a 40px minimum: that reads
+                    // pixels outside the user's rectangle and can capture neighboring words.
+                    const sw = ex - sx;
+                    const sh = ey - sy;
 
                     // Render directly into the crop-sized canvas. A small selection still gets 300 DPI
                     // without allocating a full-page 300-DPI bitmap first.
@@ -1977,10 +2013,15 @@
                     const itemTop = (tx[5] - fontSize) / viewport.height;
                     const itemBottom = (tx[5] + fontSize * 0.35) / viewport.height;
 
-                    const overlapsX = itemRight >= (normX1 - 0.02) && itemLeft <= (normX2 + 0.02);
-                    const overlapsY = itemBottom >= (normY1 - 0.02) && itemTop <= (normY2 + 0.02);
+                    // Include a PDF text item only when its center is inside the
+                    // exact selection. A percentage-based safety margin was pulling
+                    // adjacent words from outside the visible box.
+                    const centerX = (itemLeft + itemRight) / 2;
+                    const centerY = (itemTop + itemBottom) / 2;
+                    const centerInsideSelection = centerX >= normX1 && centerX <= normX2
+                        && centerY >= normY1 && centerY <= normY2;
 
-                    if (overlapsX && overlapsY) {
+                    if (centerInsideSelection) {
                         matchedItems.push({ str: item.str, x: tx[4], y: tx[5] });
                     }
                 }
@@ -2256,7 +2297,7 @@
         // reader is an ES module. Expose only the pure layout detector for real runtime tests.
         if (window.desktopAPI) {
             Object.defineProperty(window, '__desktopTestHooks', {
-                value: Object.freeze({ detectHebrewOcrColumns }),
+                value: Object.freeze({ detectHebrewOcrColumns, reconstructOcrTextWithWordSpacing }),
                 configurable: false
             });
         }
@@ -2339,7 +2380,7 @@
                     state.pdfOcrProfile = detectedTypography;
                 }
                 const primaryModel = isHybrid
-                    ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_literature' : 'heb_best'))
+                    ? (detectedTypography?.modelKey || 'heb_best')
                     : selectedOcrEngine;
                 const runModel = async (modelKey, inputCanvas, pageSegMode) => {
                     const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
@@ -2351,7 +2392,8 @@
                         user_defined_dpi: '300'
                     });
                     const result = await worker.recognize(inputCanvas);
-                    const text = cleanHebrewSeforimText(result.data.text || '');
+                    const wordSpacedText = reconstructOcrTextWithWordSpacing(result.data);
+                    const text = cleanHebrewSeforimText(wordSpacedText);
                     return { modelKey, meta, data: result.data, text, score: scoreHebrewOcrCandidate(text, result.data.confidence) };
                 };
 
@@ -2478,9 +2520,9 @@
 
                     if (selection.currentRect && selection.currentRect.w > 12 && selection.currentRect.h > 12) {
                         await runHebrewOcrOnCanvasRegion(sourceCanvas, selection.currentRect, slotPage, ocrCanvas);
-                    } else if (selection.startPt) {
-                        await runHebrewOcrOnCanvasRegion(sourceCanvas, null, slotPage, ocrCanvas);
                     }
+                    // A click without a dragged rectangle is not a request to OCR
+                    // the whole page. Full-page OCR has its own explicit button.
                 });
                 ocrSelectionGlobalListenersAttached = true;
             }
@@ -3152,6 +3194,40 @@
             const isDesktopApp = Boolean(window.desktopAPI);
             if (isDesktopApp) {
                 document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
+                const updateButton = document.getElementById('btnCheckForUpdates');
+                if (updateButton) {
+                    updateButton.classList.remove('hidden');
+                    updateButton.style.display = 'inline-flex';
+                    updateButton.addEventListener('click', async () => {
+                        const label = updateButton.querySelector('span');
+                        updateButton.disabled = true;
+                        if (label) label.textContent = 'Checking…';
+                        try {
+                            const result = await window.desktopAPI.checkForUpdates();
+                            if (result?.status === 'up-to-date') {
+                                showToast("You're using the latest version.");
+                            } else if (result?.status === 'available') {
+                                showToast('An update is available. Downloading it now…');
+                            } else if (result?.status === 'checking') {
+                                showToast('An update check is already running.');
+                            } else if (result?.status === 'not-installed') {
+                                showToast('Updates are available in the installed Windows app.');
+                            } else {
+                                showToast("Couldn't check for updates. Please try again.");
+                            }
+                        } catch (_) {
+                            showToast("Couldn't check for updates. Please try again.");
+                        } finally {
+                            updateButton.disabled = false;
+                            if (label) label.textContent = 'Check for Updates';
+                        }
+                    });
+                }
+                window.desktopAPI.onUpdateStatus((status) => {
+                    if (status?.status === 'downloading') {
+                        showToast('An update is available. Downloading it now…');
+                    }
+                });
                 window.desktopAPI.onOpenPdf(({ name, bytes, forcePageMode }) => {
                     if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name, null, { forcePageMode: forcePageMode === true });
                 });
@@ -3252,6 +3328,8 @@
             document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                 b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
             });
+            const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+            if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
 
             attachHighlighterEvents(els.hlCanvasA);
             attachHighlighterEvents(els.hlCanvasB);
@@ -3430,6 +3508,11 @@
                 goToPage(parseInt(e.target.value, 10) || 1);
             });
             els.pageScrubber.addEventListener('input', (e) => {
+                const previewPage = Math.min(state.totalPages, Math.max(1, parseInt(e.target.value, 10) || 1));
+                const label = document.getElementById('pageScrubberLabel');
+                if (label) label.textContent = `${previewPage} / ${state.totalPages}`;
+            });
+            els.pageScrubber.addEventListener('change', (e) => {
                 goToPage(parseInt(e.target.value, 10) || 1, false);
             });
 
@@ -3520,6 +3603,8 @@
                     document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
+                    const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
                     if (lastOcrSourceCanvas) {
                         await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
                     }

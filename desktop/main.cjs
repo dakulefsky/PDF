@@ -57,15 +57,14 @@ if (!gotLock) {
       installOfflineSmokeRequestGuard();
       registerExportHandler();
       await startAssetServer();
+      // The Windows-native File/Edit/View/Help menu looked disconnected from the app UI.
+      // All essential actions live in the app; keep the desktop chrome clean.
+      Menu.setApplicationMenu(null);
       createWindow();
-      createMenu();
       configureAutoUpdates();
-      if (!smokeTest) setTimeout(async () => {
-        silentUpdateCheck = true;
-        try { await autoUpdater.checkForUpdates(); }
-        catch (error) { console.warn('Background update check failed:', error.message || error); }
-        finally { silentUpdateCheck = false; }
-      }, 15000);
+      // Use the same guarded update-check path for startup and manual checks.
+      // This prevents overlapping requests and keeps startup failures silent.
+      if (!smokeTest) setTimeout(() => { void checkForAppUpdates(); }, 15000);
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -241,6 +240,7 @@ function createWindow() {
     height: 960,
     minWidth: 980,
     minHeight: 680,
+    autoHideMenuBar: true,
     show: !smokeTest,
     backgroundColor: '#f6f5f2',
     title: 'Otzar Seforim — אוצר הספרים',
@@ -614,7 +614,6 @@ function createWindow() {
 
 
 let updateCheckRunning = false;
-let silentUpdateCheck = false;
 
 function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
@@ -623,29 +622,23 @@ function configureAutoUpdates() {
   autoUpdater.allowDowngrade = false;
   autoUpdater.allowPrerelease = false;
   autoUpdater.on('update-available', (info) => {
-    console.info(`Otzar Seforim update ${info.version} is available; downloading in background.`);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('desktop:update-status', {
+        status: 'downloading',
+        version: info.version
+      });
+    }
   });
-  autoUpdater.on('update-not-available', () => {
-    if (!silentUpdateCheck && mainWindow) dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'No updates available',
-      message: `You are using the latest version (${app.getVersion()}).`
-    });
-  });
+  // Keep technical updater diagnostics in the log, never in the user-facing UI.
   autoUpdater.on('error', (error) => {
-    if (!silentUpdateCheck && mainWindow) dialog.showMessageBox(mainWindow, {
-      type: 'warning',
-      title: 'Could not check for updates',
-      message: 'GitHub could not be reached or the update could not be verified.',
-      detail: error.message || String(error)
-    });
+    console.warn('Otzar Seforim updater:', error?.message || 'unknown update error');
   });
   autoUpdater.on('update-downloaded', async (info) => {
-    if (!mainWindow) return;
+    if (!mainWindow || mainWindow.isDestroyed()) return;
     const choice = await dialog.showMessageBox(mainWindow, {
       type: 'info',
       title: 'Update ready',
-      message: `Otzar Seforim ${info.version} has been downloaded.`,
+      message: `Otzar Seforim ${info.version} is ready to install.`,
       detail: 'Restart the app now to install the update. Your study data and PDFs will be kept.',
       buttons: ['Restart and Install', 'Later'],
       defaultId: 0,
@@ -656,58 +649,29 @@ function configureAutoUpdates() {
 }
 
 async function checkForAppUpdates() {
-  if (!app.isPackaged) {
-    if (mainWindow) dialog.showMessageBox(mainWindow, { message: 'Updates are available in the installed Windows version.' });
-    return;
-  }
-  if (updateCheckRunning) return;
+  if (!app.isPackaged) return { status: 'not-installed' };
+  if (updateCheckRunning) return { status: 'checking' };
   updateCheckRunning = true;
-  silentUpdateCheck = false;
   try {
-    await autoUpdater.checkForUpdates();
+    const result = await autoUpdater.checkForUpdates();
+    return result?.isUpdateAvailable
+      ? { status: 'available', version: result.updateInfo?.version || '' }
+      : { status: 'up-to-date', version: app.getVersion() };
   } catch (error) {
-    if (mainWindow) dialog.showErrorBox('Update check failed', error.message || String(error));
+    console.warn('Otzar Seforim update check failed:', error?.message || error);
+    return { status: 'error' };
   } finally {
     updateCheckRunning = false;
   }
 }
 
-function createMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {
-      label: 'File',
-      submenu: [
-        { label: 'Open Sefer…', accelerator: 'CmdOrCtrl+O', click: choosePdf },
-        { type: 'separator' },
-        { role: 'close' }
-      ]
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
-        { role: 'cut' }, { role: 'copy' }, { role: 'paste' },
-        { role: 'selectAll' }
-      ]
-    },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' },
-        { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' },
-        { type: 'separator' }, { role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: 'Help',
-      submenu: [
-        { label: 'Check for Updates…', click: checkForAppUpdates },
-        { type: 'separator' },
-        { label: 'Open project on GitHub', click: () => shell.openExternal('https://github.com/dakulefsky/PDF') }
-      ]
-    }
-  ]));
-}
+ipcMain.handle('desktop:check-for-updates', async (event) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) {
+    return { status: 'error' };
+  }
+  return checkForAppUpdates();
+});
+
 
 async function choosePdf() {
   if (!mainWindow) return;

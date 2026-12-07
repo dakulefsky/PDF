@@ -102,19 +102,26 @@
 
         /* Minimalist Scrollbars */
         ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
+            width: 10px;
+            height: 10px;
         }
         ::-webkit-scrollbar-track {
             background: transparent;
         }
         ::-webkit-scrollbar-thumb {
-            background: rgba(28, 25, 23, 0.16);
+            background: rgba(28, 25, 23, 0.28);
+            border: 2px solid transparent;
+            background-clip: padding-box;
             border-radius: 9999px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(28, 25, 23, 0.32);
+            background: rgba(28, 25, 23, 0.48);
+            border: 2px solid transparent;
+            background-clip: padding-box;
         }
+        #continuousScrollContainer::-webkit-scrollbar { width: 12px; }
+        #continuousScrollContainer::-webkit-scrollbar-thumb { background: rgba(28, 25, 23, 0.38); border: 2px solid #f1efe9; }
+        #continuousScrollContainer::-webkit-scrollbar-thumb:hover { background: rgba(28, 25, 23, 0.58); }
 
         /* Reading Desk Canvas */
         .reading-desk {
@@ -242,10 +249,21 @@
         }
         .ocr-engine-group {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             width: 100%;
             gap: 3px;
         }
+        .ocr-advanced-models > summary {
+            cursor: pointer;
+            color: #78716c;
+            font-size: 11px;
+            text-align: center;
+            padding: 5px 8px;
+            border-radius: 7px;
+            user-select: none;
+        }
+        .ocr-advanced-models[open] > summary { color: #44403c; background: #f5f5f4; }
+        .ocr-advanced-models .ocr-engine-group { margin-top: 5px; }
         .ocr-engine-group .ocr-engine-btn {
             width: 100%;
             text-align: center;
@@ -475,69 +493,6 @@
                 <span id="dirLabel">עב RTL</span>
             </button>
 
-            <!-- Study Tools (Only shown when a Sefer is open) -->
-            <div id="studyToolsBar" class="hidden items-center gap-1.5 relative">
-                <!-- 1-Page / 2-Page Spread -->
-                <button id="btnToggleSpread" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="1 Page or 2 Pages">
-                    <i id="spreadIcon" class="ph ph-file text-sm text-stone-500"></i>
-                    <span id="spreadText" class="hidden sm:inline">1-Page</span>
-                </button>
-
-                <button id="btnToggleScroll" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="Continuous vertical scrolling" aria-pressed="false">
-                    <i class="ph ph-scroll text-sm"></i><span class="hidden sm:inline">Scroll</span>
-                </button>
-
-                <!-- Simple Mode Selector -->
-                <div class="seg-pill-group">
-                    <button id="btnToolRead" class="seg-pill-btn active">
-                        Read
-                    </button>
-                    <button id="btnToolHighlight" class="seg-pill-btn flex items-center gap-1.5">
-                        <span id="activeHlDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-                        <span>Highlight</span>
-                    </button>
-                    <button id="btnToolNote" class="seg-pill-btn">
-                        Add Note
-                    </button>
-                    <button id="btnToolOcr" class="seg-pill-btn">
-                        Copy Text
-                    </button>
-                </div>
-
-                <!-- Floating Copy-Text Helper Bar -->
-                <div id="ocrFloatingBar" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-50 items-center gap-2.5 bg-stone-900 text-white px-3.5 py-1.5 rounded-xl shadow-lg whitespace-nowrap">
-                    <span class="text-xs text-stone-200">Drag a box over any paragraph, or:</span>
-                    <button id="btnQuickScanFullPage" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-semibold text-xs transition cursor-pointer">
-                        Copy Full Page (עמוד שלם)
-                    </button>
-                </div>
-
-                <!-- Floating Highlight Color Popover -->
-                <div id="hlPalettePopover" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-50 items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-stone-200 shadow-lg">
-                    <button data-hl-color="rgba(251, 191, 36, 0.38)" data-dot="#fbbf24" class="hl-swatch w-4 h-4 rounded-full bg-amber-400 ring-2 ring-stone-800"></button>
-                    <button data-hl-color="rgba(52, 211, 153, 0.35)" data-dot="#34d399" class="hl-swatch w-4 h-4 rounded-full bg-emerald-400 opacity-60 hover:opacity-100"></button>
-                    <button data-hl-color="rgba(96, 165, 250, 0.35)" data-dot="#60a5fa" class="hl-swatch w-4 h-4 rounded-full bg-blue-400 opacity-60 hover:opacity-100"></button>
-                    <button data-hl-color="rgba(244, 114, 182, 0.35)" data-dot="#f472b6" class="hl-swatch w-4 h-4 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
-                    <div class="w-px h-3.5 bg-stone-200 mx-0.5"></div>
-                    <button id="btnUndoHighlight" class="text-[11px] font-medium text-stone-600 hover:text-stone-900 px-1">Undo</button>
-                    <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
-                </div>
-
-                <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
-                    <i class="ph ph-printer text-base"></i>
-                </button>
-
-                <button id="btnQuickPaperTone" class="hidden"></button>
-
-                <div class="h-4 w-px bg-stone-200 mx-0.5"></div>
-
-                <!-- Right Drawer Toggle (Notes) -->
-                <button id="btnToggleRightSidebar" class="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition text-xs font-medium" title="Open Notes">
-                    <span class="hebrew-ui text-sm font-semibold">הערות</span>
-                    <span id="notesCountBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-stone-200/80 text-stone-700 font-mono">0</span>
-                </button>
-            </div>
-
             <!-- Simple Settings Button -->
             <button id="btnWindowsDefault" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer" title="Settings">
                 <i class="ph ph-gearSix text-base"></i>
@@ -640,6 +595,69 @@
              ====================================================================== -->
         <main id="readingStage" class="reading-desk flex-1 relative flex flex-col items-center justify-center overflow-hidden">
 
+            <!-- Study Tools (Only shown when a Sefer is open) -->
+            <div id="studyToolsBar" class="hidden items-center justify-center gap-1.5 relative z-30 shrink-0 max-w-[calc(100%-2rem)] flex-wrap bg-white/90 backdrop-blur-md border border-stone-200/90 rounded-xl px-3 py-2 shadow-sm mx-3 mt-3">
+                <!-- 1-Page / 2-Page Spread -->
+                <button id="btnToggleSpread" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="1 Page or 2 Pages">
+                    <i id="spreadIcon" class="ph ph-file text-sm text-stone-500"></i>
+                    <span id="spreadText" class="hidden sm:inline">1-Page</span>
+                </button>
+
+                <button id="btnToggleScroll" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="Continuous vertical scrolling" aria-pressed="false">
+                    <i class="ph ph-scroll text-sm"></i><span class="hidden sm:inline">Scroll</span>
+                </button>
+
+                <!-- Simple Mode Selector -->
+                <div class="seg-pill-group">
+                    <button id="btnToolRead" class="seg-pill-btn active">
+                        Read
+                    </button>
+                    <button id="btnToolHighlight" class="seg-pill-btn flex items-center gap-1.5">
+                        <span id="activeHlDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span>Highlight</span>
+                    </button>
+                    <button id="btnToolNote" class="seg-pill-btn">
+                        Add Note
+                    </button>
+                    <button id="btnToolOcr" class="seg-pill-btn">
+                        Copy Text
+                    </button>
+                </div>
+
+                <!-- Floating Copy-Text Helper Bar -->
+                <div id="ocrFloatingBar" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-50 items-center gap-2.5 bg-stone-900 text-white px-3.5 py-1.5 rounded-xl shadow-lg whitespace-nowrap">
+                    <span class="text-xs text-stone-200">Drag a box over any paragraph, or:</span>
+                    <button id="btnQuickScanFullPage" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-semibold text-xs transition cursor-pointer">
+                        Copy Full Page (עמוד שלם)
+                    </button>
+                </div>
+
+                <!-- Floating Highlight Color Popover -->
+                <div id="hlPalettePopover" class="hidden absolute top-10 left-1/2 -translate-x-1/2 z-50 items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-stone-200 shadow-lg">
+                    <button data-hl-color="rgba(251, 191, 36, 0.38)" data-dot="#fbbf24" class="hl-swatch w-4 h-4 rounded-full bg-amber-400 ring-2 ring-stone-800"></button>
+                    <button data-hl-color="rgba(52, 211, 153, 0.35)" data-dot="#34d399" class="hl-swatch w-4 h-4 rounded-full bg-emerald-400 opacity-60 hover:opacity-100"></button>
+                    <button data-hl-color="rgba(96, 165, 250, 0.35)" data-dot="#60a5fa" class="hl-swatch w-4 h-4 rounded-full bg-blue-400 opacity-60 hover:opacity-100"></button>
+                    <button data-hl-color="rgba(244, 114, 182, 0.35)" data-dot="#f472b6" class="hl-swatch w-4 h-4 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
+                    <div class="w-px h-3.5 bg-stone-200 mx-0.5"></div>
+                    <button id="btnUndoHighlight" class="text-[11px] font-medium text-stone-600 hover:text-stone-900 px-1">Undo</button>
+                    <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
+                </div>
+
+                <button id="btnOpenPrintModal" class="h-8 w-8 rounded-lg flex items-center justify-center text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition" title="Print Page">
+                    <i class="ph ph-printer text-base"></i>
+                </button>
+
+                <button id="btnQuickPaperTone" class="hidden"></button>
+
+                <div class="h-4 w-px bg-stone-200 mx-0.5"></div>
+
+                <!-- Right Drawer Toggle (Notes) -->
+                <button id="btnToggleRightSidebar" class="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition text-xs font-medium" title="Open Notes">
+                    <span class="hebrew-ui text-sm font-semibold">הערות</span>
+                    <span id="notesCountBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-stone-200/80 text-stone-700 font-mono">0</span>
+                </button>
+            </div>
+
             <!-- Drag & Drop Overlay -->
             <div id="dropZoneOverlay" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute inset-4 rounded-xl border-2 border-dashed border-stone-400 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
                 <i class="ph ph-book-open-text text-4xl text-stone-700 mb-2"></i>
@@ -679,7 +697,7 @@
             </div>
 
             <!-- ACTIVE BOOK VIEWPORT -->
-            <div id="bookViewport" class="hidden w-full h-full flex items-center justify-center overflow-auto p-4 md:p-6">
+            <div id="bookViewport" class="hidden w-full flex-1 min-h-0 items-center justify-center overflow-auto p-4 md:p-6">
                 <div id="seferSpreadContainer" class="sefer-spread-wrapper relative flex items-center justify-center">
 
                     <!-- Page Slot A (Single Page OR Right Page in RTL 2-Page Spread) -->
@@ -765,8 +783,9 @@
                 <div class="h-3.5 w-px bg-stone-200"></div>
 
                 <!-- Page Slider -->
-                <div class="flex items-center gap-2 w-28 sm:w-40">
-                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-1 bg-stone-200 rounded-lg" />
+                <div class="flex items-center gap-2 w-36 sm:w-52">
+                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-2 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" title="Drag to move through pages" />
+                    <span id="pageScrubberLabel" class="text-[10px] font-mono text-stone-600 tabular-nums whitespace-nowrap">1 / 1</span>
                 </div>
 
                 <div class="h-3.5 w-px bg-stone-200"></div>
@@ -957,6 +976,10 @@
                         <i class="ph ph-desktop text-sm"></i>
                         <span>Update / Download Windows App</span>
                     </button>
+                    <button id="btnCheckForUpdates" class="hidden px-3.5 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-xs font-medium transition items-center gap-1.5 cursor-pointer">
+                        <i class="ph ph-arrows-clockwise text-sm"></i>
+                        <span>Check for Updates</span>
+                    </button>
 
                     <div class="flex items-center gap-1.5">
                         <button id="btnExportBackupJson" class="px-2.5 py-1.5 rounded-lg border border-stone-200 hover:bg-stone-50 text-xs text-stone-600 cursor-pointer">
@@ -993,34 +1016,23 @@
                 </button>
             </div>
 
-            <!-- OCR engines: automatic old-print recognition, pointed print, Rivok, and Rashi script -->
+            <!-- Keep everyday choices visible; specialist OCR engines stay tucked away. -->
             <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
                 <div class="seg-pill-group ocr-engine-group">
-                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">
-                        אוטומטי (מודל קבוע לספר)
-                    </button>
-                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">
-                        עברית רגילה (Standard)
-                    </button>
-                    <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">
-                        דפוס ישן (Rivok)
-                    </button>
-                    <button data-engine="heocr_literature" class="ocr-engine-btn seg-pill-btn">
-                        ספרים מודרניים (HeOCR)
-                    </button>
-                    <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">
-                        ספרים ישנים (HeOCR)
-                    </button>
-                    <button data-engine="heocr_pointed" class="ocr-engine-btn seg-pill-btn">
-                        טקסט מנוקד (HeOCR)
-                    </button>
-                    <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">
-                        כתב רש״י (DictaRashi)
-                    </button>
-                    <button data-engine="heb_combined" class="ocr-engine-btn seg-pill-btn">
-                        מעורב (Hebrew + Rashi)
-                    </button>
+                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">אוטומטי</button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">דפוס רגיל (סגנון שנות ה־70)</button>
                 </div>
+                <details class="ocr-advanced-models">
+                    <summary>אפשרויות OCR נוספות</summary>
+                    <div class="seg-pill-group ocr-engine-group">
+                        <button data-engine="heocr_phist" class="ocr-engine-btn seg-pill-btn">HeOCR — דפוס היסטורי</button>
+                        <button data-engine="heb_rivok" class="ocr-engine-btn seg-pill-btn">Rivok — דפוס ישן</button>
+                        <button data-engine="heocr_literature" class="ocr-engine-btn seg-pill-btn">HeOCR — דפוס מודרני</button>
+                        <button data-engine="heocr_pointed" class="ocr-engine-btn seg-pill-btn">HeOCR — מנוקד</button>
+                        <button data-engine="heb_rashi" class="ocr-engine-btn seg-pill-btn">DictaRashi</button>
+                        <button data-engine="heb_combined" class="ocr-engine-btn seg-pill-btn">עברית + רש״י</button>
+                    </div>
+                </details>
 
                 <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
                     סרוק עמוד שלם
