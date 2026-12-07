@@ -228,7 +228,7 @@ async function main() {
   assert.match(appSource, /tessedit_pageseg_mode: pageSegMode \|\| \(cropRect \? '6' : '3'\)/);
   assert.match(html, /class="ocr-review-modal"/);
   assert.match(html, /class="ocr-review-grid"/);
-  assert.match(html, /class="ocr-preview-frame"/);
+  assert.match(html, /class="ocr-preview-frame hidden"/);
   assert.match(html, /id="ocrCropPreviewBox"/);
   assert.match(html, /id="ocrResultTextarea"/);
   assert.match(html, /class="ocr-review-textarea"/);
