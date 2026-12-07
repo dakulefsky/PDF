@@ -195,6 +195,9 @@ async function main() {
   assert.match(appSource, /modelKey: mixedScript \? 'heb_combined' : 'heb_rashi'/);
   assert.match(appSource, /modelKey: 'heocr_pointed'/);
   assert.match(appSource, /Embedded PDF font identifies Rashi script/);
+  assert.match(appSource, /const fontScriptText = Object\.entries\(xmpValues \|\| \{\}\)/);
+  assert.match(appSource, /rashiHebrewCount >= 12/);
+  assert.match(appSource, /rashiHebrewCount \/ Math\.max\(1, sampleHebrew\) >= 0\.12/);
   assert.match(appSource, /Embedded PDF fonts identify both Rashi and standard Hebrew/);
   assert.match(appSource, /const metadataText = \[info\.Subject, info\.Keywords/);
   assert.doesNotMatch(html, /info\.Title, info\.Subject, info\.Author/);
