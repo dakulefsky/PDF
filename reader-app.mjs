@@ -513,7 +513,7 @@
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
                     state.ocrModelOverride = savedMeta.ocrModelOverride || null;
-                    selectedOcrEngine = state.ocrModelOverride || savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    selectedOcrEngine = state.ocrModelOverride || (['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid');
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
@@ -532,6 +532,8 @@
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
+                    const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
                 }
                 state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
