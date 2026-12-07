@@ -3197,7 +3197,7 @@
                 const updateButton = document.getElementById('btnCheckForUpdates');
                 if (updateButton) {
                     updateButton.classList.remove('hidden');
-                    updateButton.classList.add('inline-flex');
+                    updateButton.style.display = 'inline-flex';
                     updateButton.addEventListener('click', async () => {
                         const label = updateButton.querySelector('span');
                         updateButton.disabled = true;
