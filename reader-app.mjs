@@ -373,10 +373,10 @@
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
-            const fallbackModel = window.desktopAPI ? 'heocr_phist' : 'heb_best';
+            const fallbackModel = 'heb_best';
             const fallback = {
                 modelKey: fallbackModel,
-                reason: 'No reliable embedded typography metadata; default to historical Hebrew print, never Rashi script',
+                reason: 'No reliable embedded typography metadata; use regular Hebrew print (standard seforim type, circa 1970s), never infer Rashi script',
                 confidence: 'fallback',
                 fontNames: []
             };
@@ -523,12 +523,12 @@
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
                     state.ocrModelOverride = savedMeta.ocrModelOverride || null;
-                    selectedOcrEngine = state.ocrModelOverride || (['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid');
+                    selectedOcrEngine = state.ocrModelOverride || (['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid');
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best'].includes(selectedOcrEngine);
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -2357,7 +2357,7 @@
                     state.pdfOcrProfile = detectedTypography;
                 }
                 const primaryModel = isHybrid
-                    ? (detectedTypography?.modelKey || (window.desktopAPI ? 'heocr_literature' : 'heb_best'))
+                    ? (detectedTypography?.modelKey || 'heb_best')
                     : selectedOcrEngine;
                 const runModel = async (modelKey, inputCanvas, pageSegMode) => {
                     const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
