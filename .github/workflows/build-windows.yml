@@ -105,10 +105,16 @@ jobs:
         env:
           DEBUG: electron-builder
         timeout-minutes: 25
-      - name: Upload installer
+      - name: Verify generated updater files
+        run: node scripts/verify-release-assets.cjs
+        timeout-minutes: 2
+      - name: Upload installer and updater metadata
         uses: actions/upload-artifact@v4
         with:
           name: Otzar-Seforim-Windows-Installer
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
           if-no-files-found: error
           retention-days: 30
