@@ -226,12 +226,12 @@ async function main() {
   assert.match(appSource, /for \(let i = 0; i < regions\.length; i\+\+\)/);
   assert.match(appSource, /cropOcrCanvas\(inputCanvas, regions\[i\]\)/);
   assert.match(appSource, /tessedit_pageseg_mode: pageSegMode \|\| \(cropRect \? '6' : '3'\)/);
-  assert.match(html, /class="[^"]*\\bocr-review-modal\\b/);
+  assert.match(html, /class="[^"]*\bocr-review-modal\b/);
   assert.match(html, /class="ocr-review-grid"/);
   assert.match(html, /class="ocr-preview-frame hidden"/);
   assert.match(html, /id="ocrCropPreviewBox"/);
   assert.match(html, /id="ocrResultTextarea"/);
-  assert.match(html, /class="[^"]*\\bocr-review-textarea\\b/);
+  assert.match(html, /class="[^"]*\bocr-review-textarea\b/);
   const previewPosition = html.indexOf('id="ocrCropPreviewBox"');
   const hiddenControlsStart = html.indexOf('<!-- Hidden advanced controls -->');
   const hiddenControlsEnd = html.indexOf('</div>', hiddenControlsStart);
