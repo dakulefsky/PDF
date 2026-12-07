@@ -18,7 +18,13 @@ async function main() {
   for (const expected of ['provider: github', 'owner: dakulefsky', 'repo: PDF', 'releaseType: release']) {
     assert.ok(updaterMetadata.includes(expected), 'packaged updater metadata missing: ' + expected);
   }
-  assert.match(main, /Check for Updates/);
+  assert.match(main, /autoUpdater\.checkForUpdates/);
+  assert.match(main, /Menu\.setApplicationMenu\(null\)/, 'Windows native File/Edit/View/Help menu must not appear');
+  assert.doesNotMatch(main, /Menu\.buildFromTemplate/);
+  assert.match(main, /ipcMain\.handle\('desktop:check-for-updates'/);
+  assert.match(main, /return \{ status: 'up-to-date'/);
+  assert.match(main, /return \{ status: 'error' \}/);
+  assert.doesNotMatch(main, /dialog\.showErrorBox\('Update check failed'/);
   assert.match(main, /autoUpdater\.checkForUpdates/);
   assert.match(main, /error\?\.code === 'EADDRINUSE'/, 'startup errors must distinguish port conflicts from other failures');
   assert.match(main, /autoUpdater\.quitAndInstall/);
