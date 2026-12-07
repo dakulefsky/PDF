@@ -3194,6 +3194,40 @@
             const isDesktopApp = Boolean(window.desktopAPI);
             if (isDesktopApp) {
                 document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
+                const updateButton = document.getElementById('btnCheckForUpdates');
+                if (updateButton) {
+                    updateButton.classList.remove('hidden');
+                    updateButton.classList.add('inline-flex');
+                    updateButton.addEventListener('click', async () => {
+                        const label = updateButton.querySelector('span');
+                        updateButton.disabled = true;
+                        if (label) label.textContent = 'Checking…';
+                        try {
+                            const result = await window.desktopAPI.checkForUpdates();
+                            if (result?.status === 'up-to-date') {
+                                showToast("You're using the latest version.");
+                            } else if (result?.status === 'available') {
+                                showToast('An update is available. Downloading it now…');
+                            } else if (result?.status === 'checking') {
+                                showToast('An update check is already running.');
+                            } else if (result?.status === 'not-installed') {
+                                showToast('Updates are available in the installed Windows app.');
+                            } else {
+                                showToast("Couldn't check for updates. Please try again.");
+                            }
+                        } catch (_) {
+                            showToast("Couldn't check for updates. Please try again.");
+                        } finally {
+                            updateButton.disabled = false;
+                            if (label) label.textContent = 'Check for Updates';
+                        }
+                    });
+                }
+                window.desktopAPI.onUpdateStatus((status) => {
+                    if (status?.status === 'downloading') {
+                        showToast('An update is available. Downloading it now…');
+                    }
+                });
                 window.desktopAPI.onOpenPdf(({ name, bytes, forcePageMode }) => {
                     if (name && bytes) loadPdfFromBytes(new Uint8Array(bytes), name, null, { forcePageMode: forcePageMode === true });
                 });
