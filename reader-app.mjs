@@ -373,10 +373,10 @@
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
-            const fallbackModel = window.desktopAPI ? 'heocr_literature' : 'heb_best';
+            const fallbackModel = window.desktopAPI ? 'heocr_phist' : 'heb_best';
             const fallback = {
                 modelKey: fallbackModel,
-                reason: 'No reliable embedded typography metadata; use the platform default Hebrew model',
+                reason: 'No reliable embedded typography metadata; default to historical Hebrew print, never Rashi script',
                 confidence: 'fallback',
                 fontNames: []
             };
@@ -526,7 +526,7 @@
                     state.trimMargins = false;
                     state.chapterIndex = null;
                     state.ocrModelOverride = null;
-                    selectedOcrEngine = savedPrefs.defaultOcrEngine || 'otzaria_hybrid';
+                    selectedOcrEngine = ['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid';
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
@@ -654,6 +654,8 @@
             state.currentPage = target;
             els.pageNumberInput.value = target;
             els.pageScrubber.value = target;
+            const scrubberLabel = document.getElementById('pageScrubberLabel');
+            if (scrubberLabel) scrubberLabel.textContent = `${target} / ${state.totalPages}`;
             const dafText = pageToDafLabel(target);
             els.dafBadgeHebrew.textContent = dafText;
             els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
@@ -803,6 +805,8 @@
 
                 els.pageNumberInput.value = pageA;
                 els.pageScrubber.value = pageA;
+                const scrubberLabel = document.getElementById('pageScrubberLabel');
+                if (scrubberLabel) scrubberLabel.textContent = `${pageA} / ${state.totalPages}`;
                 const dafText = pageToDafLabel(pageA);
                 els.dafBadgeHebrew.textContent = dafText;
                 els.haarahTargetPageLabel.textContent = `${dafText} (עמ׳ ${pageA})`;
