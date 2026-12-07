@@ -2297,7 +2297,7 @@
         // reader is an ES module. Expose only the pure layout detector for real runtime tests.
         if (window.desktopAPI) {
             Object.defineProperty(window, '__desktopTestHooks', {
-                value: Object.freeze({ detectHebrewOcrColumns }),
+                value: Object.freeze({ detectHebrewOcrColumns, reconstructOcrTextWithWordSpacing }),
                 configurable: false
             });
         }
