@@ -517,6 +517,8 @@
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
+                    const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -3256,6 +3258,8 @@
             document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                 b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
             });
+            const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+            if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
 
             attachHighlighterEvents(els.hlCanvasA);
             attachHighlighterEvents(els.hlCanvasB);
@@ -3434,6 +3438,11 @@
                 goToPage(parseInt(e.target.value, 10) || 1);
             });
             els.pageScrubber.addEventListener('input', (e) => {
+                const previewPage = Math.min(state.totalPages, Math.max(1, parseInt(e.target.value, 10) || 1));
+                const label = document.getElementById('pageScrubberLabel');
+                if (label) label.textContent = `${previewPage} / ${state.totalPages}`;
+            });
+            els.pageScrubber.addEventListener('change', (e) => {
                 goToPage(parseInt(e.target.value, 10) || 1, false);
             });
 
@@ -3524,6 +3533,8 @@
                     document.querySelectorAll('.ocr-engine-btn').forEach(b => {
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
+                    const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
                     if (lastOcrSourceCanvas) {
                         await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
                     }
