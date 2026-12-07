@@ -12,7 +12,6 @@ async function main() {
 
   assert.ok(pkg.dependencies && pkg.dependencies['electron-updater'], 'electron-updater must be a production dependency');
   assert.equal(pkg.version, '1.3.1', 'updater repair must ship as a version newer than the installed 1.3.0 build');
-  assert.equal(pkg.version, '1.3.1', 'updater repair must ship as a version newer than the installed 1.3.0 build');
   assert.equal(pkg.build?.publish?.[0]?.provider, 'github', 'electron-builder must publish to GitHub Releases');
   assert.equal(pkg.build?.publish?.[0]?.owner, 'dakulefsky');
   assert.equal(pkg.build?.publish?.[0]?.repo, 'PDF');
@@ -22,12 +21,16 @@ async function main() {
   }
   assert.match(main, /Check for Updates/);
   assert.match(main, /autoUpdater\.checkForUpdates/);
+  assert.doesNotMatch(main, /process\.env\.(?:GH_TOKEN|GITHUB_TOKEN)/, 'installed app must not depend on a developer-only GitHub token');
   assert.match(main, /error\?\.code === 'EADDRINUSE'/, 'startup errors must distinguish port conflicts from other failures');
   assert.match(main, /autoUpdater\.quitAndInstall/);
   assert.match(main, /update-downloaded/);
   assert.match(workflow, /publish_release/);
   assert.match(workflow, /--publish always/);
   assert.match(workflow, /GH_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
+  assert.match(workflow, /node scripts\/verify-release-assets\.cjs/, 'release and test builds must verify updater metadata');
+  assert.match(workflow, /dist\/latest\.yml/, 'the downloadable build artifact must include latest.yml');
+  assert.match(workflow, /dist\/\*\.blockmap/, 'the downloadable build artifact must include blockmaps');
 
   console.log('GitHub updater configuration checks passed.');
 }
