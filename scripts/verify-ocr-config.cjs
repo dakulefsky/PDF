@@ -172,6 +172,13 @@ async function main() {
   assert.match(appSource, /16000000/);
   assert.match(appSource, /hiDpiRawCanvas/);
   assert.match(appSource, /scoreHebrewOcrCandidate/);
+  assert.match(appSource, /function reconstructOcrTextWithWordSpacing/);
+  assert.match(appSource, /reconstructOcrTextWithWordSpacing\(result\.data\)/);
+  assert.match(appSource, /const centerInsideSelection = centerX >= normX1 && centerX <= normX2/);
+  assert.doesNotMatch(appSource, /normX1 - 0\.02/);
+  assert.match(appSource, /const sw = ex - sx/);
+  assert.doesNotMatch(appSource, /Math\.max\(40, Math\.min/);
+  assert.match(appSource, /Full-page OCR has its own explicit button/);
   assert.doesNotMatch(main, /desktop:windows-ocr|OtzarWindowsOcr/);
   assert.doesNotMatch(preload, /windowsOcr/);
   assert.doesNotMatch(workflow, /prepare:native-ocr|setup-dotnet/);
