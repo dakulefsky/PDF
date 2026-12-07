@@ -220,6 +220,24 @@ async function main() {
   assert.match(appSource, /continuousPdfViewer\.currentScale = Math\.max/);
   assert.match(appSource, /continuousPageSaveTimer/);
   assert.match(appSource, /detectHebrewOcrColumns/);
+  assert.match(appSource, /label: 'right column'/);
+  assert.match(appSource, /label: 'left column'/);
+  assert.match(appSource, /parts\.map\(part => part\.text\)\.filter\(Boolean\)\.join\('\\n\\n'\)/);
+  assert.match(appSource, /for \(let i = 0; i < regions\.length; i\+\+\)/);
+  assert.match(appSource, /cropOcrCanvas\(inputCanvas, regions\[i\]\)/);
+  assert.match(appSource, /tessedit_pageseg_mode: pageSegMode \|\| \(cropRect \? '6' : '3'\)/);
+  assert.match(html, /class="ocr-review-modal"/);
+  assert.match(html, /class="ocr-review-grid"/);
+  assert.match(html, /class="ocr-preview-frame"/);
+  assert.match(html, /id="ocrCropPreviewBox"/);
+  assert.match(html, /id="ocrResultTextarea"/);
+  assert.match(html, /class="ocr-review-textarea"/);
+  const previewPosition = html.indexOf('id="ocrCropPreviewBox"');
+  const hiddenControlsStart = html.indexOf('<!-- Hidden advanced controls -->');
+  const hiddenControlsEnd = html.indexOf('</div>', hiddenControlsStart);
+  assert.ok(previewPosition > hiddenControlsEnd, 'OCR source preview must be visible, not nested in hidden advanced controls');
+  assert.match(html, /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\)/);
+
   assert.match(appSource, /__desktopTestHooks/);
   assert.match(appSource, /function hasReliableTwoColumnComponents/);
   assert.match(appSource, /hasReliableTwoColumnComponents\(gray, width, height, threshold, cut\)/);
