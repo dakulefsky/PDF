@@ -62,12 +62,9 @@ if (!gotLock) {
       Menu.setApplicationMenu(null);
       createWindow();
       configureAutoUpdates();
-      if (!smokeTest) setTimeout(async () => {
-        silentUpdateCheck = true;
-        try { await autoUpdater.checkForUpdates(); }
-        catch (error) { console.warn('Background update check failed:', error.message || error); }
-        finally { silentUpdateCheck = false; }
-      }, 15000);
+      // Use the same guarded update-check path for startup and manual checks.
+      // This prevents overlapping requests and keeps startup failures silent.
+      if (!smokeTest) setTimeout(() => { void checkForAppUpdates(); }, 15000);
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -617,7 +614,6 @@ function createWindow() {
 
 
 let updateCheckRunning = false;
-let silentUpdateCheck = false;
 
 function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
