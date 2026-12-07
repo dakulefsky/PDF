@@ -1851,6 +1851,18 @@
                 .join('\n');
         }
 
+        // Tesseract's flat text can occasionally collapse spaces in Hebrew lines.
+        // Its structured word boxes retain the segmentation, so rebuild each line
+        // from word objects instead of trusting the flattened string.
+        function reconstructOcrTextWithWordSpacing(data) {
+            const lines = Array.isArray(data?.lines) ? data.lines : [];
+            const rebuilt = lines.map(line => {
+                const words = Array.isArray(line?.words) ? line.words : [];
+                return words.map(word => String(word?.text || '').trim()).filter(Boolean).join(' ');
+            }).filter(Boolean);
+            return rebuilt.length ? rebuilt.join('\n') : String(data?.text || '');
+        }
+
         function scoreHebrewOcrCandidate(text, confidence = 0) {
             const value = String(text || '').trim();
             if (!value) return 0;
@@ -1927,10 +1939,16 @@
                     const normY = cropRect ? (cropRect.y / normH) : 0;
                     const normCropW = cropRect ? (cropRect.w / normW) : 1;
                     const normCropH = cropRect ? (cropRect.h / normH) : 1;
-                    const sx = Math.max(0, Math.floor(normX * hiViewport.width));
-                    const sy = Math.max(0, Math.floor(normY * hiViewport.height));
-                    const sw = Math.max(40, Math.min(Math.floor(hiViewport.width) - sx, Math.floor(normCropW * hiViewport.width)));
-                    const sh = Math.max(40, Math.min(Math.floor(hiViewport.height) - sy, Math.floor(normCropH * hiViewport.height)));
+                    const pageWidth = Math.max(1, Math.floor(hiViewport.width));
+                    const pageHeight = Math.max(1, Math.floor(hiViewport.height));
+                    const sx = Math.max(0, Math.min(pageWidth - 1, Math.floor(normX * pageWidth)));
+                    const sy = Math.max(0, Math.min(pageHeight - 1, Math.floor(normY * pageHeight)));
+                    const ex = Math.max(sx + 1, Math.min(pageWidth, Math.ceil((normX + normCropW) * pageWidth)));
+                    const ey = Math.max(sy + 1, Math.min(pageHeight, Math.ceil((normY + normCropH) * pageHeight)));
+                    // Never inflate a small selection to a 40px minimum: that reads
+                    // pixels outside the user's rectangle and can capture neighboring words.
+                    const sw = ex - sx;
+                    const sh = ey - sy;
 
                     // Render directly into the crop-sized canvas. A small selection still gets 300 DPI
                     // without allocating a full-page 300-DPI bitmap first.
@@ -1995,10 +2013,15 @@
                     const itemTop = (tx[5] - fontSize) / viewport.height;
                     const itemBottom = (tx[5] + fontSize * 0.35) / viewport.height;
 
-                    const overlapsX = itemRight >= (normX1 - 0.02) && itemLeft <= (normX2 + 0.02);
-                    const overlapsY = itemBottom >= (normY1 - 0.02) && itemTop <= (normY2 + 0.02);
+                    // Include a PDF text item only when its center is inside the
+                    // exact selection. A percentage-based safety margin was pulling
+                    // adjacent words from outside the visible box.
+                    const centerX = (itemLeft + itemRight) / 2;
+                    const centerY = (itemTop + itemBottom) / 2;
+                    const centerInsideSelection = centerX >= normX1 && centerX <= normX2
+                        && centerY >= normY1 && centerY <= normY2;
 
-                    if (overlapsX && overlapsY) {
+                    if (centerInsideSelection) {
                         matchedItems.push({ str: item.str, x: tx[4], y: tx[5] });
                     }
                 }
@@ -2369,7 +2392,8 @@
                         user_defined_dpi: '300'
                     });
                     const result = await worker.recognize(inputCanvas);
-                    const text = cleanHebrewSeforimText(result.data.text || '');
+                    const wordSpacedText = reconstructOcrTextWithWordSpacing(result.data);
+                    const text = cleanHebrewSeforimText(wordSpacedText);
                     return { modelKey, meta, data: result.data, text, score: scoreHebrewOcrCandidate(text, result.data.confidence) };
                 };
 
@@ -2496,9 +2520,9 @@
 
                     if (selection.currentRect && selection.currentRect.w > 12 && selection.currentRect.h > 12) {
                         await runHebrewOcrOnCanvasRegion(sourceCanvas, selection.currentRect, slotPage, ocrCanvas);
-                    } else if (selection.startPt) {
-                        await runHebrewOcrOnCanvasRegion(sourceCanvas, null, slotPage, ocrCanvas);
                     }
+                    // A click without a dragged rectangle is not a request to OCR
+                    // the whole page. Full-page OCR has its own explicit button.
                 });
                 ocrSelectionGlobalListenersAttached = true;
             }
