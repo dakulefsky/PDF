@@ -28,3 +28,8 @@ Moshe Koppel, Joshua Geudalia, and Avi Shmidman. The model is bundled unchanged
 from [Dicta-Israel-Center-for-Text-Analysis/dicta_ocr](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr)
 under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 Commercial use requires permission from the model authors.
+
+## Interface font
+
+Plus Jakarta Sans is bundled from Fontsource under the SIL Open Font License 1.1.
+The license is included with the font package.

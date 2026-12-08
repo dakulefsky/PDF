@@ -11,7 +11,7 @@ async function main() {
   const updaterMetadata = await fs.readFile(path.join(root, 'desktop', 'app-update.yml'), 'utf8');
 
   assert.ok(pkg.dependencies && pkg.dependencies['electron-updater'], 'electron-updater must be a production dependency');
-  assert.equal(pkg.version, '1.3.2', 'updater repair must ship as a version newer than the installed 1.3.0 build');
+  assert.equal(pkg.version, '1.3.3', 'the redesign must ship newer than the published 1.3.2 build');
   assert.equal(pkg.build?.publish?.[0]?.provider, 'github', 'electron-builder must publish to GitHub Releases');
   assert.equal(pkg.build?.publish?.[0]?.owner, 'dakulefsky');
   assert.equal(pkg.build?.publish?.[0]?.repo, 'PDF');
@@ -32,7 +32,8 @@ async function main() {
   assert.match(main, /autoUpdater\.quitAndInstall/);
   assert.match(main, /update-downloaded/);
   assert.match(workflow, /publish_release/);
-  assert.match(workflow, /--publish always/);
+  assert.match(workflow, /gh release create/);
+  assert.match(workflow, /verify-installed-update\.cjs/);
   assert.match(workflow, /GH_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
   assert.match(workflow, /node scripts\/verify-release-assets\.cjs/, 'release and test builds must verify updater metadata');
   assert.match(workflow, /dist\/latest\.yml/, 'the downloadable build artifact must include latest.yml');

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1c1917">
+    <meta name="theme-color" content="#f2f3f5">
     <meta name="app-build-id" content="__APP_BUILD_ID__">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/otzar-icon.svg" type="image/svg+xml">
@@ -31,13 +31,13 @@
 
     <style>
         :root {
-            --bg-desk: #f6f5f2;
+            --bg-desk: #f2f3f5;
             --bg-panel: #ffffff;
-            --ink-primary: #1c1917;
-            --ink-secondary: #57534e;
-            --ink-muted: #a8a29e;
-            --accent-warm: #b45309;
-            --border-subtle: #e7e5e0;
+            --ink-primary: #181a1f;
+            --ink-secondary: #5b6270;
+            --ink-muted: #8a92a1;
+            --accent-warm: #1f4b7a;
+            --border-subtle: #e2e5ea;
         }
 
         * {
@@ -475,7 +475,306 @@
             .ocr-preview-frame { height: 34vh; min-height: 190px; }
             .ocr-review-textarea { height: 34vh; min-height: 190px; }
         }
-    </style>
+
+        /* Ktav suite design system — shared application chrome */
+        :root {
+            --bg-desk: #f2f3f5;
+            --bg-panel: #ffffff;
+            --ink-primary: #181a1f;
+            --ink-secondary: #5b6270;
+            --ink-muted: #8a92a1;
+            --accent-warm: #1f4b7a;
+            --border-subtle: #e2e5ea;
+            --suite-accent: #1f4b7a;
+            --suite-accent-hover: #173a60;
+            --suite-accent-soft: #eaf0f6;
+            --suite-desk: #f2f3f5;
+            --suite-line: #e2e5ea;
+        }
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--suite-desk);
+            color: var(--ink-primary);
+        }
+        /* Cool, quiet workspace surfaces; the actual scanned page remains warm white. */
+        .reading-desk {
+            background-color: #eef0f3;
+            background-image: radial-gradient(circle at 50% 35%, #f7f8fa 0%, #e9edf2 100%);
+        }
+        header {
+            background: rgba(255,255,255,.97) !important;
+            border-color: var(--suite-line) !important;
+            box-shadow: 0 1px 2px rgba(15,23,42,.035);
+        }
+        #openSeforimTabsBar {
+            background: #f7f8fa !important;
+            border-color: var(--suite-line) !important;
+        }
+        #leftSidebar, #rightSidebar {
+            background: #fff !important;
+            border-color: var(--suite-line) !important;
+        }
+        #studyToolsBar, #bottomHud {
+            border-color: var(--suite-line) !important;
+            box-shadow: 0 2px 8px rgba(15,23,42,.055);
+        }
+        /* Re-map the legacy stone utility palette to Ktav's slate workspace palette. */
+        [class*="bg-stone-50"], [class*="bg-stone-100"] { background-color: #f7f8fa !important; }
+        [class*="bg-stone-200"] { background-color: #e9edf2 !important; }
+        [class*="text-stone-900"], [class*="text-stone-800"] { color: #181a1f !important; }
+        [class*="text-stone-700"], [class*="text-stone-600"] { color: #4b5565 !important; }
+        [class*="text-stone-500"], [class*="text-stone-400"] { color: #788292 !important; }
+        [class*="border-stone-100"], [class*="border-stone-200"], [class*="border-stone-300"] { border-color: #e2e5ea !important; }
+        [class*="bg-stone-900"] { background-color: #1f4b7a !important; }
+        [class*="hover:bg-stone-900"]:hover, [class*="hover:bg-stone-800"]:hover { background-color: #173a60 !important; }
+        [class*="hover:bg-stone-100"]:hover, [class*="hover:bg-stone-50"]:hover { background-color: #eaf0f6 !important; }
+        [class*="hover:text-stone-900"]:hover, [class*="hover:text-stone-800"]:hover { color: #1f4b7a !important; }
+        /* Amber was the old action color. In the suite it becomes Ktav blue. */
+        [class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-amber-200"] { background-color: #eaf0f6 !important; }
+        [class*="bg-amber-400"], [class*="bg-amber-500"], [class*="bg-amber-600"], [class*="bg-amber-700"] { background-color: #1f4b7a !important; }
+        [class*="text-amber-950"], [class*="text-amber-900"], [class*="text-amber-800"], [class*="text-amber-700"] { color: #1f4b7a !important; }
+        [class*="border-amber-100"], [class*="border-amber-200"], [class*="border-amber-300"] { border-color: #cbd8e6 !important; }
+        [class*="hover:bg-amber-"]:hover { background-color: #dce7f1 !important; }
+        [class*="hover:text-amber-"]:hover { color: #173a60 !important; }
+        /* Primary actions now use the same restrained blue as Ktav. */
+        #btnApplyAppUpdate, #pdfFileInput + label, #welcomeScreen label[for="pdfFileInput"] {
+            background-color: #1f4b7a !important;
+        }
+        #btnApplyAppUpdate:hover, #welcomeScreen label[for="pdfFileInput"]:hover {
+            background-color: #173a60 !important;
+        }
+        button, input, select, textarea {
+            font-family: inherit;
+        }
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid #1f4b7a;
+            outline-offset: 2px;
+        }
+        #pageScrubber { accent-color: #1f4b7a !important; }
+        #readingProgressBar, #indexProgressBar { background-color: #1f4b7a !important; }
+        .sidebar-drawer { border-color: #e2e5ea !important; }
+        .page-sheet {
+            /* Preserve the paper-like sefer canvas; only application chrome is themed. */
+            background-color: #fffdf9;
+        }
+
+    
+        /* Ktav parity pass 2: make the reader chrome use the same compact,
+           layered workspace language—not just the same color palette. */
+        :root {
+            --suite-radius: 6px;
+            --suite-control-height: 30px;
+            --suite-shadow: 0 1px 2px rgba(15,23,42,.045);
+        }
+        body, button, input, select, textarea {
+            font-family: "Selawik", "Segoe UI", system-ui, sans-serif;
+            letter-spacing: 0;
+        }
+        header {
+            min-height: 46px !important;
+            height: 46px !important;
+            padding-left: 12px !important;
+            padding-right: 12px !important;
+            gap: 12px;
+            box-shadow: 0 1px 0 rgba(15,23,42,.035) !important;
+            backdrop-filter: none !important;
+        }
+        header > div { min-width: 0; }
+        header button, header label[for="pdfFileInput"] {
+            height: var(--suite-control-height) !important;
+            border-radius: 6px !important;
+            box-shadow: none !important;
+            font-size: 12px !important;
+        }
+        header button:not([class*="bg-"]), header button[class*="bg-white"] {
+            color: #5b6270 !important;
+        }
+        header button:hover:not(:disabled) {
+            color: #1f4b7a !important;
+            background: #eaf0f6 !important;
+        }
+        header .hebrew-serif {
+            font-family: "Selawik", "Segoe UI", sans-serif !important;
+            font-size: 15px !important;
+            font-weight: 700 !important;
+            letter-spacing: -.02em;
+        }
+        header .border-r { border-color: #e2e5ea !important; }
+        #openSeforimTabsBar {
+            height: 35px !important;
+            min-height: 35px !important;
+            padding: 0 10px !important;
+            gap: 4px !important;
+            background: #f7f8fa !important;
+            border-bottom: 1px solid #e2e5ea !important;
+        }
+        #openTabsContainer { align-items: stretch; height: 100%; gap: 3px !important; }
+        #openTabsContainer > * {
+            border-radius: 5px 5px 0 0 !important;
+            border: 1px solid transparent !important;
+            border-bottom: 0 !important;
+            font-size: 12px !important;
+        }
+        #openTabsContainer > *.active, #openTabsContainer > *[aria-selected="true"] {
+            background: #fff !important;
+            border-color: #e2e5ea !important;
+            color: #181a1f !important;
+            box-shadow: 0 -1px 0 #fff inset;
+        }
+        #btnToggleSplitChavrusa {
+            height: 25px !important;
+            border-radius: 5px !important;
+            box-shadow: none !important;
+        }
+        #leftSidebar, #rightSidebar {
+            box-shadow: none !important;
+            background: #fff !important;
+        }
+        #leftSidebar { border-right: 1px solid #e2e5ea !important; }
+        #rightSidebar { border-left: 1px solid #e2e5ea !important; }
+        #leftSidebar > div:first-child, #rightSidebar > div:first-child {
+            background: #f7f8fa !important;
+            border-color: #e2e5ea !important;
+        }
+        .left-tab-btn, .seg-pill-btn {
+            border-radius: 5px !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+        .left-tab-btn.bg-white, .seg-pill-btn.active {
+            background: #fff !important;
+            color: #1f4b7a !important;
+            box-shadow: 0 1px 2px rgba(15,23,42,.07) !important;
+        }
+        #studyToolsBar {
+            background: rgba(255,255,255,.98) !important;
+            border: 1px solid #e2e5ea !important;
+            border-radius: 7px !important;
+            padding: 6px 9px !important;
+            margin-top: 10px !important;
+            gap: 5px !important;
+            box-shadow: 0 1px 3px rgba(15,23,42,.045) !important;
+            backdrop-filter: none !important;
+        }
+        #studyToolsBar button {
+            border-radius: 5px !important;
+            box-shadow: none !important;
+            transition: background-color .12s ease, color .12s ease, border-color .12s ease;
+        }
+        #studyToolsBar button:hover:not(:disabled) {
+            background-color: #eaf0f6 !important;
+            color: #1f4b7a !important;
+        }
+        #studyToolsBar .seg-pill-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 2px;
+            border: 1px solid #e2e5ea;
+            border-radius: 6px;
+            background: #f7f8fa;
+        }
+        #studyToolsBar .seg-pill-btn {
+            min-height: 25px;
+            padding: 3px 9px !important;
+            background: transparent;
+            color: #5b6270;
+        }
+        #studyToolsBar .seg-pill-btn.active {
+            background: #fff !important;
+            color: #1f4b7a !important;
+            box-shadow: 0 1px 2px rgba(15,23,42,.09) !important;
+        }
+        #bottomHud {
+            background: rgba(255,255,255,.98) !important;
+            border: 1px solid #e2e5ea !important;
+            border-radius: 7px !important;
+            padding: 5px 10px !important;
+            box-shadow: 0 2px 8px rgba(15,23,42,.07) !important;
+            opacity: 1 !important;
+            backdrop-filter: none !important;
+        }
+        #bottomHud button { border-radius: 5px !important; }
+        #bottomHud button:hover { background: #eaf0f6 !important; color: #1f4b7a !important; }
+        #pageScrubber { accent-color: #1f4b7a !important; }
+        #welcomeScreen {
+            border-radius: 8px !important;
+            border-color: #e2e5ea !important;
+            box-shadow: 0 2px 10px rgba(15,23,42,.045) !important;
+        }
+        #welcomeScreen > div:first-child {
+            background: #eaf0f6 !important;
+            border-color: #d5e0eb !important;
+        }
+        #welcomeScreen .hebrew-serif { font-family: "Selawik", "Segoe UI", sans-serif !important; }
+        .sidebar-drawer input, .sidebar-drawer select, .sidebar-drawer textarea,
+        [role="dialog"] input, [role="dialog"] select, [role="dialog"] textarea {
+            border-color: #d9dee6 !important;
+            border-radius: 5px !important;
+            box-shadow: none !important;
+        }
+        .sidebar-drawer input:focus, .sidebar-drawer select:focus,
+        [role="dialog"] input:focus, [role="dialog"] select:focus {
+            border-color: #1f4b7a !important;
+        }
+        .sidebar-drawer button, [role="dialog"] button {
+            border-radius: 5px;
+        }
+        [role="dialog"], .modal-content, .modal-panel {
+            border-radius: 8px !important;
+            border-color: #e2e5ea !important;
+            box-shadow: 0 12px 36px rgba(15,23,42,.16) !important;
+        }
+        #appUpdateNotice > div {
+            border-radius: 7px !important;
+            border-color: #e2e5ea !important;
+            box-shadow: 0 8px 24px rgba(15,23,42,.12) !important;
+        }
+        .page-sheet {
+            box-shadow: 0 2px 12px rgba(15,23,42,.13) !important;
+            border: 1px solid rgba(15,23,42,.06);
+        }
+        @media (max-width: 760px) {
+            header { padding-left: 8px !important; padding-right: 8px !important; }
+            header .text-xs.hidden, header .hidden.sm\\:inline { display: none !important; }
+            #studyToolsBar { max-width: calc(100% - 12px) !important; }
+        }
+
+        /* Integrate the reader's command strip and page controls into the
+           workspace frame, mirroring Ktav's top ribbon and bottom status bar. */
+        #studyToolsBar {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            border-top: 0 !important;
+            min-height: 42px;
+            justify-content: center !important;
+        }
+        #bottomHud {
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100% !important;
+            min-height: 30px;
+            transform: none !important;
+            justify-content: center !important;
+            border-radius: 0 !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            border-bottom: 0 !important;
+            padding: 3px 12px !important;
+            background: rgba(255,255,255,.98) !important;
+        }
+        #readingStage { isolation: isolate; }
+        #studyToolsBar, #bottomHud { z-index: 35 !important; }
+        @media (max-width: 760px) {
+            #studyToolsBar { justify-content: flex-start !important; overflow-x: auto; flex-wrap: nowrap !important; }
+            #bottomHud { overflow-x: auto; justify-content: flex-start !important; }
+        }
+</style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
 

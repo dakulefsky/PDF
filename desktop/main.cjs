@@ -57,8 +57,7 @@ if (!gotLock) {
       installOfflineSmokeRequestGuard();
       registerExportHandler();
       await startAssetServer();
-      // The Windows-native File/Edit/View/Help menu looked disconnected from the app UI.
-      // All essential actions live in the app; keep the desktop chrome clean.
+      // The reader renders its application menu inside the workspace header.
       Menu.setApplicationMenu(null);
       createWindow();
       configureAutoUpdates();
@@ -240,9 +239,8 @@ function createWindow() {
     height: 960,
     minWidth: 980,
     minHeight: 680,
-    autoHideMenuBar: true,
     show: !smokeTest,
-    backgroundColor: '#f6f5f2',
+    backgroundColor: '#f2f3f5',
     title: 'Otzar Seforim — אוצר הספרים',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -398,8 +396,8 @@ function createWindow() {
           if (!window.Tesseract) failures.push('Tesseract.js');
           if (failures.length) throw new Error('Missing runtime globals: ' + failures.join(', '));
 
-          await document.fonts.load('12px Inter');
-          if (!document.fonts.check('12px Inter')) throw new Error('Local Inter font did not load');
+          const uiFonts = await document.fonts.load('12px "Plus Jakarta Sans"');
+          if (!uiFonts.length) throw new Error('Local Plus Jakarta Sans font did not load');
 
           const sourcePdf = await PDFLib.PDFDocument.create();
           const sourcePage = sourcePdf.addPage([320, 420]);
@@ -460,7 +458,7 @@ function createWindow() {
             throw new Error('Bundled HeOCR Literature model initialized but did not recognize the Hebrew OCR smoke sample.');
           }
           const pdfBase64 = btoa(String.fromCharCode(...sourceBytes));
-          return { ok: true, pdfPages: pdf.numPages, font: document.fonts.check('12px Inter'), ocr: ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
+          return { ok: true, pdfPages: pdf.numPages, font: uiFonts.some(face => face.status === 'loaded'), ocr: ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
         })()`);
         if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
         mainWindow.webContents.send('desktop:open-pdf', {

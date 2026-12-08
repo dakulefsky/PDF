@@ -12,31 +12,31 @@
         const pdfjsLegacyViewerBase = window.desktopAPI
             ? new URL('./node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs', import.meta.url).href
             : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/web/pdf_viewer.mjs`;
-        const [pdfjsLib, pdfjsViewer] = await Promise.all([
-            import(pdfjsBase),
-            (async () => {
-                const candidates = [pdfjsViewerBase, pdfjsLegacyViewerBase];
-                const diagnostics = [];
-                for (const url of candidates) {
-                    try {
-                        const module = await import(url);
-                        if (typeof module.PDFViewer === 'function'
-                            && typeof module.EventBus === 'function'
-                            && typeof module.PDFLinkService === 'function') return module;
-                        diagnostics.push(url + ' exports: ' + Object.keys(module).sort().join(', '));
-                    } catch (error) {
-                        diagnostics.push(url + ' failed: ' + (error?.message || String(error)));
+        const { pdfjsLib, pdfjsViewer } = await (async () => {
+            const library = await import(pdfjsBase);
+            // Both viewer builds read this global during module evaluation.
+            window.pdfjsLib = library;
+            const diagnostics = [];
+            for (const url of [pdfjsViewerBase, pdfjsLegacyViewerBase]) {
+                try {
+                    const viewer = await import(url);
+                    if (typeof viewer.PDFViewer === 'function'
+                        && typeof viewer.EventBus === 'function'
+                        && typeof viewer.PDFLinkService === 'function') {
+                        return { pdfjsLib: library, pdfjsViewer: viewer };
                     }
+                    diagnostics.push(url + ' exports: ' + Object.keys(viewer).sort().join(', '));
+                } catch (error) {
+                    diagnostics.push(url + ' failed: ' + (error?.message || String(error)));
                 }
-                throw new Error('No compatible PDF.js viewer module was found. ' + diagnostics.join(' | '));
-            })()
-        ]).catch(error => {
+            }
+            throw new Error('No compatible PDF.js viewer module was found. ' + diagnostics.join(' | '));
+        })().catch(error => {
             window.__readerInitStage = 'pdfjs-module-load-failed';
             window.__readerInitError = error?.stack || error?.message || String(error);
             console.error('PDF.js startup failed:', error);
             throw error;
         });
-        window.pdfjsLib = pdfjsLib;
         window.pdfjsViewer = pdfjsViewer;
         window.__readerInitStage = 'pdfjs-modules-loaded';
         pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
@@ -567,6 +567,9 @@
 
                 els.welcomeScreen.classList.add('hidden');
                 els.bookViewport.classList.remove('hidden');
+                document.querySelectorAll('#workspaceMenus [data-needs-pdf]').forEach(command => {
+                    command.disabled = false;
+                });
                 els.centerDocControls.classList.remove('hidden');
                 els.centerDocControls.classList.add('flex');
                 els.studyToolsBar.classList.remove('hidden');
@@ -1060,18 +1063,17 @@
 
             state.openTabs.forEach(tab => {
                 const isActive = tab.id === state.seferId;
-                const dafLbl = pageToDafLabel(tab.currentPage || 1);
                 const pill = document.createElement('div');
-                pill.className = `group h-6 px-2.5 rounded-md text-xs flex items-center gap-1.5 cursor-pointer transition shrink-0 ${
-                    isActive
-                        ? 'bg-white text-stone-900 font-semibold shadow-sm border border-stone-200/90'
-                        : 'text-stone-600 hover:bg-stone-200/70 hover:text-stone-900'
-                }`;
+                pill.className = 'document-tab flex items-center gap-1.5 shrink-0';
+                pill.classList.toggle('active', isActive);
                 pill.innerHTML = `
-                    <span class="hebrew-serif truncate max-w-[130px]" dir="auto">${escapeHtml(tab.title)}</span>
-                    <span class="text-[10px] text-amber-800 hebrew-serif font-bold">${dafLbl}</span>
-                    ${state.openTabs.length > 1 ? `<button class="btn-close-tab opacity-60 hover:opacity-100 text-stone-400 hover:text-red-600 ml-0.5"><i class="ph ph-x text-[10px]"></i></button>` : ''}
+                    <button type="button" class="document-tab-title truncate" dir="auto">${escapeHtml(tab.title)}</button>
+                    <button type="button" class="btn-close-tab opacity-60 hover:opacity-100 text-stone-500" aria-label="Close tab"><i class="ph ph-x text-xs" aria-hidden="true"></i></button>
                 `;
+                const title = pill.querySelector('.document-tab-title');
+                title.title = tab.title;
+                if (isActive) title.setAttribute('aria-current', 'true');
+                pill.querySelector('.btn-close-tab').setAttribute('aria-label', 'Close ' + tab.title);
                 pill.addEventListener('click', async (e) => {
                     if (e.target.closest('.btn-close-tab')) {
                         e.stopPropagation();
@@ -1263,6 +1265,7 @@
             tools.forEach(({ btn, name }) => {
                 if (!btn) return;
                 btn.classList.toggle('active', name === tool);
+                btn.setAttribute('aria-pressed', String(name === tool));
             });
 
             els.hlPalettePopover.classList.toggle('hidden', tool !== 'highlight');
@@ -2993,6 +2996,8 @@
         function getCleanStandaloneHtmlSource() {
             const clone = document.documentElement.cloneNode(true);
             clone.querySelectorAll('link[rel="manifest"]').forEach(el => el.remove());
+            clone.querySelectorAll('#workspaceMenus details').forEach(menu => menu.removeAttribute('open'));
+            clone.querySelectorAll('#workspaceMenus [data-needs-pdf]').forEach(command => { command.disabled = true; });
             const toastEl = clone.querySelector('#toastContainer');
             if (toastEl) toastEl.innerHTML = '';
             const printStaging = clone.querySelector('#printStagingArea');
@@ -3190,8 +3195,62 @@
             }
         }
 
+        function initWorkspaceMenus() {
+            const navigation = document.getElementById('workspaceMenus');
+            if (!navigation) return;
+            const menus = [...navigation.querySelectorAll('details')];
+
+            function closeMenus(except = null) {
+                menus.forEach(menu => {
+                    if (menu !== except) menu.open = false;
+                });
+            }
+
+            for (const menu of menus) {
+                const trigger = menu.querySelector('summary');
+                trigger.addEventListener('click', () => closeMenus(menu));
+                trigger.addEventListener('pointerenter', event => {
+                    if (event.pointerType === 'mouse' && menus.some(item => item.open)) {
+                        closeMenus(menu);
+                        menu.open = true;
+                    }
+                });
+            }
+
+            document.addEventListener('click', event => {
+                const command = event.target.closest('button[data-command]');
+                if (command) {
+                    const menu = command.closest('details');
+                    if (menu) menu.querySelector('summary').focus();
+                    closeMenus();
+                    document.getElementById(command.dataset.command)?.click();
+                } else if (!navigation.contains(event.target)) {
+                    closeMenus();
+                }
+            });
+
+            document.addEventListener('focusin', event => {
+                if (!navigation.contains(event.target)) closeMenus();
+            });
+
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape') {
+                    const openMenu = menus.find(menu => menu.open);
+                    if (!openMenu) return;
+                    event.preventDefault();
+                    closeMenus();
+                    openMenu.querySelector('summary').focus();
+                } else if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'o') {
+                    event.preventDefault();
+                    closeMenus();
+                    document.getElementById('pdfFileInput').click();
+                }
+            });
+        }
+
         function initNativeAppIntegration() {
             const isDesktopApp = Boolean(window.desktopAPI);
+            document.querySelector('#workspaceMenus [data-command="btnCheckForUpdates"]')?.toggleAttribute('hidden', !isDesktopApp);
             if (isDesktopApp) {
                 document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
                 const updateButton = document.getElementById('btnCheckForUpdates');
@@ -3541,6 +3600,7 @@
 
             els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.05));
             els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.05));
+            document.getElementById('zoomPercentLabel')?.addEventListener('click', () => setZoom(1));
             els.zoomSlider?.addEventListener('input', (e) => {
                 schedulePinchSettleRender(Number(e.target.value) / 100);
             });
@@ -4166,6 +4226,7 @@
             });
 
             window.addEventListener('keydown', (e) => {
+                if (e.defaultPrevented) return;
                 const tag = (e.target.tagName || '').toLowerCase();
                 if (tag === 'input' || tag === 'textarea') {
                     if (e.key === 'Escape') {
@@ -4272,6 +4333,7 @@
 
             // Signal native readiness only after every reader control and export handler is wired.
             window.__readerInitStage = 'registering-native-open-listener';
+            initWorkspaceMenus();
             initNativeAppIntegration();
             window.__readerInitStage = 'reader-ready';
         };

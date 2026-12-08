@@ -90,8 +90,9 @@ async function main() {
   // PDF.js continuous viewer, text selection and page overlays.
   assert.match(appSource, /pdfjs-dist\/web\/pdf_viewer\.mjs/);
   assert.match(appSource, /pdfjs-dist\/legacy\/web\/pdf_viewer\.mjs/);
-  assert.match(appSource, /typeof module\.PDFViewer === 'function'/);
-  assert.match(appSource, /typeof module\.PDFLinkService === 'function'/);
+  assert.match(appSource, /typeof viewer\.PDFViewer === 'function'/);
+  assert.match(appSource, /window\.pdfjsLib = library;[\s\S]*const viewer = await import\(url\)/, 'the reader must initialize PDF.js before evaluating the viewer');
+  assert.match(appSource, /typeof viewer\.PDFLinkService === 'function'/);
   assert.match(appSource, /No compatible PDF\.js viewer module was found/);
   assert.match(appSource, /pdfjs-dist\/web\/pdf_viewer\.css/);
   assert.match(appSource, /pdfjs-dist@6\.5\.438\/web\/pdf_viewer\.css/);
@@ -191,9 +192,10 @@ async function main() {
   assert.match(html, /data-engine="heb_best"[^>]*>דפוס רגיל \(סגנון שנות ה־70\)/);
   assert.match(html, /data-engine="heocr_phist"[^>]*>HeOCR — דפוס היסטורי/);
   assert.match(html, /<details class="ocr-advanced-models">/);
+  assert.match(html, /<footer id="bottomHud"/);
   assert.match(html, /id="pageScrubberLabel"/);
   assert.match(html, /#continuousScrollContainer::-webkit-scrollbar \{ width: 12px; \}/);
-  assert.ok(html.indexOf('id="studyToolsBar"') > html.indexOf('<main id="readingStage"'), 'study toolbar must live inside the reading workspace');
+  assert.ok(html.indexOf('id="studyToolsBar"') < html.indexOf('<main id="readingStage"'), 'desktop study tools must stay outside the reading surface');
   assert.ok(html.indexOf('id="studyToolsBar"') < html.indexOf('id="bookViewport"'), 'study toolbar must sit above the book viewport');
   assert.match(appSource, /pdfDoc\.getMetadata\(\)/);
   assert.match(appSource, /const sampleCount = Math\.min\(5, totalPages\)/);
