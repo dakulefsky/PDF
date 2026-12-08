@@ -90,7 +90,8 @@ async function main() {
   // PDF.js continuous viewer, text selection and page overlays.
   assert.match(appSource, /pdfjs-dist\/web\/pdf_viewer\.mjs/);
   assert.match(appSource, /pdfjs-dist\/legacy\/web\/pdf_viewer\.mjs/);
-  assert.match(appSource, /typeof module\.PDFViewer === 'function'/);
+  assert.match(appSource, /typeof viewer\.PDFViewer === 'function'/);
+  assert.match(appSource, /window\.pdfjsLib = library;[\s\S]*const viewer = await import\(url\)/, 'the reader must initialize PDF.js before evaluating the viewer');
   assert.match(appSource, /typeof module\.PDFLinkService === 'function'/);
   assert.match(appSource, /No compatible PDF\.js viewer module was found/);
   assert.match(appSource, /pdfjs-dist\/web\/pdf_viewer\.css/);
