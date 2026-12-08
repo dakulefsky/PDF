@@ -1,6 +1,6 @@
 {
   "name": "otzar-seforim-desktop",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "private": true,
   "description": "Otzar Seforim — fully offline Windows PDF study reader",
   "main": "desktop/main.cjs",
@@ -41,6 +41,7 @@
       "icons/**/*",
       "desktop/**/*",
       "package.json",
+      "THIRD-PARTY-NOTICES.md",
       "!desktop/app-update.yml"
     ],
     "win": {
@@ -92,6 +93,7 @@
     "@fontsource/heebo": "5.2.6",
     "@fontsource/inter": "5.2.6",
     "@fontsource/newsreader": "5.2.6",
+    "@fontsource/plus-jakarta-sans": "5.3.1",
     "@phosphor-icons/web": "2.1.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",

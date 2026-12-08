@@ -21,7 +21,8 @@ const requiredFiles = [
   'node_modules/@phosphor-icons/web/src/regular/style.css',
   'node_modules/@fontsource/frank-ruhl-libre/400.css',
   'node_modules/@fontsource/heebo/400.css',
-  'node_modules/@fontsource/inter/400.css',
+  'node_modules/@fontsource/plus-jakarta-sans/latin-400.css',
+  'node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2',
   'node_modules/@fontsource/newsreader/400.css'
 ];
 

@@ -1,5 +1,5 @@
 module.exports = {
-  content: ['./index.html'],
+  content: ['./index.html', './desktop/index.html', './reader-app.mjs'],
   theme: { extend: {} },
   plugins: [],
   safelist: [
