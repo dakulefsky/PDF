@@ -76,7 +76,7 @@ async function main() {
       })
     ]);
     assert.deepEqual(result, { status: 'available', version });
-    console.log('The previously installed Windows reader detected v' + version + ' through its GitHub updater.');
+    console.log('The previous Windows reader detected v' + version + ' through its GitHub updater.');
   } finally {
     app.kill();
   }

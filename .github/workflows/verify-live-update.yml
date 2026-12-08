@@ -1,0 +1,55 @@
+name: Verify live Windows updater
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-live-update.yml'
+      - 'scripts/verify-installed-update.cjs'
+  workflow_run:
+    workflows: [Build Windows desktop app]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the published release from the previous Windows app
+        run: |
+          $version = node -p "require('./package.json').version"
+          $release = Invoke-RestMethod 'https://api.github.com/repos/dakulefsky/PDF/releases/latest'
+          if ($release.tag_name -ne "v$version") {
+            throw "The public GitHub updater feed does not show v$version as latest"
+          }
+
+          $installer = Join-Path $env:RUNNER_TEMP 'Otzar-Seforim-Setup-1.3.2.exe'
+          curl.exe --fail --silent --show-error --location --retry 3 'https://github.com/dakulefsky/PDF/releases/download/v1.3.2/Otzar-Seforim-Setup-1.3.2.exe' --output $installer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expectedHash = 'sVM1A3f+KhEQrrjmJ0fQHIbyAICxRHqpMiPOA+5dI3iaOdHVOi6B+fkiuW1YNpkI1va6wgRyr33kieuCGXnypg=='
+          $hash = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $installer -Algorithm SHA512).Hash))
+          if ($hash -ne $expectedHash) { throw 'The previous installer failed its published SHA-512 check' }
+
+          $process = Start-Process -FilePath $installer -ArgumentList '/S /currentuser' -Wait -PassThru
+          $executable = Join-Path $env:LOCALAPPDATA 'Programs\Otzar Seforim\Otzar Seforim.exe'
+          if ($process.ExitCode -ne 0 -or !(Test-Path $executable)) {
+            Write-Warning "The previous installer did not complete on the runner (exit $($process.ExitCode)); checking its original packaged executable."
+            $packageDir = Join-Path $env:RUNNER_TEMP 'otzar-previous-package'
+            $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+            & $sevenZip x -y "-o$packageDir" $installer '$PLUGINSDIR\app-64.7z'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $sevenZip x -y "-o$packageDir" (Join-Path $packageDir '$PLUGINSDIR\app-64.7z')
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $executable = Join-Path $packageDir 'Otzar Seforim.exe'
+          }
+          node scripts/verify-installed-update.cjs $executable

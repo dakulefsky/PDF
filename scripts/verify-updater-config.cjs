@@ -8,6 +8,7 @@ async function main() {
   const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   const main = await fs.readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
+  const updaterWorkflow = await fs.readFile(path.join(root, '.github/workflows/verify-live-update.yml'), 'utf8');
   const updaterMetadata = await fs.readFile(path.join(root, 'desktop', 'app-update.yml'), 'utf8');
 
   assert.ok(pkg.dependencies && pkg.dependencies['electron-updater'], 'electron-updater must be a production dependency');
@@ -33,7 +34,7 @@ async function main() {
   assert.match(main, /update-downloaded/);
   assert.match(workflow, /publish_release/);
   assert.match(workflow, /gh release create/);
-  assert.match(workflow, /verify-installed-update\.cjs/);
+  assert.match(updaterWorkflow, /verify-installed-update\.cjs/);
   assert.match(workflow, /GH_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
   assert.match(workflow, /node scripts\/verify-release-assets\.cjs/, 'release and test builds must verify updater metadata');
   assert.match(workflow, /dist\/latest\.yml/, 'the downloadable build artifact must include latest.yml');
