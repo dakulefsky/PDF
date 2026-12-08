@@ -12,31 +12,31 @@
         const pdfjsLegacyViewerBase = window.desktopAPI
             ? new URL('./node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs', import.meta.url).href
             : `https://unpkg.com/pdfjs-dist@${pdfjsVersion}/legacy/web/pdf_viewer.mjs`;
-        const [pdfjsLib, pdfjsViewer] = await Promise.all([
-            import(pdfjsBase),
-            (async () => {
-                const candidates = [pdfjsViewerBase, pdfjsLegacyViewerBase];
-                const diagnostics = [];
-                for (const url of candidates) {
-                    try {
-                        const module = await import(url);
-                        if (typeof module.PDFViewer === 'function'
-                            && typeof module.EventBus === 'function'
-                            && typeof module.PDFLinkService === 'function') return module;
-                        diagnostics.push(url + ' exports: ' + Object.keys(module).sort().join(', '));
-                    } catch (error) {
-                        diagnostics.push(url + ' failed: ' + (error?.message || String(error)));
+        const { pdfjsLib, pdfjsViewer } = await (async () => {
+            const library = await import(pdfjsBase);
+            // Both viewer builds read this global during module evaluation.
+            window.pdfjsLib = library;
+            const diagnostics = [];
+            for (const url of [pdfjsViewerBase, pdfjsLegacyViewerBase]) {
+                try {
+                    const viewer = await import(url);
+                    if (typeof viewer.PDFViewer === 'function'
+                        && typeof viewer.EventBus === 'function'
+                        && typeof viewer.PDFLinkService === 'function') {
+                        return { pdfjsLib: library, pdfjsViewer: viewer };
                     }
+                    diagnostics.push(url + ' exports: ' + Object.keys(viewer).sort().join(', '));
+                } catch (error) {
+                    diagnostics.push(url + ' failed: ' + (error?.message || String(error)));
                 }
-                throw new Error('No compatible PDF.js viewer module was found. ' + diagnostics.join(' | '));
-            })()
-        ]).catch(error => {
+            }
+            throw new Error('No compatible PDF.js viewer module was found. ' + diagnostics.join(' | '));
+        })().catch(error => {
             window.__readerInitStage = 'pdfjs-module-load-failed';
             window.__readerInitError = error?.stack || error?.message || String(error);
             console.error('PDF.js startup failed:', error);
             throw error;
         });
-        window.pdfjsLib = pdfjsLib;
         window.pdfjsViewer = pdfjsViewer;
         window.__readerInitStage = 'pdfjs-modules-loaded';
         pdfjsLib.GlobalWorkerOptions.workerSrc = window.desktopAPI
