@@ -113,6 +113,24 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Install and launch the Windows installer
+        run: |
+          $version = node -p "require('./package.json').version"
+          $installer = Resolve-Path "dist/Otzar-Seforim-Setup-$version.exe"
+          $process = Start-Process -FilePath $installer -ArgumentList '/S /currentuser' -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "Windows installer failed with exit code $($process.ExitCode)"
+          }
+          $installedApp = Join-Path $env:LOCALAPPDATA 'Programs\Otzar Seforim\Otzar Seforim.exe'
+          if (!(Test-Path $installedApp -PathType Leaf)) {
+            throw "The installer did not create $installedApp"
+          }
+          $process = Start-Process -FilePath $installedApp -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "The installed Windows app failed its offline smoke test with exit code $($process.ExitCode)"
+          }
+        timeout-minutes: 5
+
       - name: Publish the verified installer and updater assets
         if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-v1.3.3]')) }}
         env:
@@ -124,5 +142,11 @@ jobs:
             throw "Release tag must match package.json ($tag)"
           }
           $installer = "dist/Otzar-Seforim-Setup-$version.exe"
+          foreach ($file in @($installer, 'dist/win-unpacked/Otzar Seforim.exe')) {
+            $signature = Get-AuthenticodeSignature -FilePath $file
+            if ($signature.Status -ne 'Valid') {
+              throw "Release requires a trusted Authenticode signature for $file ($($signature.Status))"
+            }
+          }
           gh release create $tag $installer "$installer.blockmap" dist/latest.yml --target $env:GITHUB_SHA --title "Otzar Seforim $tag" --generate-notes
         timeout-minutes: 10
