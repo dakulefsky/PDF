@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1c1917">
+    <meta name="theme-color" content="#f2f3f5">
     <meta name="app-build-id" content="__APP_BUILD_ID__">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/otzar-icon.svg" type="image/svg+xml">
@@ -31,13 +31,13 @@
 
     <style>
         :root {
-            --bg-desk: #f6f5f2;
+            --bg-desk: #f2f3f5;
             --bg-panel: #ffffff;
-            --ink-primary: #1c1917;
-            --ink-secondary: #57534e;
-            --ink-muted: #a8a29e;
-            --accent-warm: #b45309;
-            --border-subtle: #e7e5e0;
+            --ink-primary: #181a1f;
+            --ink-secondary: #5b6270;
+            --ink-muted: #8a92a1;
+            --accent-warm: #1f4b7a;
+            --border-subtle: #e2e5ea;
         }
 
         * {
@@ -475,6 +475,89 @@
             .ocr-preview-frame { height: 34vh; min-height: 190px; }
             .ocr-review-textarea { height: 34vh; min-height: 190px; }
         }
+
+        /* Ktav suite design system — shared application chrome */
+        :root {
+            --bg-desk: #f2f3f5;
+            --bg-panel: #ffffff;
+            --ink-primary: #181a1f;
+            --ink-secondary: #5b6270;
+            --ink-muted: #8a92a1;
+            --accent-warm: #1f4b7a;
+            --border-subtle: #e2e5ea;
+            --suite-accent: #1f4b7a;
+            --suite-accent-hover: #173a60;
+            --suite-accent-soft: #eaf0f6;
+            --suite-desk: #f2f3f5;
+            --suite-line: #e2e5ea;
+        }
+        body {
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--suite-desk);
+            color: var(--ink-primary);
+        }
+        /* Cool, quiet workspace surfaces; the actual scanned page remains warm white. */
+        .reading-desk {
+            background-color: #eef0f3;
+            background-image: radial-gradient(circle at 50% 35%, #f7f8fa 0%, #e9edf2 100%);
+        }
+        header {
+            background: rgba(255,255,255,.97) !important;
+            border-color: var(--suite-line) !important;
+            box-shadow: 0 1px 2px rgba(15,23,42,.035);
+        }
+        #openSeforimTabsBar {
+            background: #f7f8fa !important;
+            border-color: var(--suite-line) !important;
+        }
+        #leftSidebar, #rightSidebar {
+            background: #fff !important;
+            border-color: var(--suite-line) !important;
+        }
+        #studyToolsBar, #bottomHud {
+            border-color: var(--suite-line) !important;
+            box-shadow: 0 2px 8px rgba(15,23,42,.055);
+        }
+        /* Re-map the legacy stone utility palette to Ktav's slate workspace palette. */
+        [class*="bg-stone-50"], [class*="bg-stone-100"] { background-color: #f7f8fa !important; }
+        [class*="bg-stone-200"] { background-color: #e9edf2 !important; }
+        [class*="text-stone-900"], [class*="text-stone-800"] { color: #181a1f !important; }
+        [class*="text-stone-700"], [class*="text-stone-600"] { color: #4b5565 !important; }
+        [class*="text-stone-500"], [class*="text-stone-400"] { color: #788292 !important; }
+        [class*="border-stone-100"], [class*="border-stone-200"], [class*="border-stone-300"] { border-color: #e2e5ea !important; }
+        [class*="bg-stone-900"] { background-color: #1f4b7a !important; }
+        [class*="hover:bg-stone-900"]:hover, [class*="hover:bg-stone-800"]:hover { background-color: #173a60 !important; }
+        [class*="hover:bg-stone-100"]:hover, [class*="hover:bg-stone-50"]:hover { background-color: #eaf0f6 !important; }
+        [class*="hover:text-stone-900"]:hover, [class*="hover:text-stone-800"]:hover { color: #1f4b7a !important; }
+        /* Amber was the old action color. In the suite it becomes Ktav blue. */
+        [class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-amber-200"] { background-color: #eaf0f6 !important; }
+        [class*="bg-amber-400"], [class*="bg-amber-500"], [class*="bg-amber-600"], [class*="bg-amber-700"] { background-color: #1f4b7a !important; }
+        [class*="text-amber-950"], [class*="text-amber-900"], [class*="text-amber-800"], [class*="text-amber-700"] { color: #1f4b7a !important; }
+        [class*="border-amber-100"], [class*="border-amber-200"], [class*="border-amber-300"] { border-color: #cbd8e6 !important; }
+        [class*="hover:bg-amber-"]:hover { background-color: #dce7f1 !important; }
+        [class*="hover:text-amber-"]:hover { color: #173a60 !important; }
+        /* Primary actions now use the same restrained blue as Ktav. */
+        #btnApplyAppUpdate, #pdfFileInput + label, #welcomeScreen label[for="pdfFileInput"] {
+            background-color: #1f4b7a !important;
+        }
+        #btnApplyAppUpdate:hover, #welcomeScreen label[for="pdfFileInput"]:hover {
+            background-color: #173a60 !important;
+        }
+        button, input, select, textarea {
+            font-family: inherit;
+        }
+        button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+            outline: 2px solid #1f4b7a;
+            outline-offset: 2px;
+        }
+        #pageScrubber { accent-color: #1f4b7a !important; }
+        #readingProgressBar, #indexProgressBar { background-color: #1f4b7a !important; }
+        .sidebar-drawer { border-color: #e2e5ea !important; }
+        .page-sheet {
+            /* Preserve the paper-like sefer canvas; only application chrome is themed. */
+            background-color: #fffdf9;
+        }
+
     </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
