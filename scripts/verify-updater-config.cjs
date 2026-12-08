@@ -32,7 +32,8 @@ async function main() {
   assert.match(main, /autoUpdater\.quitAndInstall/);
   assert.match(main, /update-downloaded/);
   assert.match(workflow, /publish_release/);
-  assert.match(workflow, /--publish always/);
+  assert.match(workflow, /gh release create/);
+  assert.match(workflow, /verify-installed-update\.cjs/);
   assert.match(workflow, /GH_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}/);
   assert.match(workflow, /node scripts\/verify-release-assets\.cjs/, 'release and test builds must verify updater metadata');
   assert.match(workflow, /dist\/latest\.yml/, 'the downloadable build artifact must include latest.yml');

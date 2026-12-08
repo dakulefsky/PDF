@@ -436,7 +436,7 @@ function createWindow() {
             });
             await worker.terminate();
           }
-          const uiFonts = await document.fonts.load('96px "Frank Ruhl Libre"');
+          await document.fonts.load('96px "Frank Ruhl Libre"');
           const ocrCanvas = document.createElement('canvas');
           ocrCanvas.width = 1000;
           ocrCanvas.height = 260;
