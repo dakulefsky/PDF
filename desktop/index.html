@@ -1426,7 +1426,7 @@
             </div>
 
             <!-- Keep everyday choices visible; specialist OCR engines stay tucked away. -->
-            <div class="px-5 py-2.5 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
+            <div class="px-4 py-2 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
                 <div class="seg-pill-group ocr-engine-group">
                     <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">אוטומטי</button>
                     <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">דפוס רגיל (סגנון שנות ה־70)</button>
@@ -1455,7 +1455,7 @@
                 </div>
             </div>
 
-            <div class="p-5 space-y-3 ocr-review-body">
+            <div class="p-4 space-y-3 ocr-review-body">
                 <!-- Progress Bar -->
                 <div id="ocrProgressWrap" class="w-full bg-stone-100 h-1 rounded-full overflow-hidden">
                     <div id="ocrProgressBar" class="bg-amber-600 h-full transition-all duration-200" style="width: 15%"></div>
@@ -1474,15 +1474,15 @@
                     </section>
                 </div>
 
-                <div class="flex items-center justify-between gap-2 pt-1">
-                    <button id="btnOcrToHaarah" class="px-3.5 py-2 rounded-xl border border-stone-200 hover:bg-stone-50 text-xs font-medium text-stone-700 transition cursor-pointer">
-                        + הוסף להערות (Add to Notes)
-                    </button>
-                    <button id="btnOcrCopy" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph ph-copy"></i>
-                        <span>העתק (Copy)</span>
-                    </button>
-                </div>
+            </div>
+            <div class="flex shrink-0 items-center justify-between gap-2 border-t border-stone-200 px-4 py-2">
+                <button id="btnOcrToHaarah" class="px-3.5 py-2 rounded-xl border border-stone-200 hover:bg-stone-50 text-xs font-medium text-stone-700 transition cursor-pointer">
+                    + הוסף להערות (Add to Notes)
+                </button>
+                <button id="btnOcrCopy" class="px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="ph ph-copy"></i>
+                    <span>העתק (Copy)</span>
+                </button>
             </div>
         </div>
     </div>
