@@ -692,6 +692,41 @@
             header .text-xs.hidden, header .hidden.sm\\:inline { display: none !important; }
             #studyToolsBar { max-width: calc(100% - 12px) !important; }
         }
+
+        /* Integrate the reader's command strip and page controls into the
+           workspace frame, mirroring Ktav's top ribbon and bottom status bar. */
+        #studyToolsBar {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            border-top: 0 !important;
+            min-height: 42px;
+            justify-content: center !important;
+        }
+        #bottomHud {
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100% !important;
+            min-height: 30px;
+            transform: none !important;
+            justify-content: center !important;
+            border-radius: 0 !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            border-bottom: 0 !important;
+            padding: 3px 12px !important;
+            background: rgba(255,255,255,.98) !important;
+        }
+        #readingStage { isolation: isolate; }
+        #studyToolsBar, #bottomHud { z-index: 35 !important; }
+        @media (max-width: 760px) {
+            #studyToolsBar { justify-content: flex-start !important; overflow-x: auto; flex-wrap: nowrap !important; }
+            #bottomHud { overflow-x: auto; justify-content: flex-start !important; }
+        }
 </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
