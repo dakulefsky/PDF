@@ -77,6 +77,7 @@
             pdfDoc: null,
             rawPdfBytes: null,
             seferId: null,
+            contentId: null,
             seferTitle: '',
             chapterIndex: null,
             chapterIndexPromise: null,
@@ -256,6 +257,32 @@
             });
         }
 
+        async function resolveSeferIdentity(bytes, title, existingId) {
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+            const contentId = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
+            if (existingId) return { id: existingId, contentId };
+
+            const legacyId = `sefer_${title.replace(/\s+/g, '_')}_${bytes.byteLength}`;
+            const legacyMetadata = await loadSeferMetadata(legacyId);
+            if (legacyMetadata?.contentId === contentId) return { id: legacyId, contentId };
+
+            try {
+                const db = await openDatabase();
+                const recent = await new Promise((resolve, reject) => {
+                    const request = db.transaction(STORE_RECENTS).objectStore(STORE_RECENTS).get(legacyId);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+                const previousBytes = recent?.pdfBytes;
+                if (previousBytes?.length === bytes.length && bytes.every((value, index) => value === previousBytes[index])) {
+                    return { id: legacyId, contentId };
+                }
+            } catch (error) {
+                console.warn('Could not look up legacy document identity:', error);
+            }
+            return { id: legacyId + '_' + contentId, contentId };
+        }
+
         async function upsertRecentSefer(id, title, totalPages, pdfBytes) {
             try {
                 const db = await openDatabase();
@@ -308,6 +335,7 @@
             try {
                 const metadata = structuredClone({
                     seferId: state.seferId,
+                    contentId: state.contentId,
                     currentPage: state.currentPage,
                     spreadMode: state.spreadMode,
                     readingMode: state.readingMode,
@@ -507,7 +535,7 @@
             try {
                 const safeCopy = new Uint8Array(uint8Array.byteLength);
                 safeCopy.set(uint8Array);
-                const id = customId || `sefer_${title.replace(/\s+/g, '_')}_${safeCopy.byteLength}`;
+                const { id, contentId } = await resolveSeferIdentity(safeCopy, title, customId);
                 const loadingTask = pdfjsLib.getDocument({ data: safeCopy.slice(), ...pdfResourceOptions, isEvalSupported: false });
                 let pdfDoc;
                 try {
@@ -525,6 +553,7 @@
                 const savedMeta = await loadSeferMetadata(id);
                 state.rawPdfBytes = safeCopy;
                 state.seferId = id;
+                state.contentId = contentId;
                 state.seferTitle = title.replace(/\.pdf$/i, '');
                 if (options.forcePageMode) state.readingMode = 'pages';
                 state.pdfDoc = pdfDoc;
@@ -624,10 +653,10 @@
                 updateReadingModeUI();
                 applyTrimMarginsUI();
                 applyPaperTone(state.paperTone);
-                await renderSpread();
                 renderBookmarksList();
-                renderPdfOutline();
                 renderHaarosList();
+                await renderSpread();
+                renderPdfOutline();
 
                 await upsertRecentSefer(id, state.seferTitle, state.totalPages, state.rawPdfBytes);
             } catch (err) {
@@ -1430,10 +1459,10 @@
 
         async function persistAnnotationEdit(pages, successMessage) {
             const saved = saveSeferMetadata();
+            renderHaarosList();
             if (state.readingMode === 'scroll') {
                 for (const page of pages) renderContinuousPageLayers(page);
-                renderHaarosList();
-            } else {
+            } else if (pages.length) {
                 void renderSpread();
             }
             if (!await saved) {
@@ -3470,7 +3499,7 @@
                 for (let i = 1; i < files.length; i++) {
                     const f = files[i];
                     const b = new Uint8Array(await f.arrayBuffer());
-                    const id = `sefer_${f.name.replace(/\s+/g, '_')}_${b.byteLength}`;
+                    const { id } = await resolveSeferIdentity(b, f.name);
                     await upsertRecentSefer(id, f.name.replace(/\.pdf$/i, ''), 0, b);
                 }
             });

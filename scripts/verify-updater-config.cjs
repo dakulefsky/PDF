@@ -12,7 +12,7 @@ async function main() {
   const updaterMetadata = await fs.readFile(path.join(root, 'desktop', 'app-update.yml'), 'utf8');
 
   assert.ok(pkg.dependencies && pkg.dependencies['electron-updater'], 'electron-updater must be a production dependency');
-  assert.equal(pkg.version, '1.3.3', 'the redesign must ship newer than the published 1.3.2 build');
+  assert.equal(pkg.version, '1.3.4', 'the test build must be newer than the published 1.3.3 build');
   assert.equal(pkg.build?.publish?.[0]?.provider, 'github', 'electron-builder must publish to GitHub Releases');
   assert.equal(pkg.build?.publish?.[0]?.owner, 'dakulefsky');
   assert.equal(pkg.build?.publish?.[0]?.repo, 'PDF');
