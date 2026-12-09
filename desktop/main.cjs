@@ -396,6 +396,25 @@ function createWindow() {
           if (!window.Tesseract) failures.push('Tesseract.js');
           if (failures.length) throw new Error('Missing runtime globals: ' + failures.join(', '));
 
+          const ocrModal = document.getElementById('ocrModal');
+          const ocrOptions = ocrModal?.querySelector('.ocr-advanced-models');
+          const dictaCredit = ocrOptions?.querySelector('#dictaRashiOcrCredit');
+          if (dictaCredit?.textContent.trim() !== 'זיהוי כתב רש״י מבוסס על המודל DictaRashi של דיקטה.') {
+            throw new Error('Missing or incorrect DictaRashi credit in the OCR picker.');
+          }
+          const modalWasHidden = ocrModal.classList.contains('hidden');
+          const optionsWereOpen = ocrOptions.open;
+          try {
+            ocrModal.classList.remove('hidden');
+            ocrOptions.open = true;
+            if (!dictaCredit.checkVisibility() || !dictaCredit.getBoundingClientRect().height) {
+              throw new Error('DictaRashi credit is not visible when OCR options are open.');
+            }
+          } finally {
+            ocrOptions.open = optionsWereOpen;
+            ocrModal.classList.toggle('hidden', modalWasHidden);
+          }
+
           const uiFonts = await document.fonts.load('12px "Plus Jakarta Sans"');
           if (!uiFonts.length) throw new Error('Local Plus Jakarta Sans font did not load');
 
