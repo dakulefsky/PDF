@@ -2156,6 +2156,47 @@
             return '';
         }
 
+        function enhanceOcrScan(gray, data, width, height) {
+            const histogram = new Uint32Array(256);
+            for (const pixel of gray) histogram[pixel]++;
+            const clipCount = Math.floor(gray.length * 0.01);
+            let low = 0;
+            let high = 255;
+            let clipped = 0;
+            while (low < high && clipped + histogram[low] <= clipCount) clipped += histogram[low++];
+            clipped = 0;
+            while (high > low && clipped + histogram[high] <= clipCount) clipped += histogram[high--];
+            if (high - low < 24) return;
+
+            const contrast = new Uint8ClampedArray(256);
+            for (let value = 0; value < contrast.length; value++) {
+                contrast[value] = (value - low) * 255 / (high - low);
+            }
+            for (let p = 0; p < gray.length; p++) gray[p] = contrast[gray[p]];
+
+            // A small separable blur provides a reference for unsharp masking.
+            const blurredRows = new Uint8Array(gray.length);
+            for (let y = 0; y < height; y++) {
+                const row = y * width;
+                for (let x = 0; x < width; x++) {
+                    blurredRows[row + x] = (gray[row + Math.max(0, x - 2)]
+                        + 2 * gray[row + x] + gray[row + Math.min(width - 1, x + 2)]) / 4;
+                }
+            }
+            for (let y = 0; y < height; y++) {
+                const above = Math.max(0, y - 2) * width;
+                const row = y * width;
+                const below = Math.min(height - 1, y + 2) * width;
+                for (let x = 0; x < width; x++) {
+                    const p = row + x;
+                    const blur = (blurredRows[above + x] + 2 * blurredRows[p] + blurredRows[below + x]) / 4;
+                    const detail = gray[p] - blur;
+                    const value = Math.abs(detail) >= 3 ? gray[p] + detail * 1.05 : gray[p];
+                    data[p * 4] = data[p * 4 + 1] = data[p * 4 + 2] = value;
+                }
+            }
+        }
+
         function preprocessSeforimCanvas(hiDpiCanvas, filterMode = 'adaptive') {
             const w = hiDpiCanvas.width;
             const h = hiDpiCanvas.height;
@@ -2173,7 +2214,9 @@
                 gray[p] = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
             }
 
-            if (filterMode === 'soft') {
+            if (filterMode === 'enhance') {
+                enhanceOcrScan(gray, data, w, h);
+            } else if (filterMode === 'soft') {
                 for (let p = 0; p < gray.length; p++) {
                     const lum = gray[p];
                     let v;
@@ -2396,6 +2439,9 @@
             const statusSub = document.getElementById('ocrStatusSub');
             const previewBox = document.getElementById('ocrCropPreviewBox');
             const previewImg = document.getElementById('ocrCropPreviewImg');
+            const enhancement = document.getElementById('ocrEnhanceScan');
+            const enhanceScan = Boolean(enhancement?.checked);
+            if (enhancement) enhancement.disabled = true;
 
             ocrModal.classList.remove('hidden');
             progressWrap.classList.remove('hidden');
@@ -2495,9 +2541,11 @@
                     };
                 };
 
-                const primaryInput = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(primaryModel)
-                    ? hiDpiRawCanvas
-                    : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
+                const rawPreferred = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(primaryModel);
+                const primaryInput = enhanceScan
+                    ? preprocessSeforimCanvas(hiDpiRawCanvas, 'enhance')
+                    : rawPreferred ? hiDpiRawCanvas
+                        : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
                 if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
                 let best = await runPageModel(primaryModel, primaryInput);
 
@@ -2518,6 +2566,8 @@
                 ocrTextarea.value = window.desktopAPI ? 'שגיאה בטעינת מנוע OCR הכלול באפליקציה. נסה לבחור מנוע OCR אחר.' : 'שגיאה בטעינת מנוע ה-OCR. בדוק את החיבור או טען קובץ .traineddata מקומי.';
                 progressWrap.classList.add('hidden');
                 return '';
+            } finally {
+                if (enhancement) enhancement.disabled = false;
             }
         }
 
@@ -3740,6 +3790,10 @@
                         await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
                     }
                 });
+            });
+
+            document.getElementById('ocrEnhanceScan')?.addEventListener('change', () => {
+                document.getElementById('btnRerunOcr').click();
             });
 
             document.getElementById('btnRerunOcr').addEventListener('click', async () => {
