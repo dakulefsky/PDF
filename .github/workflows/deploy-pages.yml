@@ -90,4 +90,5 @@ jobs:
           name: Otzar Seforim build ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
+          make_latest: false
           files: OtzarSeforim_Windows.zip

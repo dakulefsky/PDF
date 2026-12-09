@@ -77,6 +77,7 @@
             pdfDoc: null,
             rawPdfBytes: null,
             seferId: null,
+            contentId: null,
             seferTitle: '',
             chapterIndex: null,
             chapterIndexPromise: null,
@@ -256,6 +257,32 @@
             });
         }
 
+        async function resolveSeferIdentity(bytes, title, existingId) {
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+            const contentId = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
+            if (existingId) return { id: existingId, contentId };
+
+            const legacyId = `sefer_${title.replace(/\s+/g, '_')}_${bytes.byteLength}`;
+            const legacyMetadata = await loadSeferMetadata(legacyId);
+            if (legacyMetadata?.contentId === contentId) return { id: legacyId, contentId };
+
+            try {
+                const db = await openDatabase();
+                const recent = await new Promise((resolve, reject) => {
+                    const request = db.transaction(STORE_RECENTS).objectStore(STORE_RECENTS).get(legacyId);
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+                const previousBytes = recent?.pdfBytes;
+                if (previousBytes?.length === bytes.length && bytes.every((value, index) => value === previousBytes[index])) {
+                    return { id: legacyId, contentId };
+                }
+            } catch (error) {
+                console.warn('Could not look up legacy document identity:', error);
+            }
+            return { id: legacyId + '_' + contentId, contentId };
+        }
+
         async function upsertRecentSefer(id, title, totalPages, pdfBytes) {
             try {
                 const db = await openDatabase();
@@ -304,12 +331,11 @@
         }
 
         async function saveSeferMetadata() {
-            if (!state.seferId) return;
+            if (!state.seferId) return false;
             try {
-                const db = await openDatabase();
-                const tx = db.transaction(STORE_META, 'readwrite');
-                tx.objectStore(STORE_META).put({
+                const metadata = structuredClone({
                     seferId: state.seferId,
+                    contentId: state.contentId,
                     currentPage: state.currentPage,
                     spreadMode: state.spreadMode,
                     readingMode: state.readingMode,
@@ -320,11 +346,18 @@
                     highlights: state.highlights,
                     dafStartOffset: state.dafStartOffset,
                     trimMargins: state.trimMargins,
-                                        chapterIndex: state.chapterIndex,
+                    chapterIndex: state.chapterIndex,
                     ocrModelOverride: state.ocrModelOverride
                 });
+                const db = await openDatabase();
+                const tx = db.transaction(STORE_META, 'readwrite');
+                tx.objectStore(STORE_META).put(metadata);
                 await waitForIndexedDbTransaction(tx);
-            } catch (e) {}
+                return true;
+            } catch (error) {
+                console.error('Could not save study data:', error);
+                return false;
+            }
         }
 
         async function loadSeferMetadata(seferId) {
@@ -491,25 +524,44 @@
         // =========================================================================
         // 4. PDF LOADING & RENDERING ENGINE
         // =========================================================================
-        async function loadPdfFromBytes(uint8Array, title, customId = null, options = {}) {
+        let pendingPdfLoad = Promise.resolve();
+
+        function loadPdfFromBytes(uint8Array, title, customId = null, options = {}) {
+            pendingPdfLoad = pendingPdfLoad.then(() => openPdfFromBytes(uint8Array, title, customId, options));
+            return pendingPdfLoad;
+        }
+
+        async function openPdfFromBytes(uint8Array, title, customId, options) {
             try {
                 const safeCopy = new Uint8Array(uint8Array.byteLength);
                 safeCopy.set(uint8Array);
-                state.rawPdfBytes = safeCopy;
+                const { id, contentId } = await resolveSeferIdentity(safeCopy, title, customId);
+                const loadingTask = pdfjsLib.getDocument({ data: safeCopy.slice(), ...pdfResourceOptions, isEvalSupported: false });
+                let pdfDoc;
+                try {
+                    pdfDoc = await loadingTask.promise;
+                } catch (error) {
+                    await loadingTask.destroy().catch(() => {});
+                    throw error;
+                }
 
-                const id = customId || `sefer_${title.replace(/\s+/g, '_')}_${safeCopy.byteLength}`;
+                if (continuousPageSaveTimer) {
+                    clearTimeout(continuousPageSaveTimer);
+                    continuousPageSaveTimer = null;
+                    await saveSeferMetadata();
+                }
+                const savedMeta = await loadSeferMetadata(id);
+                state.rawPdfBytes = safeCopy;
                 state.seferId = id;
+                state.contentId = contentId;
                 state.seferTitle = title.replace(/\.pdf$/i, '');
                 if (options.forcePageMode) state.readingMode = 'pages';
-
-                const workerCopy = safeCopy.slice(0);
-                const loadingTask = pdfjsLib.getDocument({ data: workerCopy, ...pdfResourceOptions, isEvalSupported: false });
-                state.pdfDoc = await loadingTask.promise;
-                state.totalPages = state.pdfDoc.numPages;
+                state.pdfDoc = pdfDoc;
+                state.totalPages = pdfDoc.numPages;
                 state.pdfOcrProfile = null;
-                state.pdfOcrProfilePromise = detectPdfTypographyProfile(state.pdfDoc);
+                state.pdfOcrProfilePromise = detectPdfTypographyProfile(pdfDoc);
+                state.lastHighlightedPage = null;
 
-                const savedMeta = await loadSeferMetadata(id);
                 if (savedMeta) {
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
                     state.spreadMode = savedMeta.spreadMode || state.spreadMode;
@@ -601,15 +653,17 @@
                 updateReadingModeUI();
                 applyTrimMarginsUI();
                 applyPaperTone(state.paperTone);
-                await renderSpread();
                 renderBookmarksList();
-                renderPdfOutline();
                 renderHaarosList();
+                await renderSpread();
+                renderPdfOutline();
 
                 await upsertRecentSefer(id, state.seferTitle, state.totalPages, state.rawPdfBytes);
             } catch (err) {
                 console.error('Error loading PDF:', err);
-                showToast('Could not open PDF file.');
+                showToast(err?.name === 'PasswordException'
+                    ? 'This PDF is password-protected. Open an unlocked copy.'
+                    : 'Could not open PDF file.');
             }
         }
 
@@ -1403,6 +1457,21 @@
             });
         }
 
+        async function persistAnnotationEdit(pages, successMessage) {
+            const saved = saveSeferMetadata();
+            renderHaarosList();
+            if (state.readingMode === 'scroll') {
+                for (const page of pages) renderContinuousPageLayers(page);
+            } else if (pages.length) {
+                void renderSpread();
+            }
+            if (!await saved) {
+                showToast('Could not save study data. Keep this window open and export a backup.');
+            } else if (successMessage) {
+                showToast(successMessage);
+            }
+        }
+
         function attachPinPlacementEvents(slotEl, hlCanvas) {
             slotEl.addEventListener('click', (e) => {
                 if (state.activeTool !== 'note') return;
@@ -1509,9 +1578,10 @@
             const page = targetPage || state.currentPage;
             const existingIdx = state.bookmarks.findIndex(b => b.page === page);
 
+            let message;
             if (existingIdx >= 0) {
                 state.bookmarks.splice(existingIdx, 1);
-                showToast(`Removed bookmark (${pageToDafLabel(page)})`);
+                message = `Removed bookmark (${pageToDafLabel(page)})`;
             } else {
                 state.bookmarks.push({
                     id: `bm_${Date.now()}`,
@@ -1520,10 +1590,10 @@
                     createdAt: Date.now()
                 });
                 state.bookmarks.sort((a, b) => a.page - b.page);
-                showToast(`Bookmarked ${pageToDafLabel(page)}`);
+                message = `Bookmarked ${pageToDafLabel(page)}`;
             }
             renderBookmarksList();
-            renderSpread();
+            void persistAnnotationEdit([], message);
         }
 
         function renderBookmarksList() {
@@ -1558,7 +1628,7 @@
                         e.stopPropagation();
                         state.bookmarks = state.bookmarks.filter(x => x.id !== bm.id);
                         renderBookmarksList();
-                        renderSpread();
+                        void persistAnnotationEdit([]);
                         return;
                     }
                     goToPage(bm.page);
@@ -1744,7 +1814,7 @@
                 card.querySelector('.btn-jump-note').addEventListener('click', () => goToPage(note.page));
                 card.querySelector('.btn-del-note').addEventListener('click', () => {
                     state.haaros = state.haaros.filter(h => h.id !== note.id);
-                    renderSpread();
+                    void persistAnnotationEdit([note.page]);
                 });
 
                 els.haarosList.appendChild(card);
@@ -3420,6 +3490,7 @@
 
             els.pdfFileInput.addEventListener('change', async (e) => {
                 const files = Array.from(e.target.files || []);
+                e.target.value = '';
                 if (files.length === 0) return;
                 const first = files[0];
                 const buf = await first.arrayBuffer();
@@ -3428,7 +3499,7 @@
                 for (let i = 1; i < files.length; i++) {
                     const f = files[i];
                     const b = new Uint8Array(await f.arrayBuffer());
-                    const id = `sefer_${f.name.replace(/\s+/g, '_')}_${b.byteLength}`;
+                    const { id } = await resolveSeferIdentity(b, f.name);
                     await upsertRecentSefer(id, f.name.replace(/\.pdf$/i, ''), 0, b);
                 }
             });
@@ -3746,9 +3817,7 @@
                 });
                 document.getElementById('ocrModal').classList.add('hidden');
                 els.rightSidebar.classList.remove('collapsed');
-                renderHaarosList();
-                saveSeferMetadata();
-                showToast('נוסף להערות על הדף');
+                void persistAnnotationEdit([], 'נוסף להערות על הדף');
             });
 
 
@@ -3775,17 +3844,18 @@
                 const pageStrokes = state.highlights[targetPage];
                 if (pageStrokes && pageStrokes.length > 0) {
                     pageStrokes.pop();
-                    renderSpread();
-                    showToast('Undid last highlight');
+                    void persistAnnotationEdit([targetPage], 'Undid last highlight');
                 }
             });
 
             els.btnEraseHighlights.addEventListener('click', () => {
                 if (!state.pdfDoc) return;
-                delete state.highlights[state.currentPage];
-                if (state.spreadMode === 2) delete state.highlights[state.currentPage + 1];
-                renderSpread();
-                showToast('Cleared highlights on this Daf');
+                const pages = [state.currentPage];
+                if (state.readingMode === 'pages' && state.spreadMode === 2 && state.currentPage < state.totalPages) {
+                    pages.push(state.currentPage + 1);
+                }
+                for (const page of pages) delete state.highlights[page];
+                void persistAnnotationEdit(pages, 'Cleared highlights on this Daf');
             });
 
             els.btnFullscreen.addEventListener('click', () => {
@@ -3811,9 +3881,7 @@
                     createdAt: Date.now()
                 });
                 els.quickHaarahInput.value = '';
-                renderHaarosList();
-                saveSeferMetadata();
-                showToast('Note saved');
+                void persistAnnotationEdit([], 'Note saved');
             });
 
             document.getElementById('filterNotesPage').addEventListener('click', (e) => {
@@ -3853,16 +3921,17 @@
                         createdAt: Date.now()
                     });
                 }
+                const page = state.pendingPinCoords.page;
                 closePinModal();
                 setTool('read');
-                renderSpread();
+                void persistAnnotationEdit([page]);
             });
             els.btnDeletePinNote?.addEventListener('click', () => {
-                if (state.editingNoteId) {
-                    state.haaros = state.haaros.filter(h => h.id !== state.editingNoteId);
-                }
+                if (!state.editingNoteId || !state.pendingPinCoords) return;
+                const page = state.pendingPinCoords.page;
+                state.haaros = state.haaros.filter(h => h.id !== state.editingNoteId);
                 closePinModal();
-                renderSpread();
+                void persistAnnotationEdit([page]);
             });
 
             const openDafModal = () => {
