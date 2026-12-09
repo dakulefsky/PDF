@@ -5,10 +5,7 @@ const root = path.resolve(__dirname, '..');
 const iconsDir = path.join(root, 'icons');
 
 async function main() {
-  const sources = [
-    { file: 'otzar-icon-192.png', size: 192 },
-    { file: 'otzar-icon-512.png', size: 512 }
-  ];
+  const sources = [16, 32, 48, 256].map(size => ({ file: `otzar-icon-${size}.png`, size }));
   const images = await Promise.all(sources.map(async source => {
     const bytes = await fs.readFile(path.join(iconsDir, source.file));
     const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);

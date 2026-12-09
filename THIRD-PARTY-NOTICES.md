@@ -27,7 +27,7 @@ DictaRashi is © Ometz Shmidman, Yonah Taurog, Aryeh Sanders, Shlomo Bluth,
 Moshe Koppel, Joshua Geudalia, and Avi Shmidman. The model is bundled unchanged
 from [Dicta-Israel-Center-for-Text-Analysis/dicta_ocr](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr)
 under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
-Commercial use requires permission from the model authors.
+Dicta separately granted Otzar Seforim a small-business commercial license to bundle and distribute the model with this application. The accompanying Dicta logo is used for the in-app credit.
 
 ## Interface font
 

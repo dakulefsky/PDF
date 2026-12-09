@@ -260,7 +260,7 @@ async function main() {
   assert.match(packageJson.scripts['prepare:windows-icon'], /prepare-windows-icon/);
   assert.match(workflow, /prepare:windows-icon/);
   assert.match(windowsIconScript, /readUInt32BE\(16\)/);
-  assert.match(windowsIconScript, /otzar-icon-512\.png/);
+  assert.match(windowsIconScript, /\[16, 32, 48, 256\]/);
   assert.match(main, /ocrWorker\.recognize\(ocrCanvas\)/);
   assert.match(main, /heocr_literature/);
   assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 2\)/);
