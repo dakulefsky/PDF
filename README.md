@@ -38,6 +38,10 @@ The build needs internet once to fetch the pinned OCR model files and install th
 
 GitHub Actions builds a test installer for pull requests and pushes to `main`. In the installed app, use **Tools → Check for Updates**. The app uses GitHub Releases to detect and download updates, then offers to restart and install. Update checks need internet. The installed reader and OCR work offline.
 
+### Offline USB installation
+
+Copy only the versioned `Otzar-Seforim-Setup-<version>.exe` to the USB drive. Run it on the target Windows x64 computer. The installer includes the app and OCR models, and a network connection is only needed for online update checks. The authorized public 1.3.5 release is unsigned, so Windows can show a publisher warning or block the installer under managed policies.
+
 ### Signed Windows releases
 
 Configure a verified publisher identity through a Windows signing provider. The workflow supports an existing electron-builder-compatible signing certificate supplied through the repository's `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` Actions secrets. Add credentials through GitHub Settings. For a cloud signing profile or hardware-backed signer, configure the provider in the build workflow and retain the signature checks.
