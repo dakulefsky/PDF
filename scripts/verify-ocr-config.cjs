@@ -256,8 +256,8 @@ async function main() {
   assert.match(windowsIconScript, /\[16, 32, 48, 256\]/);
   assert.match(main, /ocrWorker\.recognize\(ocrCanvas\)/);
   assert.match(main, /heocr_literature/);
-  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 2\)/);
-  assert.match(main, /chapter_ocr_cache/);
+  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB'\)/);
+  assert.doesNotMatch(main, /chapter_ocr_cache/);
   assert.doesNotMatch(main, /search_index/);
   assert.match(main, /__desktop_persistence_smoke__/);
   assert.match(main, /IndexedDB study metadata did not persist/);
