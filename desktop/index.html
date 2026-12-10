@@ -162,7 +162,9 @@
 
         #bookViewport { position: relative; }
         #continuousScrollContainer { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #f1efe9; padding: 22px 0 84px; }
-        #continuousPdfViewer { direction: ltr; min-width: 100%; }
+        #continuousPdfViewer { direction: ltr; min-width: 100%; width: max-content; }
+        #continuousScrollContainer { scrollbar-gutter: stable; }
+        #seferSpreadContainer, #seferSpreadContainer .page-sheet { flex-shrink: 0; }
         #btnToggleScroll.active { background: #1c1917; border-color: #1c1917; color: #fff; }
         #btnToggleScroll.active i { color: #fbbf24; }
         #continuousPdfViewer .page { margin: 0 auto 18px; border: 0; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,.08), 0 10px 28px rgba(28,25,23,.13); overflow: hidden; }
@@ -919,7 +921,7 @@
             </button>
 
             <button id="btnToggleScroll" class="h-8 px-2.5 rounded-lg border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-medium text-stone-700 flex items-center gap-1.5 transition" title="Continuous vertical scrolling" aria-pressed="false">
-                <i class="ph ph-scroll text-sm"></i><span class="hidden sm:inline">Scroll</span>
+                <i class="ph ph-arrows-down-up text-sm"></i><span class="hidden sm:inline">Scroll</span>
             </button>
 
             <!-- Simple Mode Selector -->
