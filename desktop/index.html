@@ -160,7 +160,7 @@
             max-width: calc(100vw - 2rem);
         }
 
-        #bookViewport { position: relative; }
+        #bookViewport { position: relative; align-items: safe center; justify-content: safe center; }
         #continuousScrollContainer { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #f1efe9; padding: 22px 0 84px; }
         #continuousPdfViewer { direction: ltr; min-width: 100%; width: max-content; }
         #continuousScrollContainer { scrollbar-gutter: stable; }
@@ -1240,7 +1240,7 @@
                         <i class="ph ph-minus text-xs"></i>
                     </button>
                     <button id="zoomPercentLabel" class="status-value w-10 text-center" type="button" title="Reset zoom to 100%">100%</button>
-                    <input id="zoomSlider" type="range" min="50" max="600" step="5" value="100" class="w-24 sm:w-32 h-1.5 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
+                    <input id="zoomSlider" type="range" min="50" max="600" step="1" value="100" class="w-24 sm:w-32 h-1.5 accent-stone-700 cursor-pointer" aria-label="Zoom level" title="Adjust zoom from 50% to 600%" />
                     <button id="btnZoomIn" class="w-7 h-7 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-600 transition" title="Zoom in (+)">
                         <i class="ph ph-plus text-xs"></i>
                     </button>
