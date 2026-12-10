@@ -586,6 +586,9 @@
                 }
                 renderOpenSeforimTabs();
 
+                ++zoomRequest;
+                clearTimeout(pinchSettleTimer);
+                pendingZoom = null;
                 els.welcomeScreen.classList.add('hidden');
                 els.bookViewport.classList.remove('hidden');
                 document.querySelectorAll('#workspaceMenus [data-needs-pdf]').forEach(command => {
@@ -610,7 +613,7 @@
                     updateZoomControls();
                     resetPanOffset();
                 } else {
-                    await autoFitPageHeight();
+                    await fitZoom('height', false);
                 }
 
                 els.activeSeferTitle.textContent = state.seferTitle;
@@ -637,7 +640,7 @@
         }
 
         let pendingSpreadTurnDirection = undefined;
-        const activePdfRenderTasks = { A: null, B: null };
+        let companionRenderRequest = 0;
         let continuousPdfViewer = null;
         let continuousPdfEventBus = null;
         let continuousPdfDocument = null;
@@ -834,9 +837,7 @@
                 updateZoomControls();
                 if (continuousPdfViewer && continuousPdfDocument === state.pdfDoc) {
                     continuousPdfViewer.currentScale = Math.max(0.5, state.zoom * 1.15);
-                    if (continuousPdfViewer.currentPageNumber !== state.currentPage) {
-                        continuousPdfViewer.currentPageNumber = state.currentPage;
-                    }
+                    saveSeferMetadata();
                 }
                 return;
             }
@@ -850,7 +851,8 @@
                 const renderZoom = state.zoom;
                 const renderDocument = state.pdfDoc;
                 const pageA = state.currentPage;
-                const hasPageB = (state.spreadMode === 2) && (pageA + 1 <= state.totalPages);
+                const renderSpreadMode = state.spreadMode;
+                const hasPageB = (renderSpreadMode === 2) && (pageA + 1 <= state.totalPages);
                 const pageB = hasPageB ? pageA + 1 : null;
 
                 els.pageNumberInput.value = pageA;
@@ -871,6 +873,17 @@
                 }
 
 
+                const isCurrent = () => state.pdfDoc === renderDocument
+                    && state.readingMode === 'pages' && state.zoom === renderZoom
+                    && state.currentPage === pageA && state.spreadMode === renderSpreadMode;
+                const first = await rasterizePage(renderDocument, pageA, pageScale(hasPageB) * renderZoom, isCurrent);
+                if (!first || !isCurrent()) return;
+
+                const second = hasPageB
+                    ? await rasterizePage(renderDocument, pageB, pageScale(true) * renderZoom, isCurrent)
+                    : null;
+                if (!isCurrent() || (hasPageB && !second)) return;
+
                 els.seferSpreadContainer.style.flexDirection = (state.spreadMode === 2 && state.isRTL) ? 'row-reverse' : 'row';
 
                 if (turnDirection) {
@@ -881,15 +894,9 @@
                     );
                 }
 
-                await renderPageSlot(pageA, els.pageSlotA, els.pdfCanvasA, els.hlCanvasA, els.pinsLayerA, els.pageFooterA, 'A', hasPageB, renderZoom, renderDocument);
-                if (state.pdfDoc !== renderDocument || state.readingMode === 'scroll' || state.zoom !== renderZoom || state.currentPage !== pageA) return;
-
-                if (hasPageB) {
-                    els.pageSlotB.classList.remove('hidden');
-                    await renderPageSlot(pageB, els.pageSlotB, els.pdfCanvasB, els.hlCanvasB, els.pinsLayerB, els.pageFooterB, 'B', true, renderZoom, renderDocument);
-                } else {
-                    els.pageSlotB.classList.add('hidden');
-                }
+                commitPageSlot(first, pageA, 'A', hasPageB);
+                if (second) commitPageSlot(second, pageB, 'B', true);
+                els.pageSlotB.classList.toggle('hidden', !second);
 
                 renderHaarosList();
                 saveSeferMetadata();
@@ -908,60 +915,60 @@
             }
         }
 
-        async function renderPageSlot(pageNum, slotEl, pdfCanvas, hlCanvas, pinsLayer, footerEl, slotKey, isTwoPage, renderZoom, renderDocument) {
-            if (activePdfRenderTasks[slotKey]) {
-                try { activePdfRenderTasks[slotKey].cancel(); } catch (e) {}
-                activePdfRenderTasks[slotKey] = null;
-            }
+        function pageScale(isTwoPage) {
+            return isTwoPage ? 0.92 : 1.15;
+        }
 
-            const page = await renderDocument.getPage(pageNum);
-            if (state.pdfDoc !== renderDocument || state.readingMode === 'scroll') return;
-            // High-DPI supersampling (minimum 2.5x) so small Rashi & Gemara print renders razor-sharp
-            const baseScale = (isTwoPage ? 0.92 : 1.15) * renderZoom;
-            const viewport = page.getViewport({ scale: baseScale });
+        async function rasterizePage(pdfDocument, pageNumber, scale, isCurrent) {
+            const page = await pdfDocument.getPage(pageNumber);
+            if (!isCurrent()) return null;
 
-            const cssWidth = Math.floor(viewport.width);
-            const cssHeight = Math.floor(viewport.height);
+            const viewport = page.getViewport({ scale });
             const requestedDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
             const pixelBudgetDpr = Math.sqrt((48 * 1024 * 1024) / Math.max(1, viewport.width * viewport.height));
             const dimensionBudgetDpr = 16000 / Math.max(viewport.width, viewport.height);
-            const dpr = Math.max(1, Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr));
+            const dpr = Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr);
+            const bitmap = document.createElement('canvas');
+            bitmap.width = Math.max(1, Math.floor(viewport.width * dpr));
+            bitmap.height = Math.max(1, Math.floor(viewport.height * dpr));
+            const canvasContext = bitmap.getContext('2d', { alpha: false });
 
-            slotEl.style.width = `${cssWidth}px`;
-            slotEl.style.height = `${cssHeight}px`;
+            await page.render({
+                canvasContext,
+                viewport,
+                background: '#fffdf9',
+                transform: [dpr, 0, 0, dpr, 0, 0],
+            }).promise;
+            return {
+                bitmap,
+                dpr,
+                cssWidth: Math.max(1, Math.floor(viewport.width)),
+                cssHeight: Math.max(1, Math.floor(viewport.height)),
+            };
+        }
 
+        function commitPageBitmap(frame, slot, canvas) {
+            const { bitmap, cssWidth, cssHeight } = frame;
+            slot.style.width = canvas.style.width = `${cssWidth}px`;
+            slot.style.height = canvas.style.height = `${cssHeight}px`;
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            canvas.getContext('2d', { alpha: false }).drawImage(bitmap, 0, 0);
+            bitmap.width = bitmap.height = 0;
+        }
+
+        function commitPageSlot(frame, pageNum, slotKey, isTwoPage) {
+            const slotEl = els[`pageSlot${slotKey}`];
+            const hlCanvas = els[`hlCanvas${slotKey}`];
+            const pinsLayer = els[`pinsLayer${slotKey}`];
+            const footerEl = els[`pageFooter${slotKey}`];
+            const { cssWidth, cssHeight, dpr } = frame;
+
+            commitPageBitmap(frame, slotEl, els[`pdfCanvas${slotKey}`]);
             slotEl.classList.remove('spine-crease-left', 'spine-crease-right');
             if (isTwoPage) {
-                if (state.isRTL) {
-                    slotEl.classList.add(slotKey === 'A' ? 'spine-crease-right' : 'spine-crease-left');
-                } else {
-                    slotEl.classList.add(slotKey === 'A' ? 'spine-crease-left' : 'spine-crease-right');
-                }
-            }
-
-            pdfCanvas.width = Math.floor(viewport.width * dpr);
-            pdfCanvas.height = Math.floor(viewport.height * dpr);
-            pdfCanvas.style.width = `${cssWidth}px`;
-            pdfCanvas.style.height = `${cssHeight}px`;
-
-            const ctx = pdfCanvas.getContext('2d', { alpha: false });
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#fffdf9';
-            ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
-
-            const renderTask = page.render({ canvasContext: ctx, viewport, transform: [dpr, 0, 0, dpr, 0, 0] });
-            activePdfRenderTasks[slotKey] = renderTask;
-            try {
-                await renderTask.promise;
-            } catch (err) {
-                if (err && err.name === 'RenderingCancelledException') return;
-                throw err;
-            } finally {
-                if (activePdfRenderTasks[slotKey] === renderTask) {
-                    activePdfRenderTasks[slotKey] = null;
-                }
+                const rightSpine = state.isRTL === (slotKey === 'A');
+                slotEl.classList.add(rightSpine ? 'spine-crease-right' : 'spine-crease-left');
             }
 
             hlCanvas.width = Math.floor(cssWidth * dpr);
@@ -1305,30 +1312,16 @@
             const dafLbl = document.getElementById('splitDafLabel');
             if (!canvas || !sheet) return;
 
-            const page = await state.splitPdfDoc.getPage(state.splitCurrentPage);
-            const scale = 0.92 * state.zoom;
-            const viewport = page.getViewport({ scale });
-
-            const cssW = Math.floor(viewport.width);
-            const cssH = Math.floor(viewport.height);
-            const requestedDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 3.5);
-            const pixelBudgetDpr = Math.sqrt((48 * 1024 * 1024) / Math.max(1, viewport.width * viewport.height));
-            const dimensionBudgetDpr = 16000 / Math.max(viewport.width, viewport.height);
-            const dpr = Math.max(1, Math.min(requestedDpr, pixelBudgetDpr, dimensionBudgetDpr));
-            sheet.style.width = `${cssW}px`;
-            sheet.style.height = `${cssH}px`;
-            canvas.width = Math.floor(viewport.width * dpr);
-            canvas.height = Math.floor(viewport.height * dpr);
-            canvas.style.width = `${cssW}px`;
-            canvas.style.height = `${cssH}px`;
-
-            const ctx = canvas.getContext('2d', { alpha: false });
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.fillStyle = '#fffdf9';
-            ctx.fillRect(0, 0, cssW, cssH);
-            await page.render({ canvasContext: ctx, viewport }).promise;
+            const request = ++companionRenderRequest;
+            const pdfDocument = state.splitPdfDoc;
+            const pageNumber = state.splitCurrentPage;
+            const zoom = state.zoom;
+            const isCurrent = () => request === companionRenderRequest && state.splitViewActive
+                && state.readingMode === 'pages' && state.splitPdfDoc === pdfDocument
+                && state.splitCurrentPage === pageNumber && state.zoom === zoom;
+            const frame = await rasterizePage(pdfDocument, pageNumber, pageScale(true) * zoom, isCurrent);
+            if (!frame || !isCurrent()) return;
+            commitPageBitmap(frame, sheet, canvas);
 
             if (dafLbl) {
                 dafLbl.textContent = pageToDafLabel(state.splitCurrentPage);
@@ -2663,32 +2656,42 @@
         // 10. ZOOM, PINCH-TO-ZOOM & DRAG-TO-PAN ENGINE
         // =========================================================================
         let pinchSettleTimer = null;
+        let pendingZoom = null;
+        let zoomRequest = 0;
 
-        async function autoFitPageHeight() {
+        async function fitZoom(axis, immediateRender = true) {
             if (!state.pdfDoc) return;
+            const request = ++zoomRequest;
+            const pdfDocument = state.pdfDoc;
+            const pageNumber = state.currentPage;
+            const readingMode = state.readingMode;
+            const spreadMode = state.spreadMode;
+            const hasSecondPage = readingMode === 'pages' && spreadMode === 2 && pageNumber < state.totalPages;
+
             try {
-                const page = await state.pdfDoc.getPage(state.currentPage);
-                const baseScale = state.readingMode === 'scroll' ? 1.15 : (state.spreadMode === 2 ? 0.85 : 1.05);
-                const unscaledViewport = page.getViewport({ scale: baseScale });
-                const availableHeight = Math.max(400, els.bookViewport.clientHeight - 48);
-                const idealZoom = availableHeight / unscaledViewport.height;
-                state.zoom = Math.min(2.2, Math.max(0.65, Math.round(idealZoom * 100) / 100));
+                const scale = pageScale(hasSecondPage);
+                const pages = await Promise.all([pdfDocument.getPage(pageNumber),
+                    hasSecondPage ? pdfDocument.getPage(pageNumber + 1) : null]);
+                if (request !== zoomRequest || pdfDocument !== state.pdfDoc || pageNumber !== state.currentPage
+                    || readingMode !== state.readingMode || spreadMode !== state.spreadMode) return;
+
+                const first = pages[0].getViewport({ scale });
+                const second = pages[1]?.getViewport({ scale });
+                const container = readingMode === 'scroll' && immediateRender
+                    ? els.continuousScrollContainer : els.bookViewport;
+                const style = getComputedStyle(container);
+                const available = axis === 'width'
+                    ? container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+                    : container.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+                const size = axis === 'width'
+                    ? first.width + (second?.width ?? 0) : Math.max(first.height, second?.height ?? 0);
+                if (available <= 0) return;
+
                 resetPanOffset();
-                updateZoomControls();
-            } catch (e) {}
-        }
-
-        async function autoFitPageWidth() {
-            if (!state.pdfDoc) return;
-            try {
-                const page = await state.pdfDoc.getPage(state.currentPage);
-                const baseScale = state.readingMode === 'scroll' ? 1.15 : (state.spreadMode === 2 ? 0.85 : 1.05);
-                const unscaledViewport = page.getViewport({ scale: baseScale });
-                const spreadFactor = state.readingMode === 'scroll' ? 1.0 : (state.spreadMode === 2 ? 2.04 : 1.0);
-                const availableWidth = Math.max(360, els.bookViewport.clientWidth - 64);
-                const idealZoom = availableWidth / (unscaledViewport.width * spreadFactor);
-                setZoom(idealZoom);
-            } catch (e) {}
+                setZoom(Math.floor(available / size * 100) / 100, immediateRender);
+            } catch (error) {
+                if (pdfDocument === state.pdfDoc) console.warn('Could not fit PDF page', error);
+            }
         }
 
         function updateZoomControls(value = state.zoom) {
@@ -2697,72 +2700,54 @@
             if (els.zoomSlider) els.zoomSlider.value = String(Math.min(600, Math.max(50, percent)));
         }
 
-        function updateSpreadTransform(previewScale = 1) {
-            els.seferSpreadContainer.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${previewScale})`;
+        function updateSpreadTransform() {
+            els.seferSpreadContainer.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0)`;
         }
 
         function resetPanOffset() {
             state.panX = 0;
             state.panY = 0;
-            updateSpreadTransform(1);
+            updateSpreadTransform();
         }
 
         function setZoom(newZoom, immediateRender = true) {
+            ++zoomRequest;
             clearTimeout(pinchSettleTimer);
             pinchSettleTimer = null;
-            updateSpreadTransform(1);
+            pendingZoom = null;
             const clamped = Math.min(6, Math.max(0.5, Math.round(newZoom * 100) / 100));
-            if (clamped === state.zoom && immediateRender) return;
+            const changed = clamped !== state.zoom;
             state.zoom = clamped;
-            if (state.zoom <= 1.02) {
-                state.panX = 0;
-                state.panY = 0;
-            }
             updateZoomControls();
-            if (immediateRender) {
-                updateSpreadTransform(1);
-                renderSpread();
-                if (state.splitViewActive && state.readingMode !== 'scroll') {
-                    renderCompanionSplitPage();
-                }
+            if (!changed || !immediateRender) return;
+
+            resetPanOffset();
+            renderSpread();
+            if (state.splitViewActive && state.readingMode !== 'scroll') {
+                renderCompanionSplitPage();
             }
         }
 
         function schedulePinchSettleRender(targetZoom) {
-            const ratio = targetZoom / state.zoom;
+            const request = ++zoomRequest;
+            const pdfDocument = state.pdfDoc;
+            pendingZoom = targetZoom;
             updateZoomControls(targetZoom);
-            if (state.readingMode !== 'scroll') updateSpreadTransform(ratio);
-
-            if (pinchSettleTimer) clearTimeout(pinchSettleTimer);
+            clearTimeout(pinchSettleTimer);
             pinchSettleTimer = setTimeout(() => {
-                state.zoom = Math.min(6, Math.max(0.5, Math.round(targetZoom * 100) / 100));
-                if (state.zoom <= 1.02) {
-                    state.panX = 0;
-                    state.panY = 0;
-                }
-                updateSpreadTransform(1);
-                renderSpread();
-                if (state.splitViewActive && state.readingMode !== 'scroll') {
-                    renderCompanionSplitPage();
-                }
+                if (request === zoomRequest && pdfDocument === state.pdfDoc) setZoom(targetZoom);
             }, 140);
         }
 
         function initPinchAndPanGestures() {
-            let pendingPinchZoom = null;
-            let resetPinchTimer = null;
-
             const handleWheelPinch = (e) => {
                 if (!state.pdfDoc) return;
                 if (e.ctrlKey || e.metaKey) {
                     e.preventDefault();
                     e.stopPropagation();
-                    if (pendingPinchZoom === null) pendingPinchZoom = state.zoom;
                     const zoomFactor = Math.exp(-e.deltaY * 0.008);
-                    pendingPinchZoom = Math.min(6, Math.max(0.5, pendingPinchZoom * zoomFactor));
-                    schedulePinchSettleRender(pendingPinchZoom);
-                    if (resetPinchTimer) clearTimeout(resetPinchTimer);
-                    resetPinchTimer = setTimeout(() => { pendingPinchZoom = null; }, 180);
+                    const target = (pendingZoom ?? state.zoom) * zoomFactor;
+                    schedulePinchSettleRender(Math.min(6, Math.max(0.5, target)));
                 }
             };
 
@@ -2830,7 +2815,7 @@
                 if (!(e.buttons & 1) || state.readingMode === 'scroll' || state.activeTool !== 'read') { state.isPanning = false; els.bookViewport.style.cursor = 'default'; return; }
                 state.panX = e.clientX - panStartX;
                 state.panY = e.clientY - panStartY;
-                updateSpreadTransform(1);
+                updateSpreadTransform();
             });
 
             window.addEventListener('mouseup', () => {
@@ -3737,19 +3722,14 @@
                 renderSpread();
             });
 
-            els.btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.05));
-            els.btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.05));
+            els.btnZoomIn.addEventListener('click', () => setZoom((pendingZoom ?? state.zoom) + 0.05));
+            els.btnZoomOut.addEventListener('click', () => setZoom((pendingZoom ?? state.zoom) - 0.05));
             document.getElementById('zoomPercentLabel')?.addEventListener('click', () => setZoom(1));
             els.zoomSlider?.addEventListener('input', (e) => {
                 schedulePinchSettleRender(Number(e.target.value) / 100);
             });
-            els.btnFitPage.addEventListener('click', async () => {
-                await autoFitPageHeight();
-                renderSpread();
-            });
-            document.getElementById('btnFitWidth').addEventListener('click', () => {
-                autoFitPageWidth();
-            });
+            els.btnFitPage.addEventListener('click', () => fitZoom('height'));
+            document.getElementById('btnFitWidth').addEventListener('click', () => fitZoom('width'));
             const toggleCropMargins = () => {
                 state.trimMargins = !state.trimMargins;
                 applyTrimMarginsUI();
@@ -4265,20 +4245,12 @@
             els.btnWindowsDefault?.addEventListener('click', () => {
                 els.windowsDefaultModal.classList.remove('hidden');
             });
-            const btnWelcomeSetupWin = document.getElementById('btnWelcomeSetupWin');
-            if (btnWelcomeSetupWin) {
-                btnWelcomeSetupWin.addEventListener('click', () => {
-                    els.windowsDefaultModal.classList.remove('hidden');
-                });
-            }
             document.getElementById('btnCloseWinModal').addEventListener('click', () => {
                 els.windowsDefaultModal.classList.add('hidden');
             });
 
             document.getElementById('btnDownloadStandalone').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeEmailHtml')?.addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnEmailHtmlTop').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeDownloadExe')?.addEventListener('click', downloadSelfContainedExeBuilder);
             const btnDirectDownloadExe = document.getElementById('btnDirectDownloadExe');
             if (btnDirectDownloadExe) {
                 btnDirectDownloadExe.addEventListener('click', downloadSelfContainedExeBuilder);
@@ -4464,10 +4436,10 @@
                     els.btnFitPage.click();
                 } else if (e.key === '=' || e.key === '+') {
                     e.preventDefault();
-                    setZoom(state.zoom + 0.05);
+                    setZoom((pendingZoom ?? state.zoom) + 0.05);
                 } else if (e.key === '-') {
                     e.preventDefault();
-                    setZoom(state.zoom - 0.05);
+                    setZoom((pendingZoom ?? state.zoom) - 0.05);
                 } else if (e.key === 'Escape') {
                     setTool('read');
                     els.pinNoteModal.classList.add('hidden');

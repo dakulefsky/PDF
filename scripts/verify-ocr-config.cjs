@@ -47,19 +47,10 @@ async function main() {
   assert.match(appSource, /if \(state\.chapterIndexPromise === buildPromise\) state\.chapterIndexPromise = null/);
   assert.match(appSource, /let buildPromise = state\.chapterIndexPromise/);
   assert.match(appSource, /source === 'pdf-outline'/);
-  assert.match(appSource, /זוהו /);
+  assert.match(appSource, /תוכן מקורי מה־PDF/);
   assert.match(chapterIndexer, /pdfDoc\.getOutline\(\)/);
-  assert.match(chapterIndexer, /page\.getTextContent\(\)/);
-  assert.match(chapterIndexer, /start \+= 12/);
-  assert.match(chapterIndexer, /gap > 42/);
-  assert.match(chapterIndexer, /occurrences\.get/);
-  assert.match(chapterIndexer, /confidence:/);
-  assert.match(chapterIndexer, /const lineSpacing = new Map\(\)/);
-  assert.match(chapterIndexer, /const isolated = lineSpacing\.get/);
-  assert.match(chapterIndexer, /options\.ocrTexts/);
-  assert.match(chapterIndexer, /hasReadableText/);
+  assert.doesNotMatch(chapterIndexer, /getTextContent|ocrTexts/);
   assert.match(chapterIndexer, /function headingDepth/);
-  assert.match(appSource, /ocrTexts,/);
   assert.match(chapterTests, /Chapter indexing regression checks passed/);
 
   assert.match(appSource, /grid-cols-2 gap-1/);
@@ -124,7 +115,7 @@ async function main() {
   assert.match(appSource, /savedMeta\.readingMode === 'scroll' \|\| savedMeta\.readingMode === 'pages'/);
   assert.match(appSource, /state\.readingMode === 'scroll'/);
   assert.match(appSource, /els\.chavrusaSplitPane\.classList\.toggle\('hidden', scrollMode \|\| !state\.splitViewActive\)/);
-  assert.match(appSource, /state\.readingMode === 'scroll' \? 1\.15/);
+  assert.match(appSource, /return isTwoPage \? 0\.92 : 1\.15/);
   assert.match(main, /pendingPdfPath && path\.resolve\(pendingPdfPath\) === normalizedPath/);
   assert.match(main, /openingPdfPath === normalizedPath/);
   assert.match(main, /ipcMain\.on\('desktop:reader-ready'/);
@@ -147,9 +138,8 @@ async function main() {
   assert.match(appSource, /isValidHebrewTextLayer\(embeddedText\) && isUsableEmbeddedPdfText\(embeddedText\)/);
   assert.match(appSource, /function waitForIndexedDbTransaction/);
   assert.match(appSource, /const STORE_OCR_CACHE = 'chapter_ocr_cache'/);
-  assert.match(appSource, /async function saveChapterOcrCache/);
-  assert.match(appSource, /async function getChapterOcrCacheForSefer/);
-  assert.match(appSource, /record\.documentFingerprint === fingerprint/);
+  assert.match(appSource, /deleteObjectStore\(STORE_OCR_CACHE\)/);
+  assert.doesNotMatch(appSource, /saveChapterOcrCache|getChapterOcrCacheForSefer/);
   assert.match(appSource, /deleteObjectStore\('search_index'\)/);
   assert.doesNotMatch(appSource, /indexActiveSeferInBackground|indexSearchInput|getAllIndexedPages|savePageIndexRecord|textIndexFingerprint/);
   assert.match(appSource, /await waitForIndexedDbTransaction\(tx\)/);
@@ -157,7 +147,6 @@ async function main() {
 
   assert.match(appSource, /state\.pdfDoc\.fingerprints\?\.\[0\]/);
 
-  assert.match(appSource, /documentFingerprint: recordFingerprint/);
 
 
 
@@ -187,7 +176,7 @@ async function main() {
   assert.match(appSource, /fallbackModel = 'heb_best'/);
   assert.match(appSource, /use regular Hebrew print \(standard seforim type, circa 1970s\)/);
   assert.match(appSource, /HeOCR Literature v1\.0 — modern Hebrew book print/);
-  assert.match(appSource, /\['otzaria_hybrid', 'heb_best'\]\.includes\(savedPrefs\.defaultOcrEngine\)/);
+  assert.match(appSource, /let selectedOcrEngine = 'heb_best'/);
   assert.match(html, /data-engine="otzaria_hybrid"[^>]*>אוטומטי/);
   assert.match(html, /data-engine="heb_best"[^>]*>דפוס רגיל \(סגנון שנות ה־70\)/);
   assert.match(html, /data-engine="heocr_phist"[^>]*>HeOCR — דפוס היסטורי/);
@@ -216,11 +205,15 @@ async function main() {
   assert.match(appSource, /state\.pdfOcrProfilePromise/);
   assert.equal(html.includes('id="btnAddBookmark"'), false, 'remove the oversized bookmark toolbar control');
   assert.match(appSource, /id="btnFitWidth" class="text-/);
-  assert.match(appSource, /setZoom\(state\.zoom \+ 0\.05\)/);
-  assert.match(appSource, /setZoom\(state\.zoom - 0\.05\)/);
+  assert.match(appSource, /setZoom\(\(pendingZoom \?\? state\.zoom\) \+ 0\.05\)/);
+  assert.match(appSource, /setZoom\(\(pendingZoom \?\? state\.zoom\) - 0\.05\)/);
   assert.match(appSource, /id="continuousScrollContainer"/);
   assert.match(appSource, /continuousPdfViewer\.currentScale = Math\.max/);
   assert.match(appSource, /continuousPageSaveTimer/);
+  assert.match(appSource, /async function rasterizePage/);
+  assert.match(appSource, /canvasContext = bitmap\.getContext/);
+  assert.match(appSource, /commitPageSlot\(first[\s\S]*commitPageSlot\(second/);
+  assert.match(html, /#bookViewport:not\(\.hidden\) \{ display: flex; align-items: safe center; justify-content: safe center/);
   assert.match(appSource, /detectHebrewOcrColumns/);
   assert.match(appSource, /label: 'right column'/);
   assert.match(appSource, /label: 'left column'/);
@@ -263,8 +256,8 @@ async function main() {
   assert.match(windowsIconScript, /\[16, 32, 48, 256\]/);
   assert.match(main, /ocrWorker\.recognize\(ocrCanvas\)/);
   assert.match(main, /heocr_literature/);
-  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB', 2\)/);
-  assert.match(main, /chapter_ocr_cache/);
+  assert.match(main, /indexedDB\.open\('OtzarSeforimOfflineDB'\)/);
+  assert.doesNotMatch(main, /chapter_ocr_cache/);
   assert.doesNotMatch(main, /search_index/);
   assert.match(main, /__desktop_persistence_smoke__/);
   assert.match(main, /IndexedDB study metadata did not persist/);

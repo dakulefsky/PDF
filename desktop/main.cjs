@@ -359,13 +359,7 @@ function createWindow() {
         }
         if (persistenceSmokeTest) {
           const persisted = await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
-            const request = indexedDB.open('OtzarSeforimOfflineDB', 2);
-            request.onupgradeneeded = () => {
-              const db = request.result;
-              if (!db.objectStoreNames.contains('recent_seforim')) db.createObjectStore('recent_seforim', { keyPath: 'id' });
-              if (!db.objectStoreNames.contains('sefer_metadata')) db.createObjectStore('sefer_metadata', { keyPath: 'seferId' });
-              if (!db.objectStoreNames.contains('chapter_ocr_cache')) db.createObjectStore('chapter_ocr_cache', { keyPath: 'key' });
-            };
+            const request = indexedDB.open('OtzarSeforimOfflineDB');
             request.onerror = () => reject(request.error);
             request.onsuccess = () => {
               const db = request.result;
@@ -514,6 +508,26 @@ function createWindow() {
         if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
 
+        const zoomResult = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const canvas = document.getElementById('pdfCanvasA');
+          const overlay = document.getElementById('ocrCanvasA');
+          const original = parseInt(canvas.style.width, 10);
+          const waitFor = async (matches) => {
+            const deadline = Date.now() + 5000;
+            while (Date.now() < deadline) {
+              const width = parseInt(canvas.style.width, 10);
+              if (matches(width) && width === overlay.width) return true;
+              await new Promise(resolve => setTimeout(resolve, 25));
+            }
+            return false;
+          };
+          document.getElementById('btnZoomIn').click();
+          if (!await waitFor(width => width > original)) return false;
+          document.getElementById('btnZoomOut').click();
+          return waitFor(width => width === original);
+        })()`);
+        if (!zoomResult) throw new Error('Zoom did not redraw the PDF and OCR selection overlay at matching sizes.');
+
         const columnLayoutResult = await mainWindow.webContents.executeJavaScript(`(() => {
           const detect = window.__desktopTestHooks?.detectHebrewOcrColumns;
           if (typeof detect !== 'function') return { ok: false, reason: 'desktop OCR test hook was not registered' };
@@ -564,13 +578,7 @@ function createWindow() {
         }
 
         await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
-          const request = indexedDB.open('OtzarSeforimOfflineDB', 2);
-          request.onupgradeneeded = () => {
-            const db = request.result;
-            if (!db.objectStoreNames.contains('recent_seforim')) db.createObjectStore('recent_seforim', { keyPath: 'id' });
-            if (!db.objectStoreNames.contains('sefer_metadata')) db.createObjectStore('sefer_metadata', { keyPath: 'seferId' });
-            if (!db.objectStoreNames.contains('chapter_ocr_cache')) db.createObjectStore('chapter_ocr_cache', { keyPath: 'key' });
-          };
+          const request = indexedDB.open('OtzarSeforimOfflineDB');
           request.onerror = () => reject(request.error);
           request.onsuccess = () => {
             const db = request.result;
