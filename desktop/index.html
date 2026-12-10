@@ -799,6 +799,22 @@
         #bottomHud button { height: 24px; }
         #bottomHud .status-zoom { margin-left: auto; }
         #bottomHud .status-value { font: inherit; font-variant-numeric: tabular-nums; }
+        #pageScrubberPreview {
+            position: fixed;
+            z-index: 45;
+            width: 122px;
+            padding: 6px;
+            border: 1px solid #e2e5ea;
+            border-radius: 6px;
+            background: #fff;
+            box-shadow: 0 6px 20px #0f172a26;
+            pointer-events: none;
+            text-align: center;
+            font-size: 11.5px;
+            color: #5b6270;
+        }
+        #pageScrubberPreview canvas { display: block; margin: 0 auto 4px; max-width: 100%; }
+        #pageScrubberPreview canvas.hidden { display: none; }
         .modal-backdrop { background: #00000059; backdrop-filter: none; }
         .modal-backdrop > [role="dialog"] { max-height: 90vh; }
         .modal-backdrop > [role="dialog"]:not(.ocr-review-modal) { overflow-y: auto; }
@@ -1223,7 +1239,7 @@
             </button>
         </div>
         <div class="flex items-center gap-2 w-36 sm:w-52">
-                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-2 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" title="Drag to move through pages" />
+                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-2 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" />
                     <span id="pageScrubberLabel" class="status-value text-stone-600 tabular-nums whitespace-nowrap">1 / 1</span>
                 </div>
         <div class="status-zoom flex items-center gap-1">
@@ -1248,6 +1264,11 @@
                     <i class="ph ph-corners-out text-xs"></i>
                 </button>
     </footer>
+    <div id="pageScrubberPreview" class="hidden" aria-hidden="true">
+        <canvas class="hidden"></canvas>
+        <span></span>
+    </div>
+
 
 
     <!-- ==========================================================================
