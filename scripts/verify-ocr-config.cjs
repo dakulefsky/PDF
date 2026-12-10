@@ -213,7 +213,7 @@ async function main() {
   assert.match(appSource, /async function rasterizePage/);
   assert.match(appSource, /canvasContext = bitmap\.getContext/);
   assert.match(appSource, /commitPageSlot\(first[\s\S]*commitPageSlot\(second/);
-  assert.match(html, /#bookViewport \{[^}]*align-items: safe center; justify-content: safe center/);
+  assert.match(html, /#bookViewport:not\(\.hidden\) \{ display: flex; align-items: safe center; justify-content: safe center/);
   assert.match(appSource, /detectHebrewOcrColumns/);
   assert.match(appSource, /label: 'right column'/);
   assert.match(appSource, /label: 'left column'/);
