@@ -528,6 +528,18 @@ function createWindow() {
         })()`);
         if (!zoomResult) throw new Error('Zoom did not redraw the PDF and OCR selection overlay at matching sizes.');
 
+        const cachedPreviewReady = await mainWindow.webContents.executeJavaScript(`(() => {
+          const slider = document.getElementById('pageScrubber');
+          const preview = document.getElementById('pageScrubberPreview');
+          slider.dispatchEvent(new Event('input'));
+          const canvas = preview.querySelector('canvas');
+          const ready = preview.querySelector('span').textContent === 'Page 1'
+            && !preview.classList.contains('hidden') && !canvas.classList.contains('hidden');
+          slider.dispatchEvent(new Event('pointerleave'));
+          return ready;
+        })()`);
+        if (!cachedPreviewReady) throw new Error('The page scrubber did not immediately reuse the rendered page thumbnail.');
+
         const columnLayoutResult = await mainWindow.webContents.executeJavaScript(`(() => {
           const detect = window.__desktopTestHooks?.detectHebrewOcrColumns;
           if (typeof detect !== 'function') return { ok: false, reason: 'desktop OCR test hook was not registered' };
