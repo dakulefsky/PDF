@@ -1064,16 +1064,7 @@
                 <p class="text-xs leading-relaxed text-stone-500 -mt-3 mb-5">PDFs and study notes are stored in this browser. The app loads its libraries and fonts from the internet; OCR models may also need to download.</p>
 
                 <!-- Quiet Footer Links -->
-                <div class="pt-4 border-t border-stone-100 flex items-center justify-center gap-4 text-xs text-stone-400">
-                    <button id="btnWelcomeDownloadExe" class="hover:text-stone-700 transition cursor-pointer">
-                        Download Windows App
-                    </button>
-                    <span>•</span>
-                    <button id="btnWelcomeEmailHtml" class="hover:text-stone-700 transition cursor-pointer">
-                        Save HTML Copy
-                    </button>
-                    <button id="btnWelcomeSetupWin" class="hidden"></button>
-                </div>
+
             </div>
 
             <!-- ACTIVE BOOK VIEWPORT -->
@@ -5294,9 +5285,9 @@
             });
 
             document.getElementById('btnDownloadStandalone').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeEmailHtml').addEventListener('click', downloadStandaloneHtmlFile);
+            document.getElementById('btnWelcomeEmailHtml')?.addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnEmailHtmlTop').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeDownloadExe').addEventListener('click', downloadLatestWindowsPackage);
+            document.getElementById('btnWelcomeDownloadExe')?.addEventListener('click', downloadLatestWindowsPackage);
             // Study metadata export/import (.JSON). PDF files and the OCR search index are not included.
             document.getElementById('btnExportBackupJson')?.addEventListener('click', async () => {
                 try {
