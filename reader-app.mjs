@@ -1078,6 +1078,97 @@
             renderSpread(dir);
         }
 
+        function initPageScrubberPreview() {
+            const slider = els.pageScrubber;
+            const preview = els.pageScrubberPreview;
+            if (!preview) return;
+            const canvas = preview.querySelector('canvas');
+            const label = preview.querySelector('span');
+            let pending;
+            let rendering;
+            let requestedDocument;
+            let requestedPage;
+            let requestId = 0;
+
+            function hide() {
+                clearTimeout(pending);
+                rendering?.cancel();
+                requestedDocument = null;
+                requestId++;
+                preview.classList.add('hidden');
+            }
+
+            async function render(pdf, number, id) {
+                let task;
+                try {
+                    const page = await pdf.getPage(number);
+                    if (id !== requestId || pdf !== state.pdfDoc) return;
+                    const size = page.getViewport({ scale: 1 });
+                    const viewport = page.getViewport({ scale: Math.min(108 / size.width, 144 / size.height) });
+                    const thumbnail = document.createElement('canvas');
+                    thumbnail.width = Math.max(1, Math.ceil(viewport.width));
+                    thumbnail.height = Math.max(1, Math.ceil(viewport.height));
+                    task = page.render({ canvasContext: thumbnail.getContext('2d'), viewport });
+                    rendering = task;
+                    await task.promise;
+                    if (id === requestId && pdf === state.pdfDoc) {
+                        canvas.width = thumbnail.width;
+                        canvas.height = thumbnail.height;
+                        canvas.getContext('2d').drawImage(thumbnail, 0, 0);
+                        canvas.classList.remove('hidden');
+                    }
+                } catch (error) {
+                    if (error?.name !== 'RenderingCancelledException') console.info('Page preview unavailable:', error);
+                } finally {
+                    if (rendering === task) rendering = null;
+                }
+            }
+
+            function show(number, fraction) {
+                const pdf = state.pdfDoc;
+                if (!pdf) return;
+                const rect = slider.getBoundingClientRect();
+                const center = rect.left + fraction * rect.width;
+                preview.style.left = Math.max(8, Math.min(innerWidth - 130, center - 61)) + 'px';
+                preview.style.bottom = Math.max(8, innerHeight - rect.top + 8) + 'px';
+                preview.classList.remove('hidden');
+                if (pdf === requestedDocument && number === requestedPage) return;
+
+                requestedDocument = pdf;
+                requestedPage = number;
+                clearTimeout(pending);
+                rendering?.cancel();
+                canvas.classList.add('hidden');
+                label.textContent = 'Page ' + number;
+                const id = ++requestId;
+                pending = setTimeout(() => void render(pdf, number, id), 65);
+            }
+
+            function fromSlider() {
+                const number = Number(slider.value);
+                const fraction = (number - 1) / Math.max(1, state.totalPages - 1);
+                show(number, state.isRTL ? 1 - fraction : fraction);
+            }
+
+            function fromPointer(event) {
+                if (event.buttons || event.pointerType === 'touch') return;
+                const rect = slider.getBoundingClientRect();
+                const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
+                const pageFraction = state.isRTL ? 1 - fraction : fraction;
+                show(1 + Math.round(pageFraction * (state.totalPages - 1)), fraction);
+            }
+
+            slider.addEventListener('pointerenter', fromPointer);
+            slider.addEventListener('pointermove', fromPointer);
+            slider.addEventListener('pointerleave', hide);
+            slider.addEventListener('input', fromSlider);
+            slider.addEventListener('focus', fromSlider);
+            slider.addEventListener('blur', hide);
+            slider.addEventListener('pointercancel', hide);
+            window.addEventListener('resize', hide);
+            window.addEventListener('blur', hide);
+        }
+
         function updateDirectionUI() {
             els.dirLabel.textContent = state.isRTL ? 'עב RTL' : 'EN LTR';
             els.pageScrubber.style.direction = state.isRTL ? 'rtl' : 'ltr';
@@ -3637,6 +3728,7 @@
             els.pageNumberInput.addEventListener('change', (e) => {
                 goToPage(parseInt(e.target.value, 10) || 1);
             });
+            initPageScrubberPreview();
             els.pageScrubber.addEventListener('input', (e) => {
                 const previewPage = Math.min(state.totalPages, Math.max(1, parseInt(e.target.value, 10) || 1));
                 const label = document.getElementById('pageScrubberLabel');
@@ -4297,7 +4389,7 @@
             window.addEventListener('keydown', (e) => {
                 if (e.defaultPrevented) return;
                 const tag = (e.target.tagName || '').toLowerCase();
-                if (tag === 'input' || tag === 'textarea') {
+                if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
                     if (e.key === 'Escape') {
                         e.target.blur();
                         els.dafJumperModal.classList.add('hidden');
@@ -4344,7 +4436,18 @@
 
                 if (!state.pdfDoc) return;
 
-                if (e.altKey && e.key === 'Backspace') {
+                if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+                    if (document.querySelector('.modal-backdrop:not(.hidden), #workspaceMenus details[open]')) return;
+                    e.preventDefault();
+                    const down = e.key === 'ArrowDown';
+                    if (state.readingMode === 'scroll') {
+                        els.continuousScrollContainer.scrollBy(0, down ? 55 : -55);
+                    } else if (down) {
+                        stepForward();
+                    } else {
+                        stepBackward();
+                    }
+                } else if (e.altKey && e.key === 'Backspace') {
                     e.preventDefault();
                     document.getElementById('btnReturnJump')?.click();
                 } else if (e.key === 'ArrowLeft') {
