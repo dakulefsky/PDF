@@ -26,6 +26,14 @@ $app = Join-Path $installDir 'Otzar Seforim.exe'
 $uninstaller = Join-Path $installDir 'Uninstall Otzar Seforim.exe'
 Invoke-CheckedProcess $uninstaller '/S /currentuser'
 
+# Start the baseline with a fresh smoke-test profile. The previous step already
+# opened the current database schema, which the older app cannot open.
+$smokeProfile = Join-Path ([System.IO.Path]::GetTempPath()) 'OtzarSeforim-SmokeTests'
+if (Test-Path -LiteralPath $smokeProfile) {
+    $backupProfile = Join-Path $env:RUNNER_TEMP "OtzarSeforim-FreshInstallSmoke-$([Guid]::NewGuid())"
+    Move-Item -LiteralPath $smokeProfile -Destination $backupProfile
+}
+
 $url = "https://github.com/dakulefsky/PDF/releases/download/v$previousVersion/Otzar-Seforim-Setup-$previousVersion.exe"
 curl.exe --fail --silent --show-error --location --retry 3 $url --output $previousInstaller
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
