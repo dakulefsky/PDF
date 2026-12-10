@@ -228,7 +228,7 @@ try {
       metadataIndexSmoke.hasPwaInstallButton ||
       !metadataIndexSmoke.hasManualUpdateButton ||
       metadataIndexSmoke.hasDuplicateWindowsDownload ||
-      !metadataIndexSmoke.hasWelcomeWindowsDownload ||
+      metadataIndexSmoke.hasWelcomeWindowsDownload ||
       !/does not search scanned page text or OCR/i.test(metadataIndexSmoke.searchDescription) ||
       metadataIndexSmoke.storeNames.includes('search_index') ||
       !metadataIndexSmoke.storeNames.includes('metadata_index')) {
