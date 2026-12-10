@@ -12,7 +12,8 @@ function Invoke-CheckedProcess($Executable, $Arguments) {
 }
 
 function Assert-InstalledVersion($Executable, $Expected) {
-    $actual = (Get-Item $Executable).VersionInfo.ProductVersion
+    $info = (Get-Item $Executable).VersionInfo
+    $actual = "$($info.ProductMajorPart).$($info.ProductMinorPart).$($info.ProductBuildPart)"
     if ($actual -ne $Expected) {
         throw "Expected installed version $Expected, found $actual."
     }
