@@ -126,7 +126,7 @@
                     isRTL: state.isRTL,
                     paperTone: state.paperTone,
                     autoHideSidebar: state.autoHideSidebar,
-                    defaultOcrEngine: savedPrefs.defaultOcrEngine || 'otzaria_hybrid'
+                    defaultOcrEngine: 'heb_best'
                 }));
             } catch (e) {}
         }
@@ -544,7 +544,7 @@
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
                     state.ocrModelOverride = savedMeta.ocrModelOverride || null;
-                    selectedOcrEngine = state.ocrModelOverride || (['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid');
+                    selectedOcrEngine = 'heb_best';
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
@@ -559,7 +559,7 @@
                     state.trimMargins = false;
                     state.chapterIndex = null;
                     state.ocrModelOverride = null;
-                    selectedOcrEngine = ['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid';
+                    selectedOcrEngine = 'heb_best';
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
@@ -1884,8 +1884,8 @@
         // =========================================================================
         let tesseractWorkers = {};
         let customTrainedDataBytes = null;
-        let selectedOcrEngine = ['otzaria_hybrid', 'heb_best'].includes(savedPrefs.defaultOcrEngine) ? savedPrefs.defaultOcrEngine : 'otzaria_hybrid';
-        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'otzaria_hybrid';
+        let selectedOcrEngine = 'heb_best';
+        if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'heb_best';
         let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
