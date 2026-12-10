@@ -34,9 +34,17 @@ Create the installer:
 npm run dist:win
 ```
 
-The build needs internet once to fetch the pinned OCR model files and install the build dependencies. It then generates local Tailwind CSS, verifies the model checksums, initializes each Tesseract model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-1.3.0.exe`. The installed app itself does not need internet.
+The build needs internet once to fetch the pinned OCR model files and install the build dependencies. It then generates local Tailwind CSS, verifies the model checksums, initializes each Tesseract model from disk, launches hidden Chromium/Electron checks for PDF rendering, local OCR, and storage persistence, and repeats those checks against the packaged Windows application with external HTTP(S) requests blocked. It finally creates `dist/Otzar-Seforim-Setup-<version>.exe`. The installed app itself does not need internet.
 
-GitHub Actions builds a test installer for pull requests and pushes to `main`. A version tag such as `v1.3.0` publishes a GitHub Release containing the installer and update metadata. In the installed app, choose **Help → Check for Updates**; it checks GitHub Releases, downloads a newer version, and offers to restart and install it. Update checks need internet, but the installed reader and OCR remain fully offline.
+GitHub Actions builds a test installer for pull requests and pushes to `main`. In the installed app, use **Tools → Check for Updates**. The app uses GitHub Releases to detect and download updates, then offers to restart and install. Update checks need internet. The installed reader and OCR work offline.
+
+### Signed Windows releases
+
+Configure a verified publisher identity through a Windows signing provider. The workflow supports an existing electron-builder-compatible signing certificate supplied through the repository's `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` Actions secrets. Add credentials through GitHub Settings. For a cloud signing profile or hardware-backed signer, configure the provider in the build workflow and retain the signature checks.
+
+After checking the Windows CI artifact, dispatch **Build Windows desktop app** on `main` with **Publish a versioned GitHub Release** enabled, or push the matching version tag. The release workflow checks installer integrity, a fresh installation, and an upgrade from the public 1.3.4 installer with study metadata preserved. Public publishing requires a trusted Authenticode signature, a timestamp, and the verified publisher identity in the packaged updater configuration.
+
+The proof of Dicta's separate commercial permission is retained privately. The installer includes the required credit in **Settings** and the applicable upstream notices. Before selling a build, verify that customers can install it on a clean Windows computer and that the previous public build can download, install, restart, and retain study data through **Check for Updates**.
 
 ### Display quality
 

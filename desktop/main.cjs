@@ -394,6 +394,10 @@ function createWindow() {
           if (!window.pdfjsViewer?.PDFViewer) failures.push('PDF.js continuous viewer');
           if (!window.PDFLib) failures.push('PDF-Lib');
           if (!window.Tesseract) failures.push('Tesseract.js');
+          const credit = document.querySelector('#windowsDefaultModal img[src$="dicta-credit.png"]');
+          if (!credit || !credit.naturalWidth || !credit.parentElement.textContent.includes('DictaRashi')) {
+            failures.push('bundled DictaRashi attribution');
+          }
           if (failures.length) throw new Error('Missing runtime globals: ' + failures.join(', '));
 
           const uiFonts = await document.fonts.load('12px "Plus Jakarta Sans"');
