@@ -40,13 +40,13 @@ GitHub Actions builds a test installer for pull requests and pushes to `main`. I
 
 ### Offline USB installation
 
-Copy only the versioned `Otzar-Seforim-Setup-<version>.exe` to the USB drive. Run it on the target Windows x64 computer. The installer includes the app and OCR models, and a network connection is only needed for online update checks. The authorized public 1.3.5 release is unsigned, so Windows can show a publisher warning or block the installer under managed policies.
+Copy only the versioned `Otzar-Seforim-Setup-<version>.exe` to the USB drive. Run it on the target Windows x64 computer. The installer includes the app and OCR models, and a network connection is only needed for online update checks. The authorized public 1.3.6 release is unsigned, so Windows can show a publisher warning or block the installer under managed policies.
 
 ### Signed Windows releases
 
 Configure a verified publisher identity through a Windows signing provider. The workflow supports an existing electron-builder-compatible signing certificate supplied through the repository's `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` Actions secrets. Add credentials through GitHub Settings. For a cloud signing profile or hardware-backed signer, configure the provider in the build workflow and retain the signature checks.
 
-After checking the Windows CI artifact, dispatch **Build Windows desktop app** on `main` with **Publish a versioned GitHub Release** enabled, or push the matching version tag. The release workflow checks installer integrity, a fresh installation, and an upgrade from the public 1.3.4 installer with study metadata preserved. Public publishing requires a trusted Authenticode signature, a timestamp, and the verified publisher identity in the packaged updater configuration.
+After checking the Windows CI artifact, dispatch **Build Windows desktop app** on `main` with **Publish a versioned GitHub Release** enabled, or push the matching version tag. The release workflow checks installer integrity, a fresh installation, and an upgrade from the public 1.3.5 installer with study metadata preserved. Public publishing requires a trusted Authenticode signature, a timestamp, and the verified publisher identity in the packaged updater configuration.
 
 The proof of Dicta's separate commercial permission is retained privately. The installer includes the required credit in **Settings** and the applicable upstream notices. Before selling a build, verify that customers can install it on a clean Windows computer and that the previous public build can download, install, restart, and retain study data through **Check for Updates**.
 

@@ -14,8 +14,8 @@ async function main() {
   assert.ok(pkg.dependencies && pkg.dependencies['electron-updater'], 'electron-updater must be a production dependency');
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   const [major, minor, patch] = pkg.version.split('.').map(Number);
-  assert.ok(major > 1 || (major === 1 && (minor > 3 || (minor === 3 && patch > 4))),
-    'release version must be newer than the 1.3.4 upgrade baseline');
+  assert.ok(major > 1 || (major === 1 && (minor > 3 || (minor === 3 && patch > 5))),
+    'release version must be newer than the 1.3.5 upgrade baseline');
   assert.equal(pkg.build?.publish?.[0]?.provider, 'github', 'electron-builder must publish to GitHub Releases');
   assert.equal(pkg.build?.publish?.[0]?.owner, 'dakulefsky');
   assert.equal(pkg.build?.publish?.[0]?.repo, 'PDF');

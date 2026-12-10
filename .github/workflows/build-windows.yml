@@ -1,5 +1,5 @@
 name: Build Windows desktop app
-# Signed releases use a version tag or manual dispatch. Main also supports the authorized unsigned 1.3.5 marker.
+# Signed releases use a version tag or manual dispatch. Main also supports the authorized unsigned 1.3.6 marker.
 run-name: Windows desktop build (${{ github.event_name }} / ${{ github.ref_name }})
 
 on:
@@ -47,8 +47,8 @@ permissions:
   contents: write
 
 env:
-  UNSIGNED_135: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-unsigned-v1.3.5]')) }}
-  PUBLISH_WINDOWS: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-unsigned-v1.3.5]')) }}
+  UNSIGNED_136: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-unsigned-v1.3.6]')) }}
+  PUBLISH_WINDOWS: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-unsigned-v1.3.6]')) }}
 
 jobs:
   build-windows:
@@ -62,7 +62,7 @@ jobs:
         with:
           node-version: 24
       - name: Require signing for public Windows releases
-        if: env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_135 != 'true'
+        if: env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_136 != 'true'
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
         run: |
@@ -104,8 +104,8 @@ jobs:
         timeout-minutes: 15
       - name: Build unpacked Windows application
         env:
-          WIN_CSC_LINK: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_135 != 'true' && secrets.WIN_CSC_LINK || '' }}
-          WIN_CSC_KEY_PASSWORD: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_135 != 'true' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          WIN_CSC_LINK: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_136 != 'true' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_136 != 'true' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
         run: npx electron-builder --win dir --publish never
         timeout-minutes: 25
       - name: Run packaged offline smoke tests
@@ -113,8 +113,8 @@ jobs:
         timeout-minutes: 15
       - name: Package Windows installer
         env:
-          WIN_CSC_LINK: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_135 != 'true' && secrets.WIN_CSC_LINK || '' }}
-          WIN_CSC_KEY_PASSWORD: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_135 != 'true' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          WIN_CSC_LINK: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_136 != 'true' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ env.PUBLISH_WINDOWS == 'true' && env.UNSIGNED_136 != 'true' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
         run: npx electron-builder --win nsis --publish never
         timeout-minutes: 25
       - name: Verify generated updater files
@@ -156,7 +156,7 @@ jobs:
           }
         timeout-minutes: 5
 
-      - name: Verify upgrade from the public v1.3.4 installer
+      - name: Verify upgrade from the public v1.3.5 installer
         run: ./scripts/smoke-windows-upgrade.ps1
         timeout-minutes: 10
 
@@ -171,9 +171,9 @@ jobs:
             throw "Release tag must match package.json ($tag)"
           }
           $installer = "dist/Otzar-Seforim-Setup-$version.exe"
-          if ($env:UNSIGNED_135 -eq 'true') {
-            if ($version -ne '1.3.5') { throw 'Unsigned release authorization applies only to v1.3.5.' }
-            gh release create $tag $installer "$installer.blockmap" dist/latest.yml --target $env:GITHUB_SHA --latest --title "Otzar Seforim $tag" --notes "Standalone Windows x64 installer with bundled offline Hebrew and Rashi OCR. Copy only the EXE to a USB drive for offline installation. This release is unsigned. Includes the new Otzar Seforim logo, DictaRashi attribution, and an updated Windows updater."
+          if ($env:UNSIGNED_136 -eq 'true') {
+            if ($version -ne '1.3.6') { throw 'Unsigned release authorization applies only to v1.3.6.' }
+            gh release create $tag $installer "$installer.blockmap" dist/latest.yml --target $env:GITHUB_SHA --latest --title "Otzar Seforim $tag" --notes "Standalone Windows x64 installer with bundled offline Hebrew and Rashi OCR. Copy only the EXE to a USB drive for offline installation. This release is unsigned. Includes page-slider thumbnails and arrow-key scrolling in continuous view."
           } else {
             foreach ($file in @($installer, 'dist/win-unpacked/Otzar Seforim.exe')) {
               $signature = Get-AuthenticodeSignature -FilePath $file
