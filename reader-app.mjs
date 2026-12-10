@@ -232,7 +232,7 @@
 
         // IndexedDB Offline Storage
         const DB_NAME = 'OtzarSeforimOfflineDB';
-        const DB_VERSION = 2;
+        const DB_VERSION = 3;
         const STORE_RECENTS = 'recent_seforim';
         const STORE_META = 'sefer_metadata';
         const STORE_OCR_CACHE = 'chapter_ocr_cache';
@@ -247,7 +247,7 @@
                     if (!db.objectStoreNames.contains(STORE_RECENTS)) db.createObjectStore(STORE_RECENTS, { keyPath: 'id' });
                     if (!db.objectStoreNames.contains(STORE_META)) db.createObjectStore(STORE_META, { keyPath: 'seferId' });
                     if (db.objectStoreNames.contains('search_index')) db.deleteObjectStore('search_index');
-                    if (!db.objectStoreNames.contains(STORE_OCR_CACHE)) db.createObjectStore(STORE_OCR_CACHE, { keyPath: 'key' });
+                    if (db.objectStoreNames.contains(STORE_OCR_CACHE)) db.deleteObjectStore(STORE_OCR_CACHE);
                 };
                 req.onsuccess = (e) => {
                     dbInstance = e.target.result;
@@ -372,37 +372,6 @@
             } catch (e) {
                 return null;
             }
-        }
-
-        // Keep manual OCR only as a private cache for chapter/contents detection.
-        // It is never exposed to full-text search or indexed as searchable page text.
-        async function saveChapterOcrCache(seferId, seferTitle, pageNum, text, source = 'ocr', fingerprint = null) {
-            if (!seferId || !text || source !== 'ocr') return false;
-            try {
-                const db = await openDatabase();
-                const tx = db.transaction(STORE_OCR_CACHE, 'readwrite');
-                const recordFingerprint = fingerprint || (state.seferId === seferId && state.pdfDoc ? state.pdfDoc.fingerprints?.[0] || null : null);
-                tx.objectStore(STORE_OCR_CACHE).put({
-                    key: `${seferId}::${pageNum}`, seferId, seferTitle, pageNum,
-                    text, source: 'ocr', documentFingerprint: recordFingerprint,
-                    cachedAt: Date.now()
-                });
-                await waitForIndexedDbTransaction(tx);
-                return true;
-            } catch (_) { return false; }
-        }
-
-        async function getChapterOcrCacheForSefer(seferId) {
-            try {
-                const db = await openDatabase();
-                return await new Promise(resolve => {
-                    const tx = db.transaction(STORE_OCR_CACHE, 'readonly');
-                    const range = IDBKeyRange.bound(seferId + '::', seferId + '::' + String.fromCharCode(65535));
-                    const request = tx.objectStore(STORE_OCR_CACHE).getAll(range);
-                    request.onsuccess = () => resolve(request.result || []);
-                    request.onerror = () => resolve([]);
-                });
-            } catch (_) { return []; }
         }
 
         async function detectPdfTypographyProfile(pdfDoc) {
@@ -1101,6 +1070,17 @@
             let requestedDocument;
             let requestedPage;
             let requestId = 0;
+            const thumbnailCache = new WeakMap();
+            function cacheFor(pdf) {
+                if (!thumbnailCache.has(pdf)) thumbnailCache.set(pdf, new Map());
+                return thumbnailCache.get(pdf);
+            }
+            function displayThumbnail(thumbnail) {
+                canvas.width = thumbnail.width;
+                canvas.height = thumbnail.height;
+                canvas.getContext('2d').drawImage(thumbnail, 0, 0);
+                canvas.classList.remove('hidden');
+            }
 
             function hide() {
                 clearTimeout(pending);
@@ -1124,10 +1104,10 @@
                     rendering = task;
                     await task.promise;
                     if (id === requestId && pdf === state.pdfDoc) {
-                        canvas.width = thumbnail.width;
-                        canvas.height = thumbnail.height;
-                        canvas.getContext('2d').drawImage(thumbnail, 0, 0);
-                        canvas.classList.remove('hidden');
+                        const cache = cacheFor(pdf);
+                        cache.set(number, thumbnail);
+                        if (cache.size > 96) cache.delete(cache.keys().next().value);
+                        displayThumbnail(thumbnail);
                     }
                 } catch (error) {
                     if (error?.name !== 'RenderingCancelledException') console.info('Page preview unavailable:', error);
@@ -1153,7 +1133,9 @@
                 canvas.classList.add('hidden');
                 label.textContent = 'Page ' + number;
                 const id = ++requestId;
-                pending = setTimeout(() => void render(pdf, number, id), 65);
+                const cached = cacheFor(pdf).get(number);
+                if (cached) { displayThumbnail(cached); return; }
+                pending = setTimeout(() => void render(pdf, number, id), 12);
             }
 
             function fromSlider() {
@@ -1756,26 +1738,13 @@
             status.className = 'text-[10px] text-stone-400';
             status.textContent = saved
                 ? (saved.source === 'pdf-outline' ? 'תוכן מקורי מה־PDF' : 'תוכן שזוהה אוטומטית')
-                : 'מכין תוכן עניינים…';
-            const ocrCurrentPage = document.createElement('button');
-            ocrCurrentPage.type = 'button';
-            ocrCurrentPage.className = 'text-[10px] font-medium text-stone-600 hover:text-amber-900 px-2 py-1 rounded hover:bg-amber-50';
-            ocrCurrentPage.textContent = 'סרוק דף זה ב־OCR';
-            ocrCurrentPage.title = 'Save this page OCR only for table-of-contents detection';
-            ocrCurrentPage.addEventListener('click', async () => {
-                if (!state.pdfDoc || !state.seferId) return;
-                const text = await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage);
-                if (!text) return;
-                const saved = await saveChapterOcrCache(state.seferId, state.seferTitle, state.currentPage, text, 'ocr');
-                showToast(saved ? 'OCR saved for contents detection' : 'Could not save OCR cache');
-                if (saved) await renderPdfOutline(true);
-            });
+                : 'טוען תוכן עניינים מה־PDF…';
             const rebuild = document.createElement('button');
             rebuild.type = 'button';
             rebuild.className = 'text-[10px] font-semibold text-amber-800 hover:text-amber-950 px-2 py-1 rounded hover:bg-amber-50';
-            rebuild.textContent = saved ? 'סרוק מחדש' : 'סרוק';
+            rebuild.textContent = 'רענן';
             rebuild.addEventListener('click', () => renderPdfOutline(true));
-            header.append(status, ocrCurrentPage, rebuild);
+            header.append(status, rebuild);
             const list = document.createElement('div');
             list.className = 'p-2 space-y-0.5';
             outlineEl.append(header, list);
@@ -1785,7 +1754,7 @@
                 if (!entries?.length) {
                     const empty = document.createElement('div');
                     empty.className = 'text-center py-8 px-3 text-xs text-stone-400';
-                    empty.textContent = 'לא נמצאו כותרות ברורות. אפשר לנסות סריקה מחדש.';
+                    empty.textContent = 'אין תוכן עניינים מובנה בקובץ זה.';
                     list.appendChild(empty);
                     return;
                 }
@@ -1819,23 +1788,8 @@
             const targetSeferId = state.seferId;
             let buildPromise = state.chapterIndexPromise;
             if (!buildPromise) {
-                const existingPageRecords = await getChapterOcrCacheForSefer(targetSeferId);
-                if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
-                buildPromise = state.chapterIndexPromise;
-                if (!buildPromise) {
-                    const ocrTexts = Object.fromEntries(existingPageRecords
-                        .filter(record => record.source === 'ocr' && record.text && record.documentFingerprint === fingerprint)
-                        .map(record => [record.pageNum, record.text]));
-                    buildPromise = window.ChapterIndexer.build(targetPdfDoc, {
-                        ocrTexts,
-                        onProgress: (done, total) => {
-                            if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
-                                status.textContent = `בודק עמודים ${done}/${total}…`;
-                            }
-                        }
-                    });
-                    state.chapterIndexPromise = buildPromise;
-                }
+                buildPromise = window.ChapterIndexer.build(targetPdfDoc);
+                state.chapterIndexPromise = buildPromise;
             }
             try {
                 const result = await buildPromise;
@@ -1845,7 +1799,7 @@
                 if (state.pdfDoc !== targetPdfDoc || state.seferId !== targetSeferId) return;
                 status.textContent = result.source === 'pdf-outline'
                     ? 'תוכן מקורי מה־PDF'
-                    : `זוהו ${result.entries.length} כותרות${result.ocrPages ? ` · נעזר ב־OCR קיים ב־${result.ocrPages} עמודים` : ''}${result.scannedPages ? ` · ${result.scannedPages} עמודים סרוקים ללא טקסט או OCR` : ''}`;
+                    : 'אין תוכן עניינים מובנה';
                 renderEntries(result.entries);
             } catch (error) {
                 if (state.pdfDoc === targetPdfDoc && state.seferId === targetSeferId) {
@@ -4322,9 +4276,9 @@
             });
 
             document.getElementById('btnDownloadStandalone').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeEmailHtml').addEventListener('click', downloadStandaloneHtmlFile);
+            document.getElementById('btnWelcomeEmailHtml')?.addEventListener('click', downloadStandaloneHtmlFile);
             document.getElementById('btnEmailHtmlTop').addEventListener('click', downloadStandaloneHtmlFile);
-            document.getElementById('btnWelcomeDownloadExe').addEventListener('click', downloadSelfContainedExeBuilder);
+            document.getElementById('btnWelcomeDownloadExe')?.addEventListener('click', downloadSelfContainedExeBuilder);
             const btnDirectDownloadExe = document.getElementById('btnDirectDownloadExe');
             if (btnDirectDownloadExe) {
                 btnDirectDownloadExe.addEventListener('click', downloadSelfContainedExeBuilder);
