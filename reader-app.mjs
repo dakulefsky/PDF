@@ -816,6 +816,9 @@
 
         function updateReadingModeUI() {
             let scrollMode = state.readingMode === 'scroll';
+            els.seferSpreadContainer.classList.toggle('hidden', scrollMode);
+            els.continuousScrollContainer.classList.toggle('hidden', !scrollMode);
+            els.bookViewport.style.overflow = scrollMode ? 'hidden' : 'auto';
             if (scrollMode && state.pdfDoc) {
                 try {
                     const viewer = initContinuousPdfViewer();
@@ -836,6 +839,11 @@
             els.continuousScrollContainer.classList.toggle('hidden', !scrollMode);
             els.btnToggleScroll.classList.toggle('active', scrollMode);
             els.btnToggleScroll.setAttribute('aria-pressed', String(scrollMode));
+            els.btnToggleScroll.title = scrollMode ? 'Return to page mode' : 'Continuous vertical scrolling';
+            els.btnToggleScroll.querySelector('span').textContent = scrollMode ? 'Scrolling' : 'Scroll';
+            els.bookViewport.style.overflow = scrollMode ? 'hidden' : 'auto';
+            els.bookViewport.style.cursor = !scrollMode && state.activeTool === 'read' ? 'grab' : 'default';
+            if (scrollMode) requestAnimationFrame(() => continuousPdfViewer?.update());
             els.chavrusaSplitPane.classList.toggle('hidden', scrollMode || !state.splitViewActive);
             els.chavrusaSplitPane.classList.toggle('flex', !scrollMode && state.splitViewActive);
             if (!scrollMode) {
@@ -870,6 +878,8 @@
             state.isRendering = true;
 
             try {
+                const renderZoom = state.zoom;
+                const renderDocument = state.pdfDoc;
                 const pageA = state.currentPage;
                 const hasPageB = (state.spreadMode === 2) && (pageA + 1 <= state.totalPages);
                 const pageB = hasPageB ? pageA + 1 : null;
@@ -902,11 +912,12 @@
                     );
                 }
 
-                await renderPageSlot(pageA, els.pageSlotA, els.pdfCanvasA, els.hlCanvasA, els.pinsLayerA, els.pageFooterA, 'A', hasPageB);
+                await renderPageSlot(pageA, els.pageSlotA, els.pdfCanvasA, els.hlCanvasA, els.pinsLayerA, els.pageFooterA, 'A', hasPageB, renderZoom, renderDocument);
+                if (state.pdfDoc !== renderDocument || state.readingMode === 'scroll' || state.zoom !== renderZoom || state.currentPage !== pageA) return;
 
                 if (hasPageB) {
                     els.pageSlotB.classList.remove('hidden');
-                    await renderPageSlot(pageB, els.pageSlotB, els.pdfCanvasB, els.hlCanvasB, els.pinsLayerB, els.pageFooterB, 'B', true);
+                    await renderPageSlot(pageB, els.pageSlotB, els.pdfCanvasB, els.hlCanvasB, els.pinsLayerB, els.pageFooterB, 'B', true, renderZoom, renderDocument);
                 } else {
                     els.pageSlotB.classList.add('hidden');
                 }
@@ -928,15 +939,16 @@
             }
         }
 
-        async function renderPageSlot(pageNum, slotEl, pdfCanvas, hlCanvas, pinsLayer, footerEl, slotKey, isTwoPage) {
+        async function renderPageSlot(pageNum, slotEl, pdfCanvas, hlCanvas, pinsLayer, footerEl, slotKey, isTwoPage, renderZoom, renderDocument) {
             if (activePdfRenderTasks[slotKey]) {
                 try { activePdfRenderTasks[slotKey].cancel(); } catch (e) {}
                 activePdfRenderTasks[slotKey] = null;
             }
 
-            const page = await state.pdfDoc.getPage(pageNum);
+            const page = await renderDocument.getPage(pageNum);
+            if (state.pdfDoc !== renderDocument || state.readingMode === 'scroll') return;
             // High-DPI supersampling (minimum 2.5x) so small Rashi & Gemara print renders razor-sharp
-            const baseScale = (isTwoPage ? 0.92 : 1.15) * state.zoom;
+            const baseScale = (isTwoPage ? 0.92 : 1.15) * renderZoom;
             const viewport = page.getViewport({ scale: baseScale });
 
             const cssWidth = Math.floor(viewport.width);
@@ -964,13 +976,13 @@
             pdfCanvas.style.height = `${cssHeight}px`;
 
             const ctx = pdfCanvas.getContext('2d', { alpha: false });
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.fillStyle = '#fffdf9';
-            ctx.fillRect(0, 0, cssWidth, cssHeight);
+            ctx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
 
-            const renderTask = page.render({ canvasContext: ctx, viewport });
+            const renderTask = page.render({ canvasContext: ctx, viewport, transform: [dpr, 0, 0, dpr, 0, 0] });
             activePdfRenderTasks[slotKey] = renderTask;
             try {
                 await renderTask.promise;
@@ -1566,7 +1578,8 @@
         function attachPinPlacementEvents(slotEl, hlCanvas) {
             slotEl.addEventListener('click', (e) => {
                 if (state.activeTool !== 'note') return;
-                if (e.target.closest('.haarah-pin')) return;
+                if (e.target.closest('.haarah-pin, button, input, select, textarea, #chavrusaSplitPane')) return;
+                e.preventDefault();
 
                 const rect = slotEl.getBoundingClientRect();
                 const normX = Math.min(0.96, Math.max(0.04, (e.clientX - rect.left) / rect.width));
@@ -2741,6 +2754,9 @@
         }
 
         function setZoom(newZoom, immediateRender = true) {
+            clearTimeout(pinchSettleTimer);
+            pinchSettleTimer = null;
+            updateSpreadTransform(1);
             const clamped = Math.min(6, Math.max(0.5, Math.round(newZoom * 100) / 100));
             if (clamped === state.zoom && immediateRender) return;
             state.zoom = clamped;
@@ -2761,7 +2777,7 @@
         function schedulePinchSettleRender(targetZoom) {
             const ratio = targetZoom / state.zoom;
             updateZoomControls(targetZoom);
-            updateSpreadTransform(ratio);
+            if (state.readingMode !== 'scroll') updateSpreadTransform(ratio);
 
             if (pinchSettleTimer) clearTimeout(pinchSettleTimer);
             pinchSettleTimer = setTimeout(() => {
@@ -2847,7 +2863,7 @@
             let panStartY = 0;
 
             els.bookViewport.addEventListener('mousedown', (e) => {
-                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || state.zoom <= 1.02) return;
+                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || e.button !== 0) return;
                 if (e.target.closest('.haarah-pin')) return;
                 state.isPanning = true;
                 panStartX = e.clientX - state.panX;
@@ -2857,6 +2873,7 @@
 
             window.addEventListener('mousemove', (e) => {
                 if (!state.isPanning) return;
+                if (!(e.buttons & 1) || state.readingMode === 'scroll' || state.activeTool !== 'read') { state.isPanning = false; els.bookViewport.style.cursor = 'default'; return; }
                 state.panX = e.clientX - panStartX;
                 state.panY = e.clientY - panStartY;
                 updateSpreadTransform(1);
@@ -2865,9 +2882,10 @@
             window.addEventListener('mouseup', () => {
                 if (state.isPanning) {
                     state.isPanning = false;
-                    els.bookViewport.style.cursor = 'default';
+                    els.bookViewport.style.cursor = state.readingMode === 'pages' && state.activeTool === 'read' ? 'grab' : 'default';
                 }
             });
+            window.addEventListener('blur', () => { state.isPanning = false; els.bookViewport.style.cursor = 'default'; });
 
             // Optical Rashi Magnifier Loupe (Hold Alt while hovering over a Daf)
             const loupeCanvas = document.getElementById('opticalLoupe');
@@ -3754,6 +3772,10 @@
                 renderSpread();
             });
             els.btnToggleScroll.addEventListener('click', () => {
+                clearTimeout(pinchSettleTimer);
+                pinchSettleTimer = null;
+                state.isPanning = false;
+                resetPanOffset();
                 state.readingMode = state.readingMode === 'scroll' ? 'pages' : 'scroll';
                 updateReadingModeUI();
                 savePreferences();
