@@ -11,8 +11,8 @@ test('local asset service still serves the real HTML and JS independently of PDF
  const vm=require('node:vm');const http=require('node:http');const {createRequire}=require('node:module');
  const main=path.resolve(__dirname,'../desktop/main.cjs');const actualRequire=createRequire(main);
  let server;
- const electron={app:{setAppUserModelId(){},getPath:()=>os.tmpdir(),setPath(){},requestSingleInstanceLock:()=>false,quit(){}},ipcMain:{handle(){}}};
- const context=vm.createContext({require:(name)=>name==='electron'?electron:name==='electron-updater'?{autoUpdater:{}}:name==='node:http'?{createServer(handler){server=http.createServer(handler);const listen=server.listen.bind(server);server.listen=(_port,host,callback)=>listen(0,host,callback);return server;}}:actualRequire(name),__dirname:path.dirname(main),process,Buffer,console,setTimeout,clearTimeout,setImmediate});
+ const electron={app:{setAppUserModelId(){},getPath:()=>os.tmpdir(),getAppPath:()=>path.resolve(__dirname,'..'),setPath(){},requestSingleInstanceLock:()=>false,quit(){}},ipcMain:{handle(){}}};
+ const context=vm.createContext({require:(name)=>name==='electron'?electron:name==='electron-updater'?{autoUpdater:{}}:name==='node:http'?{createServer(handler){server=http.createServer(handler);const listen=server.listen.bind(server);server.listen=(_port,host,callback)=>listen(0,host,callback);return server;}}:actualRequire(name),__dirname:path.dirname(main),URL,process,Buffer,console,setTimeout,clearTimeout,setImmediate});
  vm.runInContext(await fs.readFile(main,'utf8'),context,{filename:main});
  await vm.runInContext('startAssetServer()',context);
  t.after(()=>new Promise(resolve=>server.close(resolve)));
