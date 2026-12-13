@@ -3,6 +3,11 @@ name: Build Windows desktop app
 run-name: Windows desktop build (${{ github.event_name }} / ${{ github.ref_name }})
 
 on:
+  workflow_call:
+    inputs:
+      source_ref:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       publish_release:
@@ -57,6 +62,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          repository: dakulefsky/PDF
+          ref: ${{ inputs.source_ref || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -84,6 +92,8 @@ jobs:
       - name: Verify offline assets
         run: npm run verify:offline-assets
         timeout-minutes: 10
+      - name: Verify document handoff boundaries
+        run: node --test scripts/test-file-handoff.cjs
       - name: Verify PDF.js security safeguards
         run: npm run verify:pdf-security
         timeout-minutes: 2

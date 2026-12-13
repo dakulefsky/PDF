@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   checkForUpdates() {
     return ipcRenderer.invoke('desktop:check-for-updates');
   },
+  openSuiteApp(appId) {
+    return ipcRenderer.invoke('desktop:open-suite-app',appId);
+  },
   openSuiteHome() {
     return ipcRenderer.invoke('desktop:open-suite-home');
   },

@@ -3368,6 +3368,14 @@
 
         function initNativeAppIntegration() {
             const isDesktopApp = Boolean(window.desktopAPI);
+            for (const [id, appId] of [['btnSuiteKtav','ktav'],['btnSuiteAudio','shiur-player']]) {
+                const available = isDesktopApp && typeof window.desktopAPI.openSuiteApp === 'function';
+                document.querySelector('#workspaceMenus [data-command="' + id + '"]')?.toggleAttribute('hidden', !available);
+                if (available) document.getElementById(id)?.addEventListener('click', async () => {
+                    try { await window.desktopAPI.openSuiteApp(appId); }
+                    catch { showToast('Install Sefer Suite Home to switch applications.'); }
+                });
+            }
             const suiteHomeButton = document.getElementById('btnOpenSuiteHome');
             const suiteHomeAvailable = isDesktopApp && typeof window.desktopAPI.openSuiteHome === 'function';
             document.querySelector('#workspaceMenus [data-command="btnOpenSuiteHome"]')?.toggleAttribute('hidden', !suiteHomeAvailable);

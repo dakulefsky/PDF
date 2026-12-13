@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
 const { autoUpdater } = require('electron-updater');
+const { validatePdfPath } = require('./file-handoff.cjs');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
 const ASSET_SERVER_PORT = 49173;
@@ -168,7 +169,8 @@ async function startAssetServer() {
         res.writeHead(403).end();
         return;
       }
-      const data = await fs.readFile(filePath);
+      await validatePdfPath(filePath);
+    const data = await fs.readFile(filePath);
       const headers = {
         'Content-Type': types[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
         'Content-Length': data.length,
@@ -683,10 +685,17 @@ ipcMain.handle('desktop:check-for-updates', async (event) => {
 });
 
 ipcMain.handle('desktop:open-suite-home', async (event) => {
-  if (!mainWindow || event.sender !== mainWindow.webContents) {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
     throw new Error('This request is not available from this window.');
   }
   await shell.openExternal('sefer-suite://home');
+  return true;
+});
+
+ipcMain.handle('desktop:open-suite-app', async (event, appId) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('Untrusted Suite request.');
+  if (!['ktav', 'shiur-player'].includes(appId)) throw new Error('Unknown Suite application.');
+  await shell.openExternal('sefer-suite://launch?app=' + appId);
   return true;
 });
 
@@ -716,6 +725,7 @@ async function openPdfPath(filePath, options = {}) {
   openingPdf = true;
   openingPdfPath = normalizedPath;
   try {
+    await validatePdfPath(filePath);
     const data = await fs.readFile(filePath);
     mainWindow.webContents.send('desktop:open-pdf', {
       name: path.basename(filePath),
