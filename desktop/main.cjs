@@ -62,9 +62,7 @@ if (!gotLock) {
       Menu.setApplicationMenu(null);
       createWindow();
       configureAutoUpdates();
-      // Use the same guarded update-check path for startup and manual checks.
-      // This prevents overlapping requests and keeps startup failures silent.
-      if (!smokeTest) setTimeout(() => { void checkForAppUpdates(); }, 15000);
+      // Network update operations begin only from the user's Check for updates command.
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -628,11 +626,16 @@ let updateCheckRunning = false;
 
 function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowDowngrade = false;
   autoUpdater.allowPrerelease = false;
-  autoUpdater.on('update-available', (info) => {
+  autoUpdater.on('update-available', async (info) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const choice=await dialog.showMessageBox(mainWindow,{type:'question',title:'Update available',message:`Download Otzar Seforim ${info.version}?`,detail:'The download starts only if you choose Download. Your PDFs and study data stay in place.',buttons:['Download','Cancel'],defaultId:0,cancelId:1});
+    if(choice.response!==0)return;
+    try { await autoUpdater.downloadUpdate(); } catch(error) { console.warn('Otzar update download failed:',error.message);return; }
+
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('desktop:update-status', {
         status: 'downloading',
