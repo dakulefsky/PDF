@@ -634,7 +634,6 @@ function configureAutoUpdates() {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     const choice=await dialog.showMessageBox(mainWindow,{type:'question',title:'Update available',message:`Download Otzar Seforim ${info.version}?`,detail:'The download starts only if you choose Download. Your PDFs and study data stay in place.',buttons:['Download','Cancel'],defaultId:0,cancelId:1});
     if(choice.response!==0)return;
-    try { await autoUpdater.downloadUpdate(); } catch(error) { console.warn('Otzar update download failed:',error.message);return; }
 
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('desktop:update-status', {
@@ -642,6 +641,7 @@ function configureAutoUpdates() {
         version: info.version
       });
     }
+    try { await autoUpdater.downloadUpdate(); } catch(error) { console.warn('Otzar update download failed:',error.message);return; }
   });
   // Keep technical updater diagnostics in the log, never in the user-facing UI.
   autoUpdater.on('error', (error) => {
