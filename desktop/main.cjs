@@ -682,14 +682,6 @@ ipcMain.handle('desktop:check-for-updates', async (event) => {
   return checkForAppUpdates();
 });
 
-ipcMain.handle('desktop:open-suite-home', async (event) => {
-  if (!mainWindow || event.sender !== mainWindow.webContents) {
-    throw new Error('This request is not available from this window.');
-  }
-  await shell.openExternal('sefer-suite://home');
-  return true;
-});
-
 
 async function choosePdf() {
   if (!mainWindow) return;
