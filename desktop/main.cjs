@@ -169,8 +169,7 @@ async function startAssetServer() {
         res.writeHead(403).end();
         return;
       }
-      await validatePdfPath(filePath);
-    const data = await fs.readFile(filePath);
+      const data = await fs.readFile(filePath);
       const headers = {
         'Content-Type': types[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
         'Content-Length': data.length,
