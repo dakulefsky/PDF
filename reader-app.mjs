@@ -3368,6 +3368,22 @@
 
         function initNativeAppIntegration() {
             const isDesktopApp = Boolean(window.desktopAPI);
+            const suiteHomeButton = document.getElementById('btnOpenSuiteHome');
+            if (suiteHomeButton) {
+                suiteHomeButton.classList.toggle('hidden', !isDesktopApp || typeof window.desktopAPI.openSuiteHome !== 'function');
+                if (isDesktopApp && typeof window.desktopAPI.openSuiteHome === 'function') {
+                    suiteHomeButton.addEventListener('click', async () => {
+                        suiteHomeButton.disabled = true;
+                        try {
+                            await window.desktopAPI.openSuiteHome();
+                        } catch (_) {
+                            showToast('Could not open Sefer Suite Home. Make sure it is installed.');
+                        } finally {
+                            suiteHomeButton.disabled = false;
+                        }
+                    });
+                }
+            }
             document.querySelector('#workspaceMenus [data-command="btnCheckForUpdates"]')?.toggleAttribute('hidden', !isDesktopApp);
             if (isDesktopApp) {
                 document.getElementById('btnInstallPwaAction')?.classList.add('hidden');
