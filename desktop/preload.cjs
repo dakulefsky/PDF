@@ -12,9 +12,6 @@ contextBridge.exposeInMainWorld('desktopAPI', {
   checkForUpdates() {
     return ipcRenderer.invoke('desktop:check-for-updates');
   },
-  openSuiteHome() {
-    return ipcRenderer.invoke('desktop:open-suite-home');
-  },
   onUpdateStatus(callback) {
     if (typeof callback !== 'function') return;
     ipcRenderer.on('desktop:update-status', (_event, status) => callback(status));
