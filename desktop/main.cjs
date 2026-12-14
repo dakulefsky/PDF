@@ -321,6 +321,11 @@ function createWindow() {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
         await readerReadyPromise;
+        const quickSwitcher = await mainWindow.webContents.executeJavaScript(`(() => {
+          const bar=document.getElementById('suiteQuickSwitch');
+          return Boolean(bar && !bar.hidden && bar.getBoundingClientRect().height>=20 && bar.querySelectorAll('[data-suite-command]').length===3);
+        })()`);
+        if (!quickSwitcher) throw new Error('One-click Suite navigation is not visible in the desktop reader.');
         if (fileOpenSmokeTest) {
           const startupPdf = process.argv.find((arg) => /\.pdf$/i.test(arg));
           if (!startupPdf) throw new Error('The packaged PDF launch test did not receive a PDF path.');

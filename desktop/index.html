@@ -829,9 +829,21 @@
         .dialog-heading h3 { font-size: 13.5px; }
         .modal-backdrop button, .modal-backdrop label[for] { border-radius: 4px; }
         :focus-visible { outline: 2px solid #1f4b7a; outline-offset: -2px; }
+        .suite-quick-switch { min-height:32px; display:flex; align-items:center; gap:4px; padding:2px 12px; border-bottom:1px solid var(--suite-line); background:#f7f8fa; color:#5b6270; font-size:11px; overflow-x:auto; flex-shrink:0; }
+        .suite-quick-switch[hidden] { display:none; }
+        .suite-quick-switch button,.suite-quick-switch [aria-current] { border:0; border-radius:4px; padding:4px 8px; background:transparent; white-space:nowrap; }
+        .suite-quick-switch button:hover,.suite-quick-switch [aria-current] { color:#1f4b7a; background:#eaf0f6; }
+        .suite-quick-switch [aria-current] { font-weight:600; }
 </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
+
+    <nav id="suiteQuickSwitch" class="suite-quick-switch" aria-label="Sefer Suite applications / יישומי החבילה" hidden>
+        <button type="button" data-suite-command="btnOpenSuiteHome" title="Suite Home / דף הבית של החבילה">Sefer Suite</button><span aria-hidden="true">·</span>
+        <button type="button" data-suite-command="btnSuiteAudio" title="Switch to ShiurPlayer / מעבר לנגן השיעורים">ShiurPlayer</button>
+        <button type="button" data-suite-command="btnSuiteKtav" title="Switch to Ktav / מעבר לכתב">כתב · Ktav</button>
+        <span aria-current="page">אוצר הספרים · Otzar</span>
+    </nav>
 
     <!-- ==========================================================================
          TOP NAVIGATION BAR

@@ -3368,6 +3368,14 @@
 
         function initNativeAppIntegration() {
             const isDesktopApp = Boolean(window.desktopAPI);
+            const quickSwitch = document.getElementById('suiteQuickSwitch');
+            if (quickSwitch) {
+                quickSwitch.hidden = !isDesktopApp || typeof window.desktopAPI.openSuiteApp !== 'function';
+                quickSwitch.querySelectorAll('[data-suite-command]').forEach(button => {
+                    button.addEventListener('click', () => document.getElementById(button.dataset.suiteCommand)?.click());
+                });
+            }
+
             for (const [id, appId] of [['btnSuiteKtav','ktav'],['btnSuiteAudio','shiur-player']]) {
                 const available = isDesktopApp && typeof window.desktopAPI.openSuiteApp === 'function';
                 document.querySelector('#workspaceMenus [data-command="' + id + '"]')?.toggleAttribute('hidden', !available);
