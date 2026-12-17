@@ -676,7 +676,11 @@
                 }
             });
             continuousPdfEventBus.on('pagerendered', event => {
-                if (state.readingMode === 'scroll' && state.pdfDoc) {
+                if (state.readingMode === 'scroll' && state.pdfDoc === continuousPdfDocument) {
+                    const bitmap = event.source?.canvas;
+                    if (state.pdfDoc && bitmap && !event.cssTransform && !event.isDetailView && !event.error) {
+                        cacheRenderedPagePreview(state.pdfDoc, event.pageNumber, bitmap);
+                    }
                     requestAnimationFrame(() => renderContinuousPageLayers(event.pageNumber));
                 }
             });
@@ -718,7 +722,7 @@
         }
 
         function renderContinuousPageLayers(pageNumber) {
-            if (!continuousPdfViewer) return;
+            if (!continuousPdfViewer || !state.pdfDoc || continuousPdfDocument !== state.pdfDoc) return;
             const pageView = continuousPdfViewer.getPageView(pageNumber - 1);
             const pageDiv = pageView && pageView.div;
             const pdfCanvas = pageDiv && pageDiv.querySelector('canvas');
@@ -964,6 +968,7 @@
             const footerEl = els[`pageFooter${slotKey}`];
             const { cssWidth, cssHeight, dpr } = frame;
 
+            cacheRenderedPagePreview(state.pdfDoc, pageNum, frame.bitmap);
             commitPageBitmap(frame, slotEl, els[`pdfCanvas${slotKey}`]);
             slotEl.classList.remove('spine-crease-left', 'spine-crease-right');
             if (isTwoPage) {
@@ -1066,22 +1071,43 @@
             renderSpread(dir);
         }
 
+        const pagePreviewCache = new WeakMap();
+
+        function previewCacheFor(pdf) {
+            if (!pagePreviewCache.has(pdf)) pagePreviewCache.set(pdf, new Map());
+            return pagePreviewCache.get(pdf);
+        }
+
+        function createPagePreview(width, height) {
+            const scale = Math.min(108 / width, 144 / height);
+            const thumbnail = document.createElement('canvas');
+            thumbnail.width = Math.max(1, Math.round(width * scale));
+            thumbnail.height = Math.max(1, Math.round(height * scale));
+            return { thumbnail, scale };
+        }
+
+        function cachePagePreview(pdf, number, thumbnail) {
+            const cache = previewCacheFor(pdf);
+            cache.set(number, thumbnail);
+            if (cache.size > 96) cache.delete(cache.keys().next().value);
+        }
+
+        function cacheRenderedPagePreview(pdf, number, canvas) {
+            if (!canvas.width || !canvas.height || previewCacheFor(pdf).has(number)) return;
+            const { thumbnail } = createPagePreview(canvas.width, canvas.height);
+            thumbnail.getContext('2d').drawImage(canvas, 0, 0, thumbnail.width, thumbnail.height);
+            cachePagePreview(pdf, number, thumbnail);
+        }
+
         function initPageScrubberPreview() {
             const slider = els.pageScrubber;
             const preview = els.pageScrubberPreview;
             if (!preview) return;
             const canvas = preview.querySelector('canvas');
             const label = preview.querySelector('span');
-            let pending;
-            let rendering;
-            let requestedDocument;
-            let requestedPage;
-            let requestId = 0;
-            const thumbnailCache = new WeakMap();
-            function cacheFor(pdf) {
-                if (!thumbnailCache.has(pdf)) thumbnailCache.set(pdf, new Map());
-                return thumbnailCache.get(pdf);
-            }
+            let requested = null;
+            let rendering = false;
+
             function displayThumbnail(thumbnail) {
                 canvas.width = thumbnail.width;
                 canvas.height = thumbnail.height;
@@ -1090,36 +1116,41 @@
             }
 
             function hide() {
-                clearTimeout(pending);
-                rendering?.cancel();
-                requestedDocument = null;
-                requestId++;
+                requested = null;
                 preview.classList.add('hidden');
             }
 
-            async function render(pdf, number, id) {
-                let task;
+            async function renderRequestedPreview() {
+                if (rendering || !requested || requested.pdf !== state.pdfDoc) return;
+                const request = requested;
+                const { pdf, number } = request;
+                const cached = previewCacheFor(pdf).get(number);
+                if (cached) {
+                    displayThumbnail(cached);
+                    return;
+                }
+
+                rendering = true;
                 try {
                     const page = await pdf.getPage(number);
-                    if (id !== requestId || pdf !== state.pdfDoc) return;
-                    const size = page.getViewport({ scale: 1 });
-                    const viewport = page.getViewport({ scale: Math.min(108 / size.width, 144 / size.height) });
-                    const thumbnail = document.createElement('canvas');
-                    thumbnail.width = Math.max(1, Math.ceil(viewport.width));
-                    thumbnail.height = Math.max(1, Math.ceil(viewport.height));
-                    task = page.render({ canvasContext: thumbnail.getContext('2d'), viewport });
-                    rendering = task;
-                    await task.promise;
-                    if (id === requestId && pdf === state.pdfDoc) {
-                        const cache = cacheFor(pdf);
-                        cache.set(number, thumbnail);
-                        if (cache.size > 96) cache.delete(cache.keys().next().value);
+                    if (requested?.pdf !== pdf || pdf !== state.pdfDoc) return;
+                    let thumbnail = previewCacheFor(pdf).get(number);
+                    if (!thumbnail) {
+                        const size = page.getViewport({ scale: 1 });
+                        const frame = createPagePreview(size.width, size.height);
+                        thumbnail = frame.thumbnail;
+                        const viewport = page.getViewport({ scale: frame.scale });
+                        await page.render({ canvasContext: thumbnail.getContext('2d'), viewport }).promise;
+                        cachePagePreview(pdf, number, thumbnail);
+                    }
+                    if (requested?.pdf === pdf && requested.number === number && pdf === state.pdfDoc) {
                         displayThumbnail(thumbnail);
                     }
                 } catch (error) {
-                    if (error?.name !== 'RenderingCancelledException') console.info('Page preview unavailable:', error);
+                    console.info('Page preview unavailable:', error);
                 } finally {
-                    if (rendering === task) rendering = null;
+                    rendering = false;
+                    if (requested !== request) void renderRequestedPreview();
                 }
             }
 
@@ -1131,18 +1162,17 @@
                 preview.style.left = Math.max(8, Math.min(innerWidth - 130, center - 61)) + 'px';
                 preview.style.bottom = Math.max(8, innerHeight - rect.top + 8) + 'px';
                 preview.classList.remove('hidden');
-                if (pdf === requestedDocument && number === requestedPage) return;
+                if (pdf === requested?.pdf && number === requested.number) return;
 
-                requestedDocument = pdf;
-                requestedPage = number;
-                clearTimeout(pending);
-                rendering?.cancel();
-                canvas.classList.add('hidden');
+                requested = { pdf, number };
                 label.textContent = 'Page ' + number;
-                const id = ++requestId;
-                const cached = cacheFor(pdf).get(number);
-                if (cached) { displayThumbnail(cached); return; }
-                pending = setTimeout(() => void render(pdf, number, id), 12);
+                const cached = previewCacheFor(pdf).get(number);
+                if (cached) {
+                    displayThumbnail(cached);
+                } else {
+                    canvas.classList.add('hidden');
+                    void renderRequestedPreview();
+                }
             }
 
             function fromSlider() {
