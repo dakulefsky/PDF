@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
 const { autoUpdater } = require('electron-updater');
+const { validatePdfPath } = require('./file-handoff.cjs');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
 const ASSET_SERVER_PORT = 49173;
@@ -61,9 +62,7 @@ if (!gotLock) {
       Menu.setApplicationMenu(null);
       createWindow();
       configureAutoUpdates();
-      // Use the same guarded update-check path for startup and manual checks.
-      // This prevents overlapping requests and keeps startup failures silent.
-      if (!smokeTest) setTimeout(() => { void checkForAppUpdates(); }, 15000);
+      // Network update operations begin only from the user's Check for updates command.
       const startupPdf = process.argv.slice(1).find((arg) => /\.pdf$/i.test(arg));
       if (startupPdf) pendingPdfPath = startupPdf;
     } catch (error) {
@@ -322,6 +321,11 @@ function createWindow() {
     mainWindow.webContents.once('did-finish-load', async () => {
       try {
         await readerReadyPromise;
+        const quickSwitcher = await mainWindow.webContents.executeJavaScript(`(() => {
+          const bar=document.getElementById('suiteQuickSwitch');
+          return Boolean(bar && !bar.hidden && bar.getBoundingClientRect().height>=20 && bar.querySelectorAll('[data-suite-command]').length===3);
+        })()`);
+        if (!quickSwitcher) throw new Error('One-click Suite navigation is not visible in the desktop reader.');
         if (fileOpenSmokeTest) {
           const startupPdf = process.argv.find((arg) => /\.pdf$/i.test(arg));
           if (!startupPdf) throw new Error('The packaged PDF launch test did not receive a PDF path.');
@@ -639,17 +643,22 @@ let updateCheckRunning = false;
 
 function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowDowngrade = false;
   autoUpdater.allowPrerelease = false;
-  autoUpdater.on('update-available', (info) => {
+  autoUpdater.on('update-available', async (info) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const choice=await dialog.showMessageBox(mainWindow,{type:'question',title:'Update available',message:`Download Otzar Seforim ${info.version}?`,detail:'The download starts only if you choose Download. Your PDFs and study data stay in place.',buttons:['Download','Cancel'],defaultId:0,cancelId:1});
+    if(choice.response!==0)return;
+
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('desktop:update-status', {
         status: 'downloading',
         version: info.version
       });
     }
+    try { await autoUpdater.downloadUpdate(); } catch(error) { console.warn('Otzar update download failed:',error.message);return; }
   });
   // Keep technical updater diagnostics in the log, never in the user-facing UI.
   autoUpdater.on('error', (error) => {
@@ -694,6 +703,21 @@ ipcMain.handle('desktop:check-for-updates', async (event) => {
   return checkForAppUpdates();
 });
 
+ipcMain.handle('desktop:open-suite-home', async (event) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+    throw new Error('This request is not available from this window.');
+  }
+  await shell.openExternal('sefer-suite://home');
+  return true;
+});
+
+ipcMain.handle('desktop:open-suite-app', async (event, appId) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('Untrusted Suite request.');
+  if (!['ktav', 'shiur-player'].includes(appId)) throw new Error('Unknown Suite application.');
+  await shell.openExternal('sefer-suite://launch?app=' + appId);
+  return true;
+});
+
 
 async function choosePdf() {
   if (!mainWindow) return;
@@ -720,6 +744,7 @@ async function openPdfPath(filePath, options = {}) {
   openingPdf = true;
   openingPdfPath = normalizedPath;
   try {
+    await validatePdfPath(filePath);
     const data = await fs.readFile(filePath);
     mainWindow.webContents.send('desktop:open-pdf', {
       name: path.basename(filePath),

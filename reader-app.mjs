@@ -3398,6 +3398,34 @@
 
         function initNativeAppIntegration() {
             const isDesktopApp = Boolean(window.desktopAPI);
+            const quickSwitch = document.getElementById('suiteQuickSwitch');
+            if (quickSwitch) {
+                quickSwitch.hidden = !isDesktopApp || typeof window.desktopAPI.openSuiteApp !== 'function';
+                quickSwitch.querySelectorAll('[data-suite-command]').forEach(button => {
+                    button.addEventListener('click', () => document.getElementById(button.dataset.suiteCommand)?.click());
+                });
+            }
+
+            for (const [id, appId] of [['btnSuiteKtav','ktav'],['btnSuiteAudio','shiur-player']]) {
+                const available = isDesktopApp && typeof window.desktopAPI.openSuiteApp === 'function';
+                document.querySelector('#workspaceMenus [data-command="' + id + '"]')?.toggleAttribute('hidden', !available);
+                if (available) document.getElementById(id)?.addEventListener('click', async () => {
+                    try { await window.desktopAPI.openSuiteApp(appId); }
+                    catch { showToast('Install Sefer Suite Home to switch applications.'); }
+                });
+            }
+            const suiteHomeButton = document.getElementById('btnOpenSuiteHome');
+            const suiteHomeAvailable = isDesktopApp && typeof window.desktopAPI.openSuiteHome === 'function';
+            document.querySelector('#workspaceMenus [data-command="btnOpenSuiteHome"]')?.toggleAttribute('hidden', !suiteHomeAvailable);
+            if (suiteHomeButton && suiteHomeAvailable) {
+                suiteHomeButton.addEventListener('click', async () => {
+                    try {
+                        await window.desktopAPI.openSuiteHome();
+                    } catch (_) {
+                        showToast('Could not open Sefer Suite Home. Make sure it is installed.');
+                    }
+                });
+            }
             document.querySelector('#workspaceMenus [data-command="btnCheckForUpdates"]')?.toggleAttribute('hidden', !isDesktopApp);
             if (isDesktopApp) {
                 document.getElementById('btnInstallPwaAction')?.classList.add('hidden');

@@ -80,7 +80,7 @@
         }
 
         body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
             background-color: var(--bg-desk);
             color: var(--ink-primary);
             overflow: hidden;
@@ -366,7 +366,7 @@
 
         /* Subtle Keycap Badge */
         .kbd-cap {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Plus Jakarta Sans', sans-serif;
             font-size: 10px;
             font-weight: 500;
             padding: 2px 5px;
@@ -448,7 +448,7 @@
             --suite-line: #e2e5ea;
         }
         body {
-            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
             background-color: var(--suite-desk);
             color: var(--ink-primary);
         }
@@ -829,9 +829,21 @@
         .dialog-heading h3 { font-size: 13.5px; }
         .modal-backdrop button, .modal-backdrop label[for] { border-radius: 4px; }
         :focus-visible { outline: 2px solid #1f4b7a; outline-offset: -2px; }
+        .suite-quick-switch { min-height:32px; display:flex; align-items:center; gap:4px; padding:2px 12px; border-bottom:1px solid var(--suite-line); background:#f7f8fa; color:#5b6270; font-size:11px; overflow-x:auto; flex-shrink:0; }
+        .suite-quick-switch[hidden] { display:none; }
+        .suite-quick-switch button,.suite-quick-switch [aria-current] { border:0; border-radius:4px; padding:4px 8px; background:transparent; white-space:nowrap; }
+        .suite-quick-switch button:hover,.suite-quick-switch [aria-current] { color:#1f4b7a; background:#eaf0f6; }
+        .suite-quick-switch [aria-current] { font-weight:600; }
 </style>
 </head>
 <body class="h-screen w-screen flex flex-col select-none overflow-hidden">
+
+    <nav id="suiteQuickSwitch" class="suite-quick-switch" aria-label="Sefer Suite applications / יישומי החבילה" hidden>
+        <button type="button" data-suite-command="btnOpenSuiteHome" title="Suite Home / דף הבית של החבילה">Sefer Suite</button><span aria-hidden="true">·</span>
+        <button type="button" data-suite-command="btnSuiteAudio" title="Switch to ShiurPlayer / מעבר לנגן השיעורים">ShiurPlayer</button>
+        <button type="button" data-suite-command="btnSuiteKtav" title="Switch to Ktav / מעבר לכתב">כתב · Ktav</button>
+        <span aria-current="page">אוצר הספרים · Otzar</span>
+    </nav>
 
     <!-- ==========================================================================
          TOP NAVIGATION BAR
@@ -846,6 +858,9 @@
                 <summary>File</summary>
                 <div class="workspace-menu-list">
                     <button type="button" data-command="pdfFileInput">Open PDF…<kbd>Ctrl+O</kbd></button>
+                    <button type="button" data-command="btnOpenSuiteHome">Open Sefer Suite Home</button>
+                    <button type="button" data-command="btnSuiteKtav">Switch to Ktav · כתב</button>
+                    <button type="button" data-command="btnSuiteAudio">Switch to ShiurPlayer</button>
                     <button type="button" data-command="btnScanFolder">Open library folder…</button>
                     <button type="button" data-command="btnOpenPrintModal" data-needs-pdf disabled>Print or export…<kbd>Ctrl+P</kbd></button>
                 </div>
@@ -902,6 +917,9 @@
 <input id="folderInputFallback" type="file" webkitdirectory directory multiple class="hidden" />
 <button id="btnDirectDownloadExe" class="hidden"></button>
 <button id="btnEmailHtmlTop" class="hidden" aria-hidden="true"></button>
+<button id="btnSuiteKtav" class="hidden" type="button" aria-hidden="true"></button>
+<button id="btnSuiteAudio" class="hidden" type="button" aria-hidden="true"></button>
+<button id="btnOpenSuiteHome" class="hidden" type="button" aria-hidden="true"></button>
     </header>
 
     <div id="appUpdateNotice" class="hidden" role="status" aria-live="polite">

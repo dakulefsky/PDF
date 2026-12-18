@@ -34,6 +34,9 @@ async function main() {
   assert.doesNotMatch(main, /process\.env\.(?:GH_TOKEN|GITHUB_TOKEN)/, 'installed app must not depend on a developer-only GitHub token');
   assert.match(main, /error\?\.code === 'EADDRINUSE'/, 'startup errors must distinguish port conflicts from other failures');
   assert.match(main, /autoUpdater\.quitAndInstall/);
+  assert.match(main, /autoUpdater\.autoDownload = false/);
+  assert.match(main, /autoUpdater\.autoInstallOnAppQuit = false/);
+  assert.doesNotMatch(main, /setTimeout\([^;]+checkForAppUpdates/);
   assert.match(main, /update-downloaded/);
   assert.match(workflow, /publish_release/);
   assert.match(workflow, /gh release create/);
