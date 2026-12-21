@@ -13,7 +13,8 @@ let openingPdfPath = null;
 let readerReadyHandler = null;
 let assetServer;
 let assetServerPort;
-const persistenceSmokeTest = process.argv.includes('--smoke-test-persist');
+const legacyPersistenceSmokeTest = process.argv.includes('--smoke-test-persist-legacy');
+const persistenceSmokeTest = process.argv.includes('--smoke-test-persist') || legacyPersistenceSmokeTest;
 const fileOpenSmokeTest = process.argv.includes('--smoke-test-file-open');
 const smokeTest = process.argv.includes('--smoke-test') || persistenceSmokeTest || fileOpenSmokeTest;
 const blockedExternalRequests = [];
@@ -375,9 +376,14 @@ function createWindow() {
             };
           })`);
           if (!persisted) throw new Error('IndexedDB study metadata did not persist across app launches');
-          const sidebarsRestored = await mainWindow.webContents.executeJavaScript(`['left', 'right'].every(side =>
-            getComputedStyle(document.getElementById(side + 'Sidebar')).display === 'none')`);
-          if (!sidebarsRestored) throw new Error('Closed sidebar preferences did not persist across app launches');
+          const sidebarsRestored = await mainWindow.webContents.executeJavaScript(`(() => {
+            const leftHidden = getComputedStyle(document.getElementById('leftSidebar')).display === 'none';
+            const rightHidden = getComputedStyle(document.getElementById('rightSidebar')).display === 'none';
+            return leftHidden === ${!legacyPersistenceSmokeTest} && rightHidden;
+          })()`);
+          if (!sidebarsRestored) throw new Error(legacyPersistenceSmokeTest
+            ? 'Legacy sidebar preferences did not migrate to the default layout'
+            : 'Closed sidebar preferences did not persist across app launches');
           assertNoExternalRequests();
           process.stdout.write('Desktop storage persistence smoke test passed.\\n');
           app.quit();
