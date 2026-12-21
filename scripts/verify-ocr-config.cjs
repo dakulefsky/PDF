@@ -193,7 +193,7 @@ async function main() {
   assert.match(html, /<details class="ocr-advanced-models">/);
   assert.match(html, /<footer id="bottomHud"/);
   assert.match(html, /id="pageScrubberLabel"/);
-  assert.match(html, /#continuousScrollContainer::-webkit-scrollbar \{ width: 12px; \}/);
+  assert.match(html, /#continuousScrollContainer::-webkit-scrollbar \{ width: 14px; height: 14px; \}/);
   assert.ok(html.indexOf('id="studyToolsBar"') < html.indexOf('<main id="readingStage"'), 'desktop study tools must stay outside the reading surface');
   assert.ok(html.indexOf('id="studyToolsBar"') < html.indexOf('id="bookViewport"'), 'study toolbar must sit above the book viewport');
   assert.match(appSource, /pdfDoc\.getMetadata\(\)/);

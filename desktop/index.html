@@ -119,9 +119,10 @@
             border: 2px solid transparent;
             background-clip: padding-box;
         }
-        #continuousScrollContainer::-webkit-scrollbar { width: 12px; }
-        #continuousScrollContainer::-webkit-scrollbar-thumb { background: rgba(28, 25, 23, 0.38); border: 2px solid #f1efe9; }
-        #continuousScrollContainer::-webkit-scrollbar-thumb:hover { background: rgba(28, 25, 23, 0.58); }
+        #bookViewport::-webkit-scrollbar { width: 14px; height: 14px; }
+        #continuousScrollContainer::-webkit-scrollbar { width: 14px; height: 14px; }
+        #bookViewport::-webkit-scrollbar-thumb, #continuousScrollContainer::-webkit-scrollbar-thumb { background: rgba(28, 25, 23, 0.38); border: 2px solid #f1efe9; }
+        #bookViewport::-webkit-scrollbar-thumb:hover, #continuousScrollContainer::-webkit-scrollbar-thumb:hover { background: rgba(28, 25, 23, 0.58); }
 
         /* Reading Desk Canvas */
         .reading-desk {
@@ -160,7 +161,7 @@
             max-width: calc(100vw - 2rem);
         }
 
-        #bookViewport { position: relative; }
+        #bookViewport { position: relative; overscroll-behavior: contain; }
         #bookViewport:not(.hidden) { display: flex; align-items: safe center; justify-content: safe center; }
         #continuousScrollContainer { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #f1efe9; padding: 22px 0 84px; }
         #continuousPdfViewer { direction: ltr; min-width: 100%; width: max-content; }
@@ -1239,7 +1240,7 @@
             </button>
         </div>
         <div class="flex items-center gap-2 w-36 sm:w-52">
-                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-2 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" />
+                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-4 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" />
                     <span id="pageScrubberLabel" class="status-value text-stone-600 tabular-nums whitespace-nowrap">1 / 1</span>
                 </div>
         <div class="status-zoom flex items-center gap-1">

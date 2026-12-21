@@ -738,13 +738,18 @@
             return continuousPdfViewer;
         }
 
+        let pageScrubberDragging = false;
+        function syncPageScrubber(pageNumber) {
+            if (pageScrubberDragging) return;
+            els.pageScrubber.value = pageNumber;
+            els.pageScrubberLabel.textContent = `${pageNumber} / ${state.totalPages}`;
+        }
+
         function updateCurrentPageChrome(pageNumber) {
             const target = Math.min(state.totalPages, Math.max(1, Math.floor(pageNumber)));
             state.currentPage = target;
             els.pageNumberInput.value = target;
-            els.pageScrubber.value = target;
-            const scrubberLabel = document.getElementById('pageScrubberLabel');
-            if (scrubberLabel) scrubberLabel.textContent = `${target} / ${state.totalPages}`;
+            syncPageScrubber(target);
             const dafText = pageToDafLabel(target);
             els.dafBadgeHebrew.textContent = dafText;
             els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
@@ -902,9 +907,7 @@
                 const pageB = hasPageB ? pageA + 1 : null;
 
                 els.pageNumberInput.value = pageA;
-                els.pageScrubber.value = pageA;
-                const scrubberLabel = document.getElementById('pageScrubberLabel');
-                if (scrubberLabel) scrubberLabel.textContent = `${pageA} / ${state.totalPages}`;
+                syncPageScrubber(pageA);
                 const dafText = pageToDafLabel(pageA);
                 els.dafBadgeHebrew.textContent = dafText;
                 els.haarahTargetPageLabel.textContent = `${dafText} (עמ׳ ${pageA})`;
@@ -3169,50 +3172,104 @@
 
             window.addEventListener('wheel', handleWheelPinch, { passive: false, capture: true });
 
-            // Page mode still supports native scrolling inside a zoomed page. Only
-            // turn a page when a vertical wheel/trackpad gesture reaches an edge.
+            // Page mode uses native scroll positions. A gesture that starts
+            // inside a page cannot turn it on momentum alone: stop and scroll
+            // again at the edge. Fit-page mode still advances with a normal notch.
+            const viewport = els.bookViewport;
             let edgeDelta = 0;
-            let lastEdgeWheel = 0;
+            let lastWheelAt = -Infinity;
+            let gestureDirection = 0;
+            let gestureBlocked = false;
             let lastTurn = -Infinity;
-            let lastWheelDocument = null;
-            els.bookViewport.addEventListener('wheel', (e) => {
+            let wheelContext = null;
+            let draggingScrollbar = false;
+
+            function blockEdgeGesture() {
+                edgeDelta = 0;
+                gestureBlocked = true;
+                lastWheelAt = performance.now();
+            }
+
+            function overScrollbar(event) {
+                const rect = viewport.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX >= rect.right ||
+                    event.clientY < rect.top || event.clientY >= rect.bottom) return false;
+                const x = event.clientX - rect.left, y = event.clientY - rect.top;
+                return x < viewport.clientLeft || x >= viewport.clientLeft + viewport.clientWidth ||
+                    y < viewport.clientTop || y >= viewport.clientTop + viewport.clientHeight;
+            }
+
+            viewport.addEventListener('pointerdown', event => {
+                if (state.readingMode === 'pages' && overScrollbar(event)) {
+                    draggingScrollbar = true;
+                    blockEdgeGesture();
+                }
+            }, true);
+            function releaseScrollbar() {
+                if (draggingScrollbar) blockEdgeGesture();
+                draggingScrollbar = false;
+            }
+            window.addEventListener('pointerup', releaseScrollbar, true);
+            window.addEventListener('pointercancel', releaseScrollbar, true);
+            window.addEventListener('blur', releaseScrollbar);
+
+            viewport.addEventListener('wheel', (e) => {
                 if (!state.pdfDoc || state.readingMode !== 'pages' || e.defaultPrevented
                     || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !e.deltaY
                     || Math.abs(e.deltaX) > Math.abs(e.deltaY)
-                    || e.target.closest('button, input, select, textarea, [contenteditable]')
-                    || state.isPanning || state.isPinching) return;
-                const viewport = els.bookViewport;
+                    || e.target.closest('button, input, select, textarea, [contenteditable]')) return;
                 const now = performance.now();
-                if (lastWheelDocument !== state.pdfDoc) {
+                const context = [state.pdfDoc, state.currentPage, state.zoom, state.spreadMode];
+                if (!wheelContext || context.some((value, i) => value !== wheelContext[i])) {
+                    // Preserve the momentum lock across an automatic page turn.
+                    if (!wheelContext || wheelContext[0] !== state.pdfDoc) {
+                        lastWheelAt = lastTurn = -Infinity;
+                    }
                     edgeDelta = 0;
-                    lastEdgeWheel = 0;
-                    lastTurn = -Infinity;
-                    lastWheelDocument = state.pdfDoc;
+                    gestureDirection = 0;
+                    gestureBlocked = now - lastWheelAt <= 240;
+                    wheelContext = context;
                 }
-                if (state.isRendering) {
-                    e.preventDefault();
-                    edgeDelta = 0;
-                    return;
+                if (draggingScrollbar || e.buttons || state.isPanning || state.isPinching || overScrollbar(e)) {
+                    blockEdgeGesture();
+                    return; // native scrollbar/hand drag, never a page-turn command
                 }
                 const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1);
                 const direction = Math.sign(delta);
+                const gap = now - lastWheelAt;
+                if (gap > 240) {
+                    edgeDelta = 0;
+                    gestureBlocked = false;
+                } else if (direction !== gestureDirection) {
+                    edgeDelta = 0;
+                    // Direction changes inside the same gesture do not unlock momentum.
+                }
+                gestureDirection = direction;
+                lastWheelAt = now;
+                if (state.isRendering) {
+                    e.preventDefault();
+                    blockEdgeGesture();
+                    return;
+                }
                 const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
                 const atEdge = direction > 0 ? viewport.scrollTop >= maxScroll - 2 : viewport.scrollTop <= 2;
                 if (!atEdge) {
-                    edgeDelta = 0;
-                    return; // let Chromium scroll the current page normally
+                    blockEdgeGesture();
+                    return; // Chromium scrolls the current page at its normal precision
                 }
                 e.preventDefault();
-                if (now - lastEdgeWheel > 180 || direction !== Math.sign(edgeDelta)) edgeDelta = 0;
-                lastEdgeWheel = now;
-                if (now - lastTurn < 300) return; // suppress trackpad momentum during a page turn
-                edgeDelta += delta;
-                if (Math.abs(edgeDelta) < 48) return;
-                edgeDelta = 0;
+                if (gestureBlocked || now - lastTurn < 320) {
+                    gestureBlocked = true;
+                    return;
+                }
+                // A single fling cannot turn a zoomed page. At a real edge,
+                // two deliberate mouse notches or a sustained touchpad swipe can.
+                edgeDelta += Math.min(120, Math.abs(delta));
+                if (edgeDelta < (maxScroll > 4 ? 144 : 100)) return;
                 const step = state.spreadMode === 2 ? 2 : 1;
                 const target = state.currentPage + direction * step;
-                // The final visible spread already includes its second page.
-                if (direction > 0 && target > state.totalPages || direction < 0 && state.currentPage === 1) return;
+                blockEdgeGesture();
+                if ((direction > 0 && target > state.totalPages) || (direction < 0 && state.currentPage === 1)) return;
                 lastTurn = now;
                 goToPage(target, false, direction > 0 ? 'top' : 'bottom');
             }, { passive: false });
@@ -3262,33 +3319,36 @@
                 }
             });
 
-            let panStartX = 0;
-            let panStartY = 0;
+            let panStartX = 0, panStartY = 0;
+            let panScrollLeft = 0, panScrollTop = 0;
 
-            els.bookViewport.addEventListener('mousedown', (e) => {
-                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || e.button !== 0) return;
-                if (e.target.closest('.haarah-pin')) return;
+            viewport.addEventListener('mousedown', (e) => {
+                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || e.button !== 0
+                    || overScrollbar(e) || e.target.closest('.haarah-pin, button, input, select, textarea, [contenteditable]')) return;
+                if (viewport.scrollHeight <= viewport.clientHeight && viewport.scrollWidth <= viewport.clientWidth) return;
                 state.isPanning = true;
-                panStartX = e.clientX - state.panX;
-                panStartY = e.clientY - state.panY;
-                els.bookViewport.style.cursor = 'grabbing';
+                panStartX = e.clientX;
+                panStartY = e.clientY;
+                panScrollLeft = viewport.scrollLeft;
+                panScrollTop = viewport.scrollTop;
+                blockEdgeGesture();
+                viewport.style.cursor = 'grabbing';
             });
 
+            function endPan() {
+                if (!state.isPanning) return;
+                state.isPanning = false;
+                blockEdgeGesture();
+                viewport.style.cursor = state.readingMode === 'pages' && state.activeTool === 'read' ? 'grab' : 'default';
+            }
             window.addEventListener('mousemove', (e) => {
                 if (!state.isPanning) return;
-                if (!(e.buttons & 1) || state.readingMode === 'scroll' || state.activeTool !== 'read') { state.isPanning = false; els.bookViewport.style.cursor = 'default'; return; }
-                state.panX = e.clientX - panStartX;
-                state.panY = e.clientY - panStartY;
-                updateSpreadTransform();
+                if (!(e.buttons & 1) || state.readingMode === 'scroll' || state.activeTool !== 'read') { endPan(); return; }
+                viewport.scrollLeft = panScrollLeft - (e.clientX - panStartX);
+                viewport.scrollTop = panScrollTop - (e.clientY - panStartY);
             });
-
-            window.addEventListener('mouseup', () => {
-                if (state.isPanning) {
-                    state.isPanning = false;
-                    els.bookViewport.style.cursor = state.readingMode === 'pages' && state.activeTool === 'read' ? 'grab' : 'default';
-                }
-            });
-            window.addEventListener('blur', () => { state.isPanning = false; els.bookViewport.style.cursor = 'default'; });
+            window.addEventListener('mouseup', endPan);
+            window.addEventListener('blur', endPan);
 
             // Optical Rashi Magnifier Loupe (Hold Alt while hovering over a Daf)
             const loupeCanvas = document.getElementById('opticalLoupe');
@@ -4151,13 +4211,24 @@
                 goToPage(parseInt(e.target.value, 10) || 1);
             });
             initPageScrubberPreview();
+            els.pageScrubber.addEventListener('pointerdown', () => { pageScrubberDragging = true; });
+            window.addEventListener('pointerup', () => { pageScrubberDragging = false; });
+            const cancelScrubber = () => {
+                if (!pageScrubberDragging) return;
+                pageScrubberDragging = false;
+                syncPageScrubber(state.currentPage);
+            };
+            els.pageScrubber.addEventListener('pointercancel', cancelScrubber);
+            window.addEventListener('blur', cancelScrubber);
             els.pageScrubber.addEventListener('input', (e) => {
                 const previewPage = Math.min(state.totalPages, Math.max(1, parseInt(e.target.value, 10) || 1));
                 const label = document.getElementById('pageScrubberLabel');
                 if (label) label.textContent = `${previewPage} / ${state.totalPages}`;
             });
             els.pageScrubber.addEventListener('change', (e) => {
-                goToPage(parseInt(e.target.value, 10) || 1, false);
+                const page = parseInt(e.target.value, 10) || 1;
+                pageScrubberDragging = false;
+                goToPage(page, false);
             });
 
             els.btnToggleDirection.addEventListener('click', () => {

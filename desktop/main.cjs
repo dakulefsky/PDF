@@ -552,21 +552,35 @@ function createWindow() {
           viewport.scrollTop = 0;
           if (wheel(120) || overlay.dataset.pageNumber !== '1') return 'wheel intercepted scrolling within a page';
           viewport.scrollTop = viewport.scrollHeight;
-          if (!wheel(120) || !await waitFor(() => overlay.dataset.pageNumber === '2')) return 'wheel did not advance';
+          for (let i = 0; i < 8; i++) wheel(120);
+          if (overlay.dataset.pageNumber !== '1') return 'in-page momentum turned the page';
+          await wait(350);
+          wheel(120, { buttons: 1 });
+          wheel(120, { buttons: 1 });
+          if (overlay.dataset.pageNumber !== '1') return 'wheel during scrollbar drag turned page';
+          await wait(350);
+          if (!wheel(120) || overlay.dataset.pageNumber !== '1') return 'single edge notch turned zoomed page';
+          wheel(120);
+          // Keep sending momentum without a pause; no extra turn may start.
+          for (let i = 0; i < 8; i++) wheel(-120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'deliberate edge wheel did not advance or momentum reversed it';
           if (viewport.scrollTop > 2) return 'next page did not start at the top';
           await wait(350);
-          for (let i = 0; i < 4; i++) wheel(-12);
-          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'trackpad deltas did not go back';
+          for (let i = 0; i < 12; i++) wheel(-12);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'deliberate trackpad deltas did not go back';
           if (viewport.scrollTop < viewport.scrollHeight - viewport.clientHeight - 2) return 'previous page did not start at the bottom';
           await wait(350);
           viewport.scrollTop = 0;
           wheel(-120);
+          wheel(-120);
           if (overlay.dataset.pageNumber !== '1') return 'wheel went before first page';
           byId('btnFitPage').click();
           if (!await waitFor(() => viewport.scrollHeight <= viewport.clientHeight + 4)) return 'fit-page did not restore layout';
+          await wait(350);
           viewport.scrollTop = viewport.scrollHeight;
           wheel(120);
-          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'fit-page wheel did not advance';
+          for (let i = 0; i < 8; i++) wheel(120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'fit-page wheel failed or momentum skipped a page';
           await wait(350);
           viewport.scrollTop = 0;
           wheel(-120);
@@ -592,6 +606,13 @@ function createWindow() {
           check();
         })`);
         if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
+        const continuousWheel = await mainWindow.webContents.executeJavaScript(`(() => {
+          const container = document.getElementById('continuousScrollContainer');
+          const wheel = new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
+          container.dispatchEvent(wheel);
+          return !wheel.defaultPrevented;
+        })()`);
+        if (!continuousWheel) throw new Error('Continuous mode incorrectly intercepts native wheel scrolling.');
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
 
         const zoomResult = await mainWindow.webContents.executeJavaScript(`(async () => {
