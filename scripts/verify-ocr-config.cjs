@@ -74,6 +74,15 @@ async function main() {
     assert.ok(prepare.includes(model + '.traineddata') || prepare.includes(model), 'model must be prepared: ' + model);
     assert.ok(verify.includes(model), 'model must be initialized by offline verification: ' + model);
   }
+  assert.equal(packageJson.devDependencies['@tesseract.js-data/eng'], '1.0.0');
+  assert.match(prepare, /eng\.traineddata/);
+  assert.match(verify, /\['heb', 'eng'\]/);
+  assert.match(html, /data-engine="eng_best"/);
+  assert.match(html, /data-engine="heb_eng"/);
+  assert.match(html, /id="ocrContrast"/);
+  assert.match(html, /id="documentOcrContrast"/);
+  assert.match(appSource, /function prepareOcrInput/);
+  assert.match(appSource, /modelKey === 'eng_best' \? regions\.reverse\(\)/);
   assert.match(appSource, /300\s*\/\s*72/);
   assert.match(appSource, /cropPixelsAtOne = pagePixelsAtOne \* cropWidthRatio \* cropHeightRatio/);
   assert.match(appSource, /Math\.sqrt\(16000000 \/ Math\.max\(1, cropPixelsAtOne\)\)/);

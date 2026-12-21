@@ -10,7 +10,7 @@ The Windows edition is a self-contained desktop application. Once installed, its
 
 - PDF viewing, Daf navigation, one- and two-page spreads, continuous vertical scrolling, 50–600% zoom, Fit Width/Fit Height, pinch-to-zoom, and pan
 - Bookmarks, highlights, pins, Ha'aros (study notes), reading preferences, and recent books
-- PDF text-layer extraction and fully bundled local Hebrew OCR using Tesseract.js and the selected offline language model
+- PDF text-layer extraction and fully bundled local Hebrew, English and mixed Hebrew/English OCR using Tesseract.js and the selected offline language model
 - The Contents panel prefers the PDF's own bookmarks, then detects likely Hebrew/English headings from the PDF text layer. Manually recognized OCR can be cached for contents detection only; page text is not indexed for full-text search.
 - Standard Hebrew, Rivok old-print Hebrew, Rashi-script, and combined Hebrew/Rashi OCR models
 - Annotated PNG and PDF export, printing, and study-data import/export
@@ -67,6 +67,7 @@ The browser version remains available at [dakulefsky.github.io/PDF](https://daku
 - HeOCR P-hist v1.1 historical Hebrew print model: [HeOCR/heocr-p-hist-measured](https://huggingface.co/HeOCR/heocr-p-hist-measured), Apache-2.0
 - HeOCR Pointed v1.0 vowelled Hebrew print model: [HeOCR/heocr-pointed-measured](https://huggingface.co/HeOCR/heocr-pointed-measured), Apache-2.0
 - Standard Hebrew model: `@tesseract.js-data/heb`
+- Standard English model: `@tesseract.js-data/eng` (pinned best-int model; bundled locally)
 - Rivok Hebrew OCR v2.0: [RivoksLab/tesseract-heb-rivok](https://github.com/RivoksLab/tesseract-heb-rivok), Apache-2.0
 - Rashi-script OCR: **DictaRashi**, © Ometz Shmidman, Yonah Taurog, Aryeh Sanders, Shlomo Bluth, Moshe Koppel, Joshua Geudalia, and Avi Shmidman. The model is bundled unchanged from [Dicta-Israel-Center-for-Text-Analysis/dicta_ocr](https://github.com/Dicta-Israel-Center-for-Text-Analysis/dicta_ocr) under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Dicta granted a separate small-business commercial license for distribution with Otzar Seforim. The application credits Dicta in Settings.
 
@@ -101,4 +102,4 @@ The OCR workflow now performs a conservative page-layout pass before recognition
 
 ### Whole-document OCR (Windows)
 
-Choose **Study → OCR entire document…** or open the command from the Copy Text dialog. Select the PDF page range and recognition model, then start the offline scan. Export a searchable PDF copy or UTF-8 text with page boundaries. The original PDF is never overwritten. Existing usable text can be reused; Stop finishes the current page and allows saving partial results. The hidden text layer follows recognized line positions; selection within a line is approximate, and recognition quality depends on the scan. No library-wide OCR indexing is performed.
+Choose **Study → OCR entire document…** or open the command from the Copy Text dialog. Select the PDF page range, recognition model (Hebrew, English, mixed Hebrew/English or a specialist Hebrew model), and scan enhancement, then start the offline scan. In the Copy Text dialog, choose Adjustable contrast, set its strength, and click Apply & rescan to preview the actual enhanced input and compare recognition. Automatic retains the model-specific default; Original bypasses enhancement. Adaptive black & white and Soft contrast are also available. Enhancements affect OCR input only, never exported page artwork. English two-column pages are read left to right; Hebrew and mixed pages retain Hebrew reading order. Export a searchable PDF copy or UTF-8 text with page boundaries. The original PDF is never overwritten. Existing usable text can be reused; Stop finishes the current page and allows saving partial results. The hidden text layer follows recognized line positions; selection within a line is approximate, and recognition quality depends on the scan. No library-wide OCR indexing is performed.

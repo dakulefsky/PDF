@@ -37,3 +37,7 @@ The license is included with the font package.
 ## Bidirectional text
 
 [bidi-js](https://github.com/lojjic/bidi-js) (MIT license) is used locally to create searchable Hebrew PDF text layers. Its license is bundled with the dependency.
+
+## Standard English OCR
+
+The English best-int model is bundled from the pinned `@tesseract.js-data/eng@1.0.0` distribution (MIT package license; upstream Tesseract language model under Apache 2.0). See [Tesseract tessdata](https://github.com/tesseract-ocr/tessdata_best) and [Tesseract.js language data](https://github.com/naptha/tessdata).

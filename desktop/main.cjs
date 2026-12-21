@@ -780,6 +780,80 @@ function createWindow() {
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnCloseDocumentOcr').click()`);
         process.stdout.write('Whole-document OCR exports passed: Hebrew phrases, rotated pages, original artwork, existing text.\\n');
 
+        // Faded English page: the same image enhancement and model selection
+        // must work for single-page recognition and searchable document export.
+        const englishScan = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 900; canvas.height = 600;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#dedede'; ctx.fillRect(0, 0, 900, 600);
+          ctx.fillStyle = '#a9a9a9'; ctx.font = '46px Arial';
+          ['Searchable English document', 'The quick brown fox jumps',
+           'Over the lazy sleeping dog', 'This is a faded printed page']
+            .forEach((line, i) => ctx.fillText(line, 40, 100 + 110 * i));
+          const enhanced = window.__desktopTestHooks.prepareOcrInput(canvas, 'eng_best', 'contrast', 100);
+          const oldPixels = ctx.getImageData(0, 0, 900, 600).data;
+          const newPixels = enhanced.getContext('2d').getImageData(0, 0, 900, 600).data;
+          if (oldPixels[0] === newPixels[0] || newPixels[0] !== 255 || oldPixels[0] !== 222)
+            throw new Error('Contrast did not enhance a faded scan without altering its source.');
+          const doc = await PDFLib.PDFDocument.create();
+          const image = await doc.embedPng(canvas.toDataURL());
+          doc.addPage([432, 288]).drawImage(image, { x: 0, y: 0, width: 432, height: 288 });
+          const bytes = await doc.save();
+          window.__englishOcrSource = bytes;
+          return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+        })()`);
+        mainWindow.webContents.send('desktop:open-pdf', {
+          name: 'English OCR Smoke Test.pdf', bytes: new Uint8Array(Buffer.from(englishScan, 'base64')), forcePageMode: true
+        });
+        const englishCompleted = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          const waitFor = async (predicate, timeout = 20000) => {
+            const deadline = Date.now() + timeout;
+            while (Date.now() < deadline) {
+              if (predicate()) return true;
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            return false;
+          };
+          if (!await waitFor(() => byId('activeSeferTitle').textContent.trim() === 'English OCR Smoke Test'
+            && byId('ocrCanvasA').dataset.pageNumber === '1')) return 'Could not open English scan';
+          byId('btnDocumentOcr').click();
+          byId('documentOcrModel').value = 'eng_best';
+          byId('documentOcrFilter').value = 'contrast';
+          byId('documentOcrFilter').dispatchEvent(new Event('change'));
+          byId('documentOcrContrast').value = '100';
+          byId('btnStartDocumentOcr').click();
+          if (!await waitFor(() => !byId('btnSaveDocumentOcrPdf').disabled, 120000)) return byId('documentOcrStatus').textContent;
+          const status = byId('documentOcrStatus').textContent;
+          return status.includes('1 processed; 0 reused existing text; 0 had no recognized text; 0 failed.') ? true : status;
+        })()`);
+        if (englishCompleted !== true) throw new Error('English document OCR failed: ' + englishCompleted);
+        const englishText = await waitForOcrExport('btnSaveDocumentOcrText', 'English OCR Smoke Test_OCR.txt');
+        if (!englishText.toString('utf8').includes('Searchable English document')) throw new Error('English text export did not recognize the faded scan.');
+        const englishPdf = await waitForOcrExport('btnSaveDocumentOcrPdf', 'English OCR Smoke Test_searchable.pdf');
+        const englishVerified = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const original = pdfjsLib.getDocument({ data: window.__englishOcrSource.slice(), isEvalSupported: false });
+          const searchable = pdfjsLib.getDocument({ data: Uint8Array.from(atob(${JSON.stringify(englishPdf.toString('base64'))}), c => c.charCodeAt(0)), isEvalSupported: false });
+          const [a,b] = await Promise.all([original.promise, searchable.promise]);
+          const p1 = await a.getPage(1), p2 = await b.getPage(1);
+          const render = async p => {
+            const viewport = p.getViewport({ scale: 1.5 });
+            const c = document.createElement('canvas');
+            c.width = Math.ceil(viewport.width); c.height = Math.ceil(viewport.height);
+            await p.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+            return c.toDataURL();
+          };
+          const text = (await p2.getTextContent()).items.map(item => item.str).join(' ');
+          const equal = (await render(p1)) === (await render(p2));
+          await Promise.all([original.destroy(), searchable.destroy()]);
+          delete window.__englishOcrSource;
+          return equal && text.includes('Searchable English document');
+        })()`);
+        if (!englishVerified) throw new Error('English searchable PDF lost recognized text or original artwork.');
+        await mainWindow.webContents.executeJavaScript(`document.getElementById('btnCloseDocumentOcr').click()`);
+        process.stdout.write('English OCR and contrast enhancement passed: searchable text and original artwork.\n');
+
         await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
           const request = indexedDB.open('OtzarSeforimOfflineDB');
           request.onerror = () => reject(request.error);

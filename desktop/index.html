@@ -510,7 +510,7 @@
             background-color: #fffdf9;
         }
 
-    
+
         /* Ktav parity pass 2: make the reader chrome use the same compact,
            layered workspace language—not just the same color palette. */
         :root {
@@ -1445,9 +1445,11 @@
 
             <!-- Keep everyday choices visible; specialist OCR engines stay tucked away. -->
             <div class="px-4 py-2 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
-                <div class="seg-pill-group ocr-engine-group">
-                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">אוטומטי</button>
-                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">דפוס רגיל (סגנון שנות ה־70)</button>
+                <div class="seg-pill-group ocr-engine-group" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn">אוטומטי</button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn active">דפוס רגיל (סגנון שנות ה־70)</button>
+                    <button data-engine="eng_best" class="ocr-engine-btn seg-pill-btn">English</button>
+                    <button data-engine="heb_eng" class="ocr-engine-btn seg-pill-btn">Hebrew + English</button>
                 </div>
                 <details class="ocr-advanced-models">
                     <summary>אפשרויות OCR נוספות</summary>
@@ -1461,6 +1463,15 @@
                     </div>
                 </details>
 
+                <div class="flex flex-wrap items-end gap-3">
+                    <label class="text-xs text-stone-600">Scan enhancement
+                        <select id="ocrFilter" class="block mt-1 rounded border border-stone-300 p-1.5 text-xs text-stone-900 bg-white"><option value="auto">Automatic (recommended)</option><option value="original">Original / no enhancement</option><option value="contrast">Adjustable contrast</option><option value="adaptive">Adaptive black &amp; white</option><option value="soft">Soft contrast</option></select>
+                    </label>
+                    <label class="text-xs text-stone-600">Contrast <span id="ocrContrastValue">65%</span>
+                        <input id="ocrContrast" type="range" min="0" max="100" value="65" disabled class="block mt-1 accent-stone-800" />
+                    </label>
+                    <button id="btnRerunOcr" class="px-2.5 py-1.5 rounded border border-stone-300 bg-white text-xs font-medium text-stone-700">Apply &amp; rescan</button>
+                </div>
                 <div class="flex justify-end gap-2">
                 <button id="btnDocumentOcr" class="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700">OCR entire document…</button>
                 <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
@@ -1471,8 +1482,8 @@
                 <!-- Hidden advanced controls -->
                 <div class="hidden">
                     <input id="customTrainedDataInput" type="file" accept=".traineddata" />
-                    <button id="btnRerunOcr"></button>
-                    
+
+
                 </div>
             </div>
 
@@ -1483,10 +1494,10 @@
                 </div>
 
                 <div class="ocr-review-grid">
-                    <section class="ocr-review-source" aria-label="Original scanned area">
-                        <div class="ocr-review-pane-title">המקור (Original scan)</div>
+                    <section class="ocr-review-source" aria-label="OCR input preview">
+                        <div id="ocrPreviewTitle" class="ocr-review-pane-title">Original scan</div>
                         <div id="ocrCropPreviewBox" class="ocr-preview-frame hidden">
-                            <img id="ocrCropPreviewImg" class="ocr-preview-image" alt="Original scanned page or selected region" />
+                            <img id="ocrCropPreviewImg" class="ocr-preview-image" alt="Page or selected region as provided to OCR" />
                         </div>
                     </section>
                     <section class="ocr-review-text">
@@ -1530,6 +1541,15 @@
                 <label class="block text-xs font-medium text-stone-600">Recognition model
                     <select id="documentOcrModel" class="block w-full mt-1 rounded border border-stone-300 p-2 text-sm text-stone-900 bg-white"></select>
                 </label>
+                <div class="flex flex-wrap items-end gap-3">
+                    <label class="text-xs text-stone-600">Scan enhancement
+                        <select id="documentOcrFilter" class="block mt-1 rounded border border-stone-300 p-1.5 text-xs text-stone-900 bg-white"><option value="auto">Automatic (recommended)</option><option value="original">Original / no enhancement</option><option value="contrast">Adjustable contrast</option><option value="adaptive">Adaptive black &amp; white</option><option value="soft">Soft contrast</option></select>
+                    </label>
+                    <label class="text-xs text-stone-600">Contrast <span id="documentOcrContrastValue">65%</span>
+                        <input id="documentOcrContrast" type="range" min="0" max="100" value="65" disabled class="block mt-1 accent-stone-800" />
+                    </label>
+
+                </div>
                 <label class="flex items-start gap-2 text-sm text-stone-700">
                     <input id="documentOcrSkipText" type="checkbox" checked class="mt-1" />
                     <span>Reuse existing usable PDF text instead of adding a duplicate text layer.</span>

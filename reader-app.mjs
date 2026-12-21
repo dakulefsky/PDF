@@ -567,12 +567,12 @@
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
                     state.ocrModelOverride = savedMeta.ocrModelOverride || null;
-                    selectedOcrEngine = 'heb_best';
+                    selectedOcrEngine = ['eng_best', 'heb_eng'].includes(state.ocrModelOverride) ? state.ocrModelOverride : 'heb_best';
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng'].includes(selectedOcrEngine);
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -587,7 +587,7 @@
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
                 }
                 state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
@@ -1919,7 +1919,7 @@
         let customTrainedDataBytes = null;
         let selectedOcrEngine = 'heb_best';
         if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'heb_best';
-        let selectedOcrFilter = 'adaptive';
+        let selectedOcrFilter = 'auto';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
         let lastOcrSelectionRect = null;
@@ -1932,6 +1932,14 @@
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
                 gzip: !window.desktopAPI,
                 label: 'Standard Hebrew OCR'
+            },
+            eng_best: {
+                lang: 'eng', langPath: desktopTessdataPath, gzip: false,
+                label: 'English OCR'
+            },
+            heb_eng: {
+                lang: ['heb', 'eng'], langPath: desktopTessdataPath, gzip: false,
+                label: 'Hebrew + English OCR'
             },
             heocr_literature: {
                 lang: 'heocr_literature',
@@ -1985,7 +1993,7 @@
                 if (m.status === 'recognizing text' && progressBar) {
                     const pct = Math.max(15, Math.round((m.progress || 0) * 100));
                     progressBar.style.width = `${pct}%`;
-                    if (statusSub) statusSub.textContent = `Recognizing Hebrew letters... ${pct}%`;
+                    if (statusSub) statusSub.textContent = `Recognizing text... ${pct}%`;
                 } else if (m.status && statusSub) {
                     statusSub.textContent = `${m.status}...`;
                 }
@@ -2253,7 +2261,8 @@
             return '';
         }
 
-        function preprocessSeforimCanvas(hiDpiCanvas, filterMode = 'adaptive') {
+        function preprocessSeforimCanvas(hiDpiCanvas, filterMode = 'adaptive', contrast = 65) {
+            if (filterMode === 'original') return hiDpiCanvas;
             const w = hiDpiCanvas.width;
             const h = hiDpiCanvas.height;
             const outCanvas = document.createElement('canvas');
@@ -2270,7 +2279,30 @@
                 gray[p] = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
             }
 
-            if (filterMode === 'soft') {
+            if (filterMode === 'contrast') {
+                // Robust automatic black and white points, with adjustable strength.
+                // A small percentile rejects isolated scanner specks. Keep gray edge
+                // detail rather than forcing all strokes to black or white.
+                const histogram = new Uint32Array(256);
+                for (const lum of gray) histogram[lum]++;
+                const percentile = fraction => {
+                    let count = 0;
+                    for (let v = 0; v < 256; v++) {
+                        count += histogram[v];
+                        if (count >= gray.length * fraction) return v;
+                    }
+                    return 255;
+                };
+                const black = percentile(0.005), white = percentile(0.95);
+                const span = Math.max(12, white - black);
+                const strength = Math.max(0, Math.min(100, Number(contrast) || 0)) / 100;
+                for (let p = 0; p < gray.length; p++) {
+                    const lum = gray[p];
+                    const stretched = white - black < 12 ? lum : Math.max(0, Math.min(255, (lum - black) * 255 / span));
+                    const v = Math.round(lum + (stretched - lum) * strength);
+                    data[p * 4] = data[p * 4 + 1] = data[p * 4 + 2] = v;
+                }
+            } else if (filterMode === 'soft') {
                 for (let p = 0; p < gray.length; p++) {
                     const lum = gray[p];
                     let v;
@@ -2335,6 +2367,26 @@
 
             ctx.putImageData(imgData, 0, 0);
             return outCanvas;
+        }
+
+        function prepareOcrInput(raw, modelKey, filter, contrast, hybrid = false) {
+            if (filter === 'auto') {
+                filter = ['heocr_literature', 'heocr_phist', 'heocr_pointed', 'eng_best', 'heb_eng'].includes(modelKey)
+                    ? 'original' : hybrid ? 'soft' : 'adaptive';
+            }
+            return preprocessSeforimCanvas(raw, filter, contrast);
+        }
+
+        function orderedOcrRegions(raw, processed, modelKey) {
+            // Use the original layout first; faint scans can benefit from contrast.
+            const regions = detectHebrewOcrColumns(raw) || (processed !== raw ? detectHebrewOcrColumns(processed) : null);
+            return regions && modelKey === 'eng_best' ? regions.reverse() : regions;
+        }
+
+        function scoreOcrCandidate(modelKey, text, confidence) {
+            return modelKey === 'eng_best' || modelKey === 'heb_eng'
+                ? (text.trim() ? Number(confidence) || 0 : 0)
+                : scoreHebrewOcrCandidate(text, confidence);
         }
 
         // Conservative two-column detector inspired by the layout-first PDF+OCR workflow.
@@ -2467,7 +2519,7 @@
         // reader is an ES module. Expose only the pure layout detector for real runtime tests.
         if (window.desktopAPI) {
             Object.defineProperty(window, '__desktopTestHooks', {
-                value: Object.freeze({ detectHebrewOcrColumns, reconstructOcrTextWithWordSpacing }),
+                value: Object.freeze({ detectHebrewOcrColumns, reconstructOcrTextWithWordSpacing, prepareOcrInput, orderedOcrRegions }),
                 configurable: false
             });
         }
@@ -2501,7 +2553,7 @@
                 : await worker.recognize(inputCanvas);
             const wordSpacedText = reconstructOcrTextWithWordSpacing(result.data);
             const text = cleanHebrewSeforimText(wordSpacedText);
-            return { modelKey, meta, data: result.data, text, score: scoreHebrewOcrCandidate(text, result.data.confidence) };
+            return { modelKey, meta, data: result.data, text, score: scoreOcrCandidate(modelKey, text, result.data.confidence) };
         }
 
         async function renderDocumentOcrPage(pdf, pageNumber) {
@@ -2573,14 +2625,28 @@
             });
         }
 
+        function updateOcrContrastControls(prefix) {
+            const filter = els[prefix + 'Filter'];
+            const contrast = els[prefix + 'Contrast'];
+            els[prefix + 'ContrastValue'].textContent = contrast.value + '%';
+            contrast.disabled = filter.value !== 'contrast';
+        }
+
+        function setPageOcrControlsBusy(busy) {
+            for (const btn of document.querySelectorAll('.ocr-engine-btn')) btn.disabled = busy;
+            for (const id of ['ocrFilter', 'btnRerunOcr', 'btnOcrFullPage', 'btnDocumentOcr']) els[id].disabled = busy;
+            els.ocrContrast.disabled = busy || els.ocrFilter.value !== 'contrast';
+        }
+
         function updateDocumentOcrControls() {
             const job = documentOcrJob;
             const running = Boolean(job?.running);
-            for (const id of ['documentOcrFirst', 'documentOcrLast', 'documentOcrModel', 'documentOcrSkipText', 'btnStartDocumentOcr']) {
+            for (const id of ['documentOcrFirst', 'documentOcrLast', 'documentOcrModel', 'documentOcrFilter', 'documentOcrContrast', 'documentOcrSkipText', 'btnStartDocumentOcr']) {
                 els[id].disabled = running || documentOcrSaving;
             }
             els.btnStopDocumentOcr.disabled = !running || job.cancelRequested;
             els.btnCloseDocumentOcr.disabled = running || documentOcrSaving;
+            els.documentOcrContrast.disabled = running || documentOcrSaving || els.documentOcrFilter.value !== 'contrast';
             const ready = !running && !documentOcrSaving && Boolean(job?.results.length);
             els.btnSaveDocumentOcrText.disabled = !ready;
             els.btnSaveDocumentOcrPdf.disabled = !ready || !job?.output;
@@ -2609,6 +2675,9 @@
                 if (tesseractWorkers.custom_local) els.documentOcrModel.add(new Option('Custom Hebrew model', 'custom_local'));
                 els.documentOcrModel.value = selectedOcrEngine in OPEN_SOURCE_OCR_MODELS || selectedOcrEngine === 'otzaria_hybrid' || tesseractWorkers.custom_local
                     ? selectedOcrEngine : 'heb_best';
+                els.documentOcrFilter.value = selectedOcrFilter;
+                els.documentOcrContrast.value = els.ocrContrast.value;
+                updateOcrContrastControls('documentOcr');
                 els.documentOcrProgress.value = 0;
                 els.documentOcrProgressLabel.textContent = 'Ready';
                 els.documentOcrCount.textContent = '0 pages';
@@ -2629,7 +2698,7 @@
             }
             const job = {
                 pdf: state.pdfDoc, title: state.seferTitle, bytes: state.rawPdfBytes,
-                first, last, requestedModel: els.documentOcrModel.value, filter: selectedOcrFilter,
+                first, last, requestedModel: els.documentOcrModel.value, filter: els.documentOcrFilter.value, contrast: Number(els.documentOcrContrast.value),
                 profilePromise: state.pdfOcrProfilePromise, profile: state.pdfOcrProfile,
                 skipText: els.documentOcrSkipText.checked, running: true, cancelRequested: false,
                 results: [], output: null, failed: 0, blank: 0, reused: 0, current: first
@@ -2667,9 +2736,8 @@
                         }
                         rendered = await renderDocumentOcrPage(job.pdf, pageNumber);
                         const original = rendered.canvas;
-                        const regions = detectHebrewOcrColumns(original) || [{ x: 0, y: 0, w: original.width, h: original.height, label: 'whole page' }];
-                        processed = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(modelKey)
-                            ? original : preprocessSeforimCanvas(original, hybrid ? 'soft' : job.filter);
+                        processed = prepareOcrInput(original, modelKey, job.filter, job.contrast, hybrid);
+                        const regions = orderedOcrRegions(original, processed, modelKey) || [{ x: 0, y: 0, w: original.width, h: original.height, label: 'whole page' }];
                         const parts = [];
                         for (const region of regions) {
                             if (!job.cancelRequested) els.documentOcrStatus.textContent = 'Recognizing ' + region.label + ' — ' + (OPEN_SOURCE_OCR_MODELS[modelKey]?.label || modelKey);
@@ -2755,6 +2823,10 @@
                 return '';
             }
             pageOcrRunning = true;
+            const requestedModel = selectedOcrEngine;
+            const requestedFilter = selectedOcrFilter;
+            const contrast = Number(els.ocrContrast.value);
+            setPageOcrControlsBusy(true);
             lastOcrSourceCanvas = sourcePdfCanvas;
             lastOcrLogicalCanvas = logicalCanvas || lastOcrLogicalCanvas || document.getElementById('ocrCanvasA');
             lastOcrSelectionRect = cropRect;
@@ -2772,16 +2844,18 @@
             progressWrap.classList.remove('hidden');
             progressBar.style.width = '18%';
             ocrTextarea.value = '';
-            ocrTextarea.placeholder = 'מפענח טקסט עברי ברזולוציה גבוהה (300 DPI)...';
+            ocrTextarea.dir = requestedModel === 'eng_best' ? 'ltr' : requestedModel === 'heb_eng' ? 'auto' : 'rtl';
+            ocrTextarea.placeholder = 'Recognizing text (300 DPI)…';
 
             try {
                 const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
                 if (previewBox && previewImg) {
                     previewImg.src = hiDpiRawCanvas.toDataURL('image/png');
                     previewBox.classList.remove('hidden');
+                    els.ocrPreviewTitle.textContent = 'Original scan';
                 }
 
-                if (selectedOcrEngine === 'otzaria_hybrid') {
+                if (requestedModel === 'otzaria_hybrid' && requestedFilter === 'auto') {
                     statusSub.textContent = 'Checking embedded PDF text layer...';
                     const normW = (lastOcrLogicalCanvas && lastOcrLogicalCanvas.width) ? lastOcrLogicalCanvas.width : sourcePdfCanvas.width;
                     const normH = (lastOcrLogicalCanvas && lastOcrLogicalCanvas.height) ? lastOcrLogicalCanvas.height : sourcePdfCanvas.height;
@@ -2816,7 +2890,7 @@
                     }
                 }
 
-                const isHybrid = selectedOcrEngine === 'otzaria_hybrid';
+                const isHybrid = requestedModel === 'otzaria_hybrid';
                 let detectedTypography = state.pdfOcrProfile;
                 if (isHybrid && state.pdfOcrProfilePromise) {
                     statusSub.textContent = 'Checking embedded PDF font and document metadata...';
@@ -2825,7 +2899,7 @@
                 }
                 const primaryModel = isHybrid
                     ? (detectedTypography?.modelKey || 'heb_best')
-                    : selectedOcrEngine;
+                    : requestedModel;
                 const runModel = async (modelKey, inputCanvas, pageSegMode) => {
                     const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
                     statusSub.textContent = 'Running ' + meta.label + ' — high-resolution scan...';
@@ -2833,7 +2907,7 @@
                 };
 
                 const runPageModel = async (modelKey, inputCanvas) => {
-                    const regions = cropRect ? null : detectHebrewOcrColumns(hiDpiRawCanvas);
+                    const regions = cropRect ? null : orderedOcrRegions(hiDpiRawCanvas, inputCanvas, modelKey);
                     if (!regions) return runModel(modelKey, inputCanvas, cropRect ? '6' : '3');
                     const parts = [];
                     for (let i = 0; i < regions.length; i++) {
@@ -2852,14 +2926,14 @@
                         meta: parts[0]?.meta || OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best,
                         data: { confidence },
                         text,
-                        score: scoreHebrewOcrCandidate(text, confidence),
+                        score: scoreOcrCandidate(modelKey, text, confidence),
                         splitColumns: true
                     };
                 };
 
-                const primaryInput = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(primaryModel)
-                    ? hiDpiRawCanvas
-                    : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
+                const primaryInput = prepareOcrInput(hiDpiRawCanvas, primaryModel, requestedFilter, contrast, isHybrid);
+                previewImg.src = primaryInput.toDataURL('image/png');
+                els.ocrPreviewTitle.textContent = primaryInput === hiDpiRawCanvas ? 'Original scan' : 'Enhanced OCR input';
                 if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
                 let best = await runPageModel(primaryModel, primaryInput);
 
@@ -2870,7 +2944,7 @@
                 const qualityNote = best.score < 62
                     ? ' — low-confidence scan; try a tighter crop or another model'
                     : best.score < 78 ? ' — review the result carefully' : '';
-                statusSub.textContent = `Completed — ${best.meta.label}${best.splitColumns ? ' (two columns, right then left)' : ''}${conf}${qualityNote}`;
+                statusSub.textContent = `Completed — ${best.meta.label}${best.splitColumns ? (primaryModel === 'eng_best' ? ' (two columns, left then right)' : ' (two columns, right then left)') : ''}${conf}${qualityNote}`;
                 ocrTextarea.value = best.text || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף מנוע.';
                 setTimeout(() => progressWrap.classList.add('hidden'), 500);
                 return best.text;
@@ -2882,6 +2956,7 @@
                 return '';
             } finally {
                 pageOcrRunning = false;
+                setPageOcrControlsBusy(false);
             }
         }
 
@@ -3868,7 +3943,7 @@
                 b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
             });
             const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-            if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+            if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
 
             attachHighlighterEvents(els.hlCanvasA);
             attachHighlighterEvents(els.hlCanvasB);
@@ -4154,7 +4229,7 @@
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
                     if (lastOcrSourceCanvas) {
                         await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
                     }
@@ -4167,17 +4242,13 @@
                 }
             });
 
-            document.querySelectorAll('.ocr-filter-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    selectedOcrFilter = btn.dataset.filter;
-                    document.querySelectorAll('.ocr-filter-btn').forEach(b => {
-                        b.classList.toggle('active', b.dataset.filter === selectedOcrFilter);
-                    });
-                    if (lastOcrSourceCanvas) {
-                        await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
-                    }
-                });
+            els.ocrFilter.addEventListener('change', () => {
+                selectedOcrFilter = els.ocrFilter.value;
+                updateOcrContrastControls('ocr');
             });
+            els.ocrContrast.addEventListener('input', () => updateOcrContrastControls('ocr'));
+            els.documentOcrFilter.addEventListener('change', () => updateOcrContrastControls('documentOcr'));
+            els.documentOcrContrast.addEventListener('input', () => updateOcrContrastControls('documentOcr'));
 
             const customTrainedInput = document.getElementById('customTrainedDataInput');
             if (customTrainedInput) {
