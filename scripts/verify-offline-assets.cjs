@@ -15,6 +15,7 @@ const requiredFiles = [
   'node_modules/pdfjs-dist/legacy/web/pdf_viewer.mjs',
   'node_modules/pdfjs-dist/web/pdf_viewer.css',
   'node_modules/pdf-lib/dist/pdf-lib.min.js',
+  'node_modules/bidi-js/dist/bidi.mjs',
   'node_modules/tesseract.js/dist/tesseract.min.js',
   'node_modules/tesseract.js/dist/worker.min.js',
   

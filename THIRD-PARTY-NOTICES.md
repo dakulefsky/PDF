@@ -33,3 +33,7 @@ Dicta separately granted Otzar Seforim a small-business commercial license to bu
 
 Plus Jakarta Sans is bundled from Fontsource under the SIL Open Font License 1.1.
 The license is included with the font package.
+
+## Bidirectional text
+
+[bidi-js](https://github.com/lojjic/bidi-js) (MIT license) is used locally to create searchable Hebrew PDF text layers. Its license is bundled with the dependency.

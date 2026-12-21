@@ -23,6 +23,7 @@ const exportFileTypes = {
   '.html': { name: 'HTML document', extensions: ['html', 'htm'] },
   '.json': { name: 'JSON file', extensions: ['json'] },
   '.md': { name: 'Markdown document', extensions: ['md'] },
+  '.txt': { name: 'Text document', extensions: ['txt'] },
   '.pdf': { name: 'PDF document', extensions: ['pdf'] },
   '.png': { name: 'PNG image', extensions: ['png'] }
 };
@@ -117,7 +118,7 @@ function registerExportHandler() {
       } finally {
         await fs.rm(smokePath, { force: true });
       }
-      lastSmokeExport = { filename, byteLength: expected.length };
+      lastSmokeExport = { filename, byteLength: expected.length, bytes: expected };
       return { canceled: false, filename };
     }
 
@@ -673,6 +674,111 @@ function createWindow() {
         if (!readerExport || readerExport.byteLength === 0) {
           throw new Error('The reader Study Data export did not reach the native Save As bridge');
         }
+
+        // End-to-end document OCR: create image-only Hebrew pages (including a
+        // rotated source page), preserve an existing text page, export both formats,
+        // and check the real PDF.js text extraction and rendered pixels.
+        const scannedBook = await mainWindow.webContents.executeJavaScript(`(async () => {
+          await document.fonts.load('48px "Frank Ruhl Libre"');
+          const canvas = document.createElement('canvas');
+          canvas.width = 900;
+          canvas.height = 600;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 900, 600);
+          ctx.fillStyle = 'black'; ctx.font = '48px "Frank Ruhl Libre"';
+          ctx.direction = 'rtl'; ctx.textAlign = 'right';
+          ['בראשית ברא אלהים את השמים ואת הארץ', 'והארץ היתה תהו ובהו וחשך על פני תהום',
+            'ויאמר אלהים יהי אור ויהי אור', 'וירא אלהים את האור כי טוב']
+            .forEach((line, i) => ctx.fillText(line, 870, 100 + i * 110));
+          const doc = await PDFLib.PDFDocument.create();
+          const image = await doc.embedPng(canvas.toDataURL());
+          doc.addPage([432, 288]).drawImage(image, { x: 0, y: 0, width: 432, height: 288 });
+          const rotated = doc.addPage([288, 432]);
+          rotated.drawImage(image, { x: 288, y: 0, width: 432, height: 288, rotate: PDFLib.degrees(90) });
+          rotated.setRotation(PDFLib.degrees(90));
+          doc.addPage([432, 288]).drawText('Existing digital text is already searchable.', { x: 16, y: 160, size: 13 });
+          const bytes = await doc.save();
+          window.__documentOcrSmokeSource = bytes;
+          return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+        })()`);
+        mainWindow.webContents.send('desktop:open-pdf', {
+          name: 'Document OCR Smoke Test.pdf', bytes: new Uint8Array(Buffer.from(scannedBook, 'base64')), forcePageMode: true
+        });
+        const batchCompleted = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          const waitFor = async (predicate, timeout = 20000) => {
+            const deadline = Date.now() + timeout;
+            while (Date.now() < deadline) {
+              if (predicate()) return true;
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            return false;
+          };
+          if (!await waitFor(() => byId('activeSeferTitle').textContent.trim() === 'Document OCR Smoke Test'
+            && byId('ocrCanvasA').dataset.pageNumber === '1')) return 'Could not open scanned book';
+          byId('btnDocumentOcr').click();
+          if (byId('documentOcrLast').value !== '3') return 'Incorrect default OCR range';
+          byId('documentOcrModel').value = 'heb_best';
+          byId('documentOcrSkipText').checked = true;
+          byId('btnStartDocumentOcr').click();
+          if (!await waitFor(() => !byId('btnSaveDocumentOcrPdf').disabled, 120000)) return byId('documentOcrStatus').textContent;
+          const status = byId('documentOcrStatus').textContent;
+          return status.includes('3 processed; 1 reused existing text; 0 had no recognized text; 0 failed.') ? true : status;
+        })()`);
+        if (batchCompleted !== true) throw new Error('Document OCR failed: ' + batchCompleted);
+        async function waitForOcrExport(buttonId, filename) {
+          lastSmokeExport = null;
+          const clicked = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const button = document.getElementById(${JSON.stringify(buttonId)});
+            const deadline = Date.now() + 10000;
+            while (button.disabled && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+            if (button.disabled) return false;
+            button.click();
+            return true;
+          })()`);
+          if (!clicked) throw new Error('OCR export button did not become available.');
+          const deadline = Date.now() + 20000;
+          while (Date.now() < deadline) {
+            if (lastSmokeExport?.filename === filename) return lastSmokeExport.bytes;
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          throw new Error('Document OCR did not export ' + filename);
+        }
+        const ocrText = await waitForOcrExport('btnSaveDocumentOcrText', 'Document OCR Smoke Test_OCR.txt');
+        const text = ocrText.toString('utf8');
+        if (!text.includes('בראשית ברא אלהים') || !text.includes('--- PDF page 2 ---') || !text.includes('Existing digital text')) {
+          throw new Error('Document OCR did not export ordered Hebrew text and page boundaries.');
+        }
+        const ocrPdf = await waitForOcrExport('btnSaveDocumentOcrPdf', 'Document OCR Smoke Test_searchable.pdf');
+        const verified = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const options = { isEvalSupported: false, cMapUrl: new URL('../node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapPacked: true, standardFontDataUrl: new URL('../node_modules/pdfjs-dist/standard_fonts/', location.href).href,
+            wasmUrl: new URL('../node_modules/pdfjs-dist/wasm/', location.href).href };
+          const original = await pdfjsLib.getDocument({ ...options, data: window.__documentOcrSmokeSource.slice() }).promise;
+          const searchable = await pdfjsLib.getDocument({ ...options, data: Uint8Array.from(atob(${JSON.stringify(ocrPdf.toString('base64'))}), c => c.charCodeAt(0)) }).promise;
+          if (searchable.numPages !== original.numPages) return 'Page count changed';
+          for (let i = 1; i <= original.numPages; i++) {
+            const [a, b] = await Promise.all([original.getPage(i), searchable.getPage(i)]);
+            const render = async page => {
+              const viewport = page.getViewport({ scale: 1.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+              await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+              return canvas.toDataURL();
+            };
+            if (await render(a) !== await render(b)) return 'Page artwork changed on page ' + i;
+            const recognized = (await b.getTextContent()).items.map(item => item.str).join(' ').replace(/\\s+/g, ' ');
+            if (i < 3 && !recognized.includes('בראשית ברא אלהים')) return 'Hebrew phrase is not searchable on page ' + i + ': ' + recognized;
+            if (i === 3 && recognized !== 'Existing digital text is already searchable.') return 'Existing text duplicated or changed';
+          }
+          await original.destroy();
+          await searchable.destroy();
+          delete window.__documentOcrSmokeSource;
+          return true;
+        })()`);
+        if (verified !== true) throw new Error('Searchable PDF verification failed: ' + verified);
+        await mainWindow.webContents.executeJavaScript(`document.getElementById('btnCloseDocumentOcr').click()`);
+        process.stdout.write('Whole-document OCR exports passed: Hebrew phrases, rotated pages, original artwork, existing text.\\n');
 
         await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
           const request = indexedDB.open('OtzarSeforimOfflineDB');

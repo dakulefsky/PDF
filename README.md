@@ -98,3 +98,7 @@ For a first public installer, open Actions → Build Windows desktop app → Run
 
 
 The OCR workflow now performs a conservative page-layout pass before recognition: when a clear central gutter and substantial text on both sides are detected, it recognizes the right column and then the left column separately, instead of asking Tesseract to interleave both columns. Selected-area OCR is not split. Ambiguous or single-column pages continue through the normal full-page layout mode. This follows the same layout-first principle used by the Otzaria PDF+OCR viewer, implemented independently in this app.
+
+### Whole-document OCR (Windows)
+
+Choose **Study → OCR entire document…** or open the command from the Copy Text dialog. Select the PDF page range and recognition model, then start the offline scan. Export a searchable PDF copy or UTF-8 text with page boundaries. The original PDF is never overwritten. Existing usable text can be reused; Stop finishes the current page and allows saving partial results. The hidden text layer follows recognized line positions; selection within a line is approximate, and recognition quality depends on the scan. No library-wide OCR indexing is performed.
