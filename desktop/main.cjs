@@ -754,8 +754,9 @@ function createWindow() {
           const options = { isEvalSupported: false, cMapUrl: new URL('../node_modules/pdfjs-dist/cmaps/', location.href).href,
             cMapPacked: true, standardFontDataUrl: new URL('../node_modules/pdfjs-dist/standard_fonts/', location.href).href,
             wasmUrl: new URL('../node_modules/pdfjs-dist/wasm/', location.href).href };
-          const original = await pdfjsLib.getDocument({ ...options, data: window.__documentOcrSmokeSource.slice() }).promise;
-          const searchable = await pdfjsLib.getDocument({ ...options, data: Uint8Array.from(atob(${JSON.stringify(ocrPdf.toString('base64'))}), c => c.charCodeAt(0)) }).promise;
+          const originalTask = pdfjsLib.getDocument({ ...options, data: window.__documentOcrSmokeSource.slice() });
+          const searchableTask = pdfjsLib.getDocument({ ...options, data: Uint8Array.from(atob(${JSON.stringify(ocrPdf.toString('base64'))}), c => c.charCodeAt(0)) });
+          const [original, searchable] = await Promise.all([originalTask.promise, searchableTask.promise]);
           if (searchable.numPages !== original.numPages) return 'Page count changed';
           for (let i = 1; i <= original.numPages; i++) {
             const [a, b] = await Promise.all([original.getPage(i), searchable.getPage(i)]);
@@ -771,8 +772,7 @@ function createWindow() {
             if (i < 3 && !recognized.includes('בראשית ברא אלהים')) return 'Hebrew phrase is not searchable on page ' + i + ': ' + recognized;
             if (i === 3 && recognized !== 'Existing digital text is already searchable.') return 'Existing text duplicated or changed';
           }
-          await original.destroy();
-          await searchable.destroy();
+          await Promise.all([originalTask.destroy(), searchableTask.destroy()]);
           delete window.__documentOcrSmokeSource;
           return true;
         })()`);
