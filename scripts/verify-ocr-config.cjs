@@ -79,8 +79,9 @@ async function main() {
   assert.match(verify, /\['heb', 'eng'\]/);
   assert.match(html, /data-engine="eng_best"/);
   assert.match(html, /data-engine="heb_eng"/);
-  assert.match(html, /id="ocrContrast"/);
-  assert.match(html, /id="documentOcrContrast"/);
+  assert.match(html, /id="readingContrast"/);
+  assert.doesNotMatch(html, /id="(?:ocrContrast|documentOcrContrast|ocrFilter|documentOcrFilter)"/);
+  assert.match(appSource, /function applyReadingContrast/);
   assert.match(appSource, /function prepareOcrInput/);
   assert.match(appSource, /modelKey === 'eng_best' \? regions\.reverse\(\)/);
   assert.match(appSource, /300\s*\/\s*72/);

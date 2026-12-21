@@ -220,6 +220,10 @@
             animation: turnBackwardRTL 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
+        /* Reading contrast affects only the painted page, not annotation layers or PDF data. */
+        #pdfCanvasA, #pdfCanvasB, #continuousPdfViewer .canvasWrapper canvas {
+            filter: var(--reading-contrast, none);
+        }
         /* Page Tint Modes (2026 Paper Tone Engine) */
         .page-tint-sepia {
             filter: sepia(0.24) contrast(1.03) brightness(0.98);
@@ -869,6 +873,11 @@
                     <button type="button" data-command="btnFitPage" data-needs-pdf disabled>Fit height</button>
                     <button type="button" data-command="btnFitWidth" data-needs-pdf disabled>Fit width</button>
                     <button type="button" data-command="btnFullscreen" data-needs-pdf disabled>Full screen</button>
+                    <div class="border-t border-stone-200 mt-1 pt-2 px-2 pb-1">
+                        <label for="readingContrast" class="flex justify-between text-xs text-stone-700">Page contrast <span id="readingContrastValue">100%</span></label>
+                        <input id="readingContrast" type="range" min="100" max="300" step="5" value="100" class="block w-full mt-2 accent-stone-800" />
+                        <button id="btnResetReadingContrast" type="button" disabled>Reset contrast</button>
+                    </div>
                 </div>
             </details>
             <details class="workspace-menu">
@@ -1463,16 +1472,8 @@
                     </div>
                 </details>
 
-                <div class="flex flex-wrap items-end gap-3">
-                    <label class="text-xs text-stone-600">Scan enhancement
-                        <select id="ocrFilter" class="block mt-1 rounded border border-stone-300 p-1.5 text-xs text-stone-900 bg-white"><option value="auto">Automatic (recommended)</option><option value="original">Original / no enhancement</option><option value="contrast">Adjustable contrast</option><option value="adaptive">Adaptive black &amp; white</option><option value="soft">Soft contrast</option></select>
-                    </label>
-                    <label class="text-xs text-stone-600">Contrast <span id="ocrContrastValue">65%</span>
-                        <input id="ocrContrast" type="range" min="0" max="100" value="65" disabled class="block mt-1 accent-stone-800" />
-                    </label>
-                    <button id="btnRerunOcr" class="px-2.5 py-1.5 rounded border border-stone-300 bg-white text-xs font-medium text-stone-700">Apply &amp; rescan</button>
-                </div>
                 <div class="flex justify-end gap-2">
+                <button id="btnRerunOcr" class="px-2.5 py-1 rounded border border-stone-300 bg-white text-xs font-medium text-stone-700">Rescan</button>
                 <button id="btnDocumentOcr" class="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700">OCR entire document…</button>
                 <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
                     סרוק עמוד שלם
@@ -1494,10 +1495,10 @@
                 </div>
 
                 <div class="ocr-review-grid">
-                    <section class="ocr-review-source" aria-label="OCR input preview">
+                    <section class="ocr-review-source" aria-label="Original scanned area">
                         <div id="ocrPreviewTitle" class="ocr-review-pane-title">Original scan</div>
                         <div id="ocrCropPreviewBox" class="ocr-preview-frame hidden">
-                            <img id="ocrCropPreviewImg" class="ocr-preview-image" alt="Page or selected region as provided to OCR" />
+                            <img id="ocrCropPreviewImg" class="ocr-preview-image" alt="Original scanned page or selected region" />
                         </div>
                     </section>
                     <section class="ocr-review-text">
@@ -1541,15 +1542,6 @@
                 <label class="block text-xs font-medium text-stone-600">Recognition model
                     <select id="documentOcrModel" class="block w-full mt-1 rounded border border-stone-300 p-2 text-sm text-stone-900 bg-white"></select>
                 </label>
-                <div class="flex flex-wrap items-end gap-3">
-                    <label class="text-xs text-stone-600">Scan enhancement
-                        <select id="documentOcrFilter" class="block mt-1 rounded border border-stone-300 p-1.5 text-xs text-stone-900 bg-white"><option value="auto">Automatic (recommended)</option><option value="original">Original / no enhancement</option><option value="contrast">Adjustable contrast</option><option value="adaptive">Adaptive black &amp; white</option><option value="soft">Soft contrast</option></select>
-                    </label>
-                    <label class="text-xs text-stone-600">Contrast <span id="documentOcrContrastValue">65%</span>
-                        <input id="documentOcrContrast" type="range" min="0" max="100" value="65" disabled class="block mt-1 accent-stone-800" />
-                    </label>
-
-                </div>
                 <label class="flex items-start gap-2 text-sm text-stone-700">
                     <input id="documentOcrSkipText" type="checkbox" checked class="mt-1" />
                     <span>Reuse existing usable PDF text instead of adding a duplicate text layer.</span>

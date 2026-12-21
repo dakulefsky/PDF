@@ -791,7 +791,7 @@ function createWindow() {
           ['Searchable English document', 'The quick brown fox jumps',
            'Over the lazy sleeping dog', 'This is a faded printed page']
             .forEach((line, i) => ctx.fillText(line, 40, 100 + 110 * i));
-          const enhanced = window.__desktopTestHooks.prepareOcrInput(canvas, 'eng_best', 'contrast', 100);
+          const enhanced = window.__desktopTestHooks.prepareOcrInput(canvas, 'eng_best');
           const oldPixels = ctx.getImageData(0, 0, 900, 600).data;
           const newPixels = enhanced.getContext('2d').getImageData(0, 0, 900, 600).data;
           if (oldPixels[0] === newPixels[0] || newPixels[0] !== 255 || oldPixels[0] !== 222)
@@ -818,11 +818,18 @@ function createWindow() {
           };
           if (!await waitFor(() => byId('activeSeferTitle').textContent.trim() === 'English OCR Smoke Test'
             && byId('ocrCanvasA').dataset.pageNumber === '1')) return 'Could not open English scan';
+          // The reader contrast belongs to the current document only. It
+          // must leave raw page pixels and annotation canvas styling untouched.
+          const pageCanvas = byId('pdfCanvasA');
+          const originalPixels = pageCanvas.toDataURL();
+          const readerContrast = byId('readingContrast');
+          readerContrast.value = '250';
+          readerContrast.dispatchEvent(new Event('input'));
+          readerContrast.dispatchEvent(new Event('change'));
+          if (getComputedStyle(pageCanvas).filter === 'none' || getComputedStyle(byId('hlCanvasA')).filter !== 'none'
+            || pageCanvas.toDataURL() !== originalPixels) return 'Reader contrast changed raw pixels or failed to apply';
           byId('btnDocumentOcr').click();
           byId('documentOcrModel').value = 'eng_best';
-          byId('documentOcrFilter').value = 'contrast';
-          byId('documentOcrFilter').dispatchEvent(new Event('change'));
-          byId('documentOcrContrast').value = '100';
           byId('btnStartDocumentOcr').click();
           if (!await waitFor(() => !byId('btnSaveDocumentOcrPdf').disabled, 120000)) return byId('documentOcrStatus').textContent;
           const status = byId('documentOcrStatus').textContent;
@@ -851,7 +858,12 @@ function createWindow() {
           return equal && text.includes('Searchable English document');
         })()`);
         if (!englishVerified) throw new Error('English searchable PDF lost recognized text or original artwork.');
-        await mainWindow.webContents.executeJavaScript(`document.getElementById('btnCloseDocumentOcr').click()`);
+        const contrastReset = await mainWindow.webContents.executeJavaScript(`(() => {
+          document.getElementById('btnCloseDocumentOcr').click();
+          document.getElementById('btnResetReadingContrast').click();
+          return getComputedStyle(document.getElementById('pdfCanvasA')).filter === 'none';
+        })()`);
+        if (!contrastReset) throw new Error('Reader contrast did not reset.');
         process.stdout.write('English OCR and contrast enhancement passed: searchable text and original artwork.\n');
 
         await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
