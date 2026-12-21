@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$previousVersion = '1.3.7'
+$previousVersion = '1.3.8'
 $version = node -p "require('./package.json').version"
 $previousInstaller = Join-Path $env:RUNNER_TEMP "Otzar-Seforim-Setup-$previousVersion.exe"
 $upgradeInstaller = (Resolve-Path "dist/Otzar-Seforim-Setup-$version.exe").Path
@@ -37,7 +37,7 @@ if (Test-Path -LiteralPath $smokeProfile) {
 $url = "https://github.com/dakulefsky/PDF/releases/download/v$previousVersion/Otzar-Seforim-Setup-$previousVersion.exe"
 curl.exe --fail --silent --show-error --location --retry 3 $url --output $previousInstaller
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$requiredHash = 'EP/Nl9VVg+UNHuZEJWtsRhOkMM2GydhHn3MAl4AEiVV70ax7ygR+4eEw+D8nU9pflHro4XDA/Hz6X9TAuJqV5Q=='
+$requiredHash = 'bxjR9XRlSp362YsybQtRGtxnZyxXbYXSJvpxmMoxnZQ4lEzRMs7dFlAapW1tGXSnViVLhpbOSCgwDeMIMv5r6A=='
 $actualHash = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $previousInstaller -Algorithm SHA512).Hash))
 if ($actualHash -ne $requiredHash) { throw 'The public baseline installer failed SHA-512 verification.' }
 
@@ -46,5 +46,5 @@ Assert-InstalledVersion $app $previousVersion
 Invoke-CheckedProcess $app '--smoke-test'
 Invoke-CheckedProcess $upgradeInstaller '/S /currentuser'
 Assert-InstalledVersion $app $version
-Invoke-CheckedProcess $app '--smoke-test-persist-legacy'
+Invoke-CheckedProcess $app '--smoke-test-persist'
 Write-Output "Verified Windows installer upgrade $previousVersion to $version with study metadata preserved."

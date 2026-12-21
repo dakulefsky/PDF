@@ -105,6 +105,7 @@
             dafStartOffset: 0,
             trimMargins: false,
             paperTone: savedPrefs.paperTone || 'none',
+            readingContrast: 100,
             autoHideSidebar: Boolean(savedPrefs.autoHideSidebar),
             leftSidebarOpen: savedPrefs.leftSidebarOpen !== false,
             rightSidebarOpen: savedPrefs.rightSidebarOpen === true,
@@ -229,6 +230,21 @@
             if (dafVal < 2) dafVal = 2;
             const amudIndex = (dafVal - 2) * 2 + (isAmudBet ? 2 : 1);
             return Math.max(1, Math.min(state.totalPages || 1, amudIndex + (state.dafStartOffset || 0)));
+        }
+
+        function applyReadingContrast(value) {
+            const percent = Math.max(100, Math.min(300, Number(value) || 100));
+            state.readingContrast = percent;
+            const strength = percent / 100;
+            // Preserve bright paper while darkening washed-out ink. CSS only:
+            // raw PDF canvases and OCR/export pixels are never modified.
+            const whitePoint = 255 - (strength - 1) * 17.5;
+            const brightness = (127.5 + 127.5 / strength) / whitePoint;
+            document.documentElement.style.setProperty('--reading-contrast', percent === 100
+                ? 'none' : `brightness(${brightness}) contrast(${strength})`);
+            els.readingContrast.value = String(percent);
+            els.readingContrastValue.textContent = percent + '%';
+            els.btnResetReadingContrast.disabled = percent === 100;
         }
 
         function applyPaperTone(tone) {
@@ -369,6 +385,7 @@
                     highlights: state.highlights,
                     dafStartOffset: state.dafStartOffset,
                     trimMargins: state.trimMargins,
+                    readingContrast: state.readingContrast,
                     chapterIndex: state.chapterIndex,
                     ocrModelOverride: state.ocrModelOverride
                 });
@@ -567,12 +584,12 @@
                     state.trimMargins = Boolean(savedMeta.trimMargins);
                     state.chapterIndex = savedMeta.chapterIndex || null;
                     state.ocrModelOverride = savedMeta.ocrModelOverride || null;
-                    selectedOcrEngine = 'heb_best';
+                    selectedOcrEngine = ['eng_best', 'heb_eng'].includes(state.ocrModelOverride) ? state.ocrModelOverride : 'heb_best';
                     document.querySelectorAll('.ocr-engine-btn').forEach(button => {
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng'].includes(selectedOcrEngine);
                 } else {
                     state.currentPage = 1;
                     state.bookmarks = [];
@@ -587,8 +604,9 @@
                         button.classList.toggle('active', button.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
                 }
+                applyReadingContrast(savedMeta?.readingContrast ?? 100);
                 state.chapterIndexPromise = null;
                 state.previousJumpPage = null;
                 document.getElementById('btnReturnJump')?.classList.add('hidden');
@@ -720,13 +738,18 @@
             return continuousPdfViewer;
         }
 
+        let pageScrubberDragging = false;
+        function syncPageScrubber(pageNumber) {
+            if (pageScrubberDragging) return;
+            els.pageScrubber.value = pageNumber;
+            els.pageScrubberLabel.textContent = `${pageNumber} / ${state.totalPages}`;
+        }
+
         function updateCurrentPageChrome(pageNumber) {
             const target = Math.min(state.totalPages, Math.max(1, Math.floor(pageNumber)));
             state.currentPage = target;
             els.pageNumberInput.value = target;
-            els.pageScrubber.value = target;
-            const scrubberLabel = document.getElementById('pageScrubberLabel');
-            if (scrubberLabel) scrubberLabel.textContent = `${target} / ${state.totalPages}`;
+            syncPageScrubber(target);
             const dafText = pageToDafLabel(target);
             els.dafBadgeHebrew.textContent = dafText;
             els.haarahTargetPageLabel.textContent = dafText + ' (עמ׳ ' + target + ')';
@@ -884,9 +907,7 @@
                 const pageB = hasPageB ? pageA + 1 : null;
 
                 els.pageNumberInput.value = pageA;
-                els.pageScrubber.value = pageA;
-                const scrubberLabel = document.getElementById('pageScrubberLabel');
-                if (scrubberLabel) scrubberLabel.textContent = `${pageA} / ${state.totalPages}`;
+                syncPageScrubber(pageA);
                 const dafText = pageToDafLabel(pageA);
                 els.dafBadgeHebrew.textContent = dafText;
                 els.haarahTargetPageLabel.textContent = `${dafText} (עמ׳ ${pageA})`;
@@ -1919,7 +1940,6 @@
         let customTrainedDataBytes = null;
         let selectedOcrEngine = 'heb_best';
         if (window.desktopAPI && !['otzaria_hybrid', 'heb_best', 'heb_rivok', 'heocr_literature', 'heocr_phist', 'heocr_pointed', 'heb_rashi', 'heb_combined'].includes(selectedOcrEngine)) selectedOcrEngine = 'heb_best';
-        let selectedOcrFilter = 'adaptive';
         let lastOcrSourceCanvas = null;
         let lastOcrLogicalCanvas = null;
         let lastOcrSelectionRect = null;
@@ -1932,6 +1952,14 @@
                 langPath: window.desktopAPI ? desktopTessdataPath : 'https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main',
                 gzip: !window.desktopAPI,
                 label: 'Standard Hebrew OCR'
+            },
+            eng_best: {
+                lang: 'eng', langPath: desktopTessdataPath, gzip: false,
+                label: 'English OCR'
+            },
+            heb_eng: {
+                lang: ['heb', 'eng'], langPath: desktopTessdataPath, gzip: false,
+                label: 'Hebrew + English OCR'
             },
             heocr_literature: {
                 lang: 'heocr_literature',
@@ -1976,10 +2004,16 @@
             const progressBar = document.getElementById('ocrProgressBar');
 
             const logger = (m) => {
+                if (documentOcrJob?.running) {
+                    if (!documentOcrJob.cancelRequested && m.status === 'recognizing text') {
+                        els.documentOcrProgressLabel.textContent = 'Page ' + documentOcrJob.current + ' — ' + Math.round((m.progress || 0) * 100) + '%';
+                    }
+                    return;
+                }
                 if (m.status === 'recognizing text' && progressBar) {
                     const pct = Math.max(15, Math.round((m.progress || 0) * 100));
                     progressBar.style.width = `${pct}%`;
-                    if (statusSub) statusSub.textContent = `Recognizing Hebrew letters... ${pct}%`;
+                    if (statusSub) statusSub.textContent = `Recognizing text... ${pct}%`;
                 } else if (m.status && statusSub) {
                     statusSub.textContent = `${m.status}...`;
                 }
@@ -2247,7 +2281,8 @@
             return '';
         }
 
-        function preprocessSeforimCanvas(hiDpiCanvas, filterMode = 'adaptive') {
+        function preprocessSeforimCanvas(hiDpiCanvas, filterMode = 'adaptive', contrast = 65) {
+            if (filterMode === 'original') return hiDpiCanvas;
             const w = hiDpiCanvas.width;
             const h = hiDpiCanvas.height;
             const outCanvas = document.createElement('canvas');
@@ -2264,7 +2299,30 @@
                 gray[p] = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
             }
 
-            if (filterMode === 'soft') {
+            if (filterMode === 'contrast') {
+                // Robust automatic black and white points, without harsh binarization.
+                // A small percentile rejects isolated scanner specks. Keep gray edge
+                // detail rather than forcing all strokes to black or white.
+                const histogram = new Uint32Array(256);
+                for (const lum of gray) histogram[lum]++;
+                const percentile = fraction => {
+                    let count = 0;
+                    for (let v = 0; v < 256; v++) {
+                        count += histogram[v];
+                        if (count >= gray.length * fraction) return v;
+                    }
+                    return 255;
+                };
+                const black = percentile(0.005), white = percentile(0.95);
+                const span = Math.max(12, white - black);
+                const strength = Math.max(0, Math.min(100, Number(contrast) || 0)) / 100;
+                for (let p = 0; p < gray.length; p++) {
+                    const lum = gray[p];
+                    const stretched = white - black < 12 ? lum : Math.max(0, Math.min(255, (lum - black) * 255 / span));
+                    const v = Math.round(lum + (stretched - lum) * strength);
+                    data[p * 4] = data[p * 4 + 1] = data[p * 4 + 2] = v;
+                }
+            } else if (filterMode === 'soft') {
                 for (let p = 0; p < gray.length; p++) {
                     const lum = gray[p];
                     let v;
@@ -2329,6 +2387,53 @@
 
             ctx.putImageData(imgData, 0, 0);
             return outCanvas;
+        }
+
+        function prepareOcrInput(raw, modelKey, hybrid = false) {
+            // Automatic contrast: estimate levels on a small copy and only
+            // stretch genuinely faded scans. Keep normal scans on their
+            // model-specific path, especially pointed and specialist fonts.
+            const sample = document.createElement('canvas');
+            const scale = Math.min(1, 900 / Math.max(raw.width, raw.height));
+            sample.width = Math.max(1, Math.round(raw.width * scale));
+            sample.height = Math.max(1, Math.round(raw.height * scale));
+            const ctx = sample.getContext('2d', { willReadFrequently: true });
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, sample.width, sample.height);
+            ctx.drawImage(raw, 0, 0, sample.width, sample.height);
+            const pixels = ctx.getImageData(0, 0, sample.width, sample.height).data;
+            const histogram = new Uint32Array(256);
+            for (let i = 0; i < pixels.length; i += 4) {
+                histogram[Math.round(.299 * pixels[i] + .587 * pixels[i + 1] + .114 * pixels[i + 2])]++;
+            }
+            const percentile = fraction => {
+                let count = 0;
+                for (let v = 0; v < 256; v++) {
+                    count += histogram[v];
+                    if (count >= pixels.length / 4 * fraction) return v;
+                }
+                return 255;
+            };
+            const ink = percentile(.005), paper = percentile(.95);
+            const span = paper - ink;
+            if (span >= 12 && (ink > 80 || paper < 210) && span < 180) {
+                return preprocessSeforimCanvas(raw, 'contrast', 100);
+            }
+            const filter = ['heocr_literature', 'heocr_phist', 'heocr_pointed', 'eng_best', 'heb_eng'].includes(modelKey)
+                ? 'original' : hybrid ? 'soft' : 'adaptive';
+            return preprocessSeforimCanvas(raw, filter);
+        }
+
+        function orderedOcrRegions(raw, processed, modelKey) {
+            // Use the original layout first; faint scans can benefit from contrast.
+            const regions = detectHebrewOcrColumns(raw) || (processed !== raw ? detectHebrewOcrColumns(processed) : null);
+            return regions && modelKey === 'eng_best' ? regions.reverse() : regions;
+        }
+
+        function scoreOcrCandidate(modelKey, text, confidence) {
+            return modelKey === 'eng_best' || modelKey === 'heb_eng'
+                ? (text.trim() ? Number(confidence) || 0 : 0)
+                : scoreHebrewOcrCandidate(text, confidence);
         }
 
         // Conservative two-column detector inspired by the layout-first PDF+OCR workflow.
@@ -2461,7 +2566,7 @@
         // reader is an ES module. Expose only the pure layout detector for real runtime tests.
         if (window.desktopAPI) {
             Object.defineProperty(window, '__desktopTestHooks', {
-                value: Object.freeze({ detectHebrewOcrColumns, reconstructOcrTextWithWordSpacing }),
+                value: Object.freeze({ detectHebrewOcrColumns, reconstructOcrTextWithWordSpacing, prepareOcrInput, orderedOcrRegions }),
                 configurable: false
             });
         }
@@ -2474,7 +2579,287 @@
             return canvas;
         }
 
+        // Document OCR is explicit, sequential, offline, and never writes to the library index.
+        // The original PDF is copied; Tesseract's invisible text-only pages are embedded
+        // over the original content using PDF.js's inverse viewport transform.
+        let documentOcrJob = null;
+        let documentOcrDialogPdf = null;
+        let pageOcrRunning = false;
+        let documentOcrSaving = false;
+
+        async function recognizeSeforimRaster(modelKey, inputCanvas, pageSegMode, cropRect, searchable = false) {
+            const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
+            const worker = await getOrCreateSeforimTesseractWorker(modelKey);
+            await worker.setParameters({
+                tessedit_pageseg_mode: pageSegMode || (cropRect ? '6' : '3'),
+                preserve_interword_spaces: '1',
+                user_defined_dpi: '300'
+            });
+            const result = searchable
+                ? await worker.recognize(inputCanvas, { pdfTextOnly: true }, { pdf: true, text: true, blocks: true })
+                : await worker.recognize(inputCanvas);
+            const wordSpacedText = reconstructOcrTextWithWordSpacing(result.data);
+            const text = cleanHebrewSeforimText(wordSpacedText);
+            return { modelKey, meta, data: result.data, text, score: scoreOcrCandidate(modelKey, text, result.data.confidence) };
+        }
+
+        async function renderDocumentOcrPage(pdf, pageNumber) {
+            const page = await pdf.getPage(pageNumber);
+            const base = page.getViewport({ scale: 1 });
+            const scale = Math.min(300 / 72, Math.sqrt(16000000 / Math.max(1, base.width * base.height)));
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.ceil(viewport.width));
+            canvas.height = Math.max(1, Math.ceil(viewport.height));
+            const ctx = canvas.getContext('2d', { alpha: false });
+            try {
+                await page.render({ canvasContext: ctx, viewport, background: '#ffffff' }).promise;
+                return { canvas, viewport, page };
+            } catch (error) {
+                canvas.width = canvas.height = 0;
+                throw error;
+            }
+        }
+
+        let documentOcrBidi = null;
+        async function embedDocumentOcrLayer(output, pageNumber, pdfBytes, viewport, region, lines) {
+            if (!pdfBytes?.length) throw new Error('The OCR engine did not generate a searchable text layer.');
+            const layerPdf = await PDFLib.PDFDocument.load(new Uint8Array(pdfBytes), { updateMetadata: false });
+            const layerPage = layerPdf.getPage(0);
+            // Reuse Tesseract's embedded Unicode glyphless font. Its native RTL
+            // PDF emits negative text matrices that PDF.js can double-reverse.
+            // Use one invisible visual-order text run per recognized line, placed
+            // inside the measured line bounding box. No image or visible glyph
+            // is added to the original PDF.
+            if (!documentOcrBidi) {
+                const { default: bidiFactory } = await import(new URL('./node_modules/bidi-js/dist/bidi.mjs', import.meta.url).href);
+                documentOcrBidi = bidiFactory();
+            }
+            const fonts = layerPage.node.Resources().lookup(PDFLib.PDFName.of('Font'), PDFLib.PDFDict);
+            const fontName = fonts.keys()[0]?.toString();
+            if (!fontName) throw new Error('The OCR text layer has no embedded Unicode font.');
+            const sx = layerPage.getWidth() / region.w;
+            const sy = layerPage.getHeight() / region.h;
+            const num = n => Number(n.toFixed(6));
+            const operators = [];
+            for (const line of lines || []) {
+                const logical = cleanHebrewSeforimText(reconstructOcrTextWithWordSpacing({ lines: [line] }));
+                const box = line.bbox;
+                if (!logical || !box || box.x1 <= box.x0 || box.y1 <= box.y0) continue;
+                const visual = documentOcrBidi.getReorderedString(logical, documentOcrBidi.getEmbeddingLevels(logical));
+                const hex = visual.split('').map(char => char.charCodeAt(0).toString(16).padStart(4, '0')).join('');
+                // GlyphLessFont has a constant advance of 500 units per 1000.
+                const size = Math.max(1, (box.y1 - box.y0) * sy);
+                const squeeze = (box.x1 - box.x0) * sx / (size * 0.5 * visual.length) * 100;
+                const x = box.x0 * sx;
+                const y = layerPage.getHeight() - box.y1 * sy + size * 0.18;
+                operators.push('BT 3 Tr ' + fontName + ' ' + num(size) + ' Tf ' + num(squeeze)
+                    + ' Tz 1 0 0 1 ' + num(x) + ' ' + num(y) + ' Tm <' + hex + '> Tj ET');
+            }
+            if (!operators.length) throw new Error('OCR recognized text but did not provide usable line coordinates.');
+            layerPage.node.set(PDFLib.PDFName.of('Contents'), layerPdf.context.register(layerPdf.context.flateStream(operators.join('\n'))));
+            const layer = await output.embedPage(layerPage);
+            // Tesseract's output represents a top-left-origin image. PDF-lib draws
+            // from the bottom-left, transformed back into the actual PDF page
+            // coordinate system (including rotation, CropBox offset and UserUnit).
+            const [x, y] = viewport.convertToPdfPoint(region.x, region.y + region.h);
+            const [rx, ry] = viewport.convertToPdfPoint(region.x + region.w, region.y + region.h);
+            const [tx, ty] = viewport.convertToPdfPoint(region.x, region.y);
+            output.getPage(pageNumber - 1).drawPage(layer, {
+                x, y, width: Math.hypot(rx - x, ry - y),
+                height: Math.hypot(tx - x, ty - y),
+                rotate: PDFLib.degrees(Math.atan2(ry - y, rx - x) * 180 / Math.PI)
+            });
+        }
+
+        function setPageOcrControlsBusy(busy) {
+            for (const btn of document.querySelectorAll('.ocr-engine-btn')) btn.disabled = busy;
+            for (const id of ['btnRerunOcr', 'btnOcrFullPage', 'btnDocumentOcr']) els[id].disabled = busy;
+        }
+
+        function updateDocumentOcrControls() {
+            const job = documentOcrJob;
+            const running = Boolean(job?.running);
+            for (const id of ['documentOcrFirst', 'documentOcrLast', 'documentOcrModel', 'documentOcrSkipText', 'btnStartDocumentOcr']) {
+                els[id].disabled = running || documentOcrSaving;
+            }
+            els.btnStopDocumentOcr.disabled = !running || job.cancelRequested;
+            els.btnCloseDocumentOcr.disabled = running || documentOcrSaving;
+            const ready = !running && !documentOcrSaving && Boolean(job?.results.length);
+            els.btnSaveDocumentOcrText.disabled = !ready;
+            els.btnSaveDocumentOcrPdf.disabled = !ready || !job?.output;
+        }
+
+        function openDocumentOcr() {
+            if (!state.pdfDoc) return;
+            if (pageOcrRunning) {
+                showToast('Please wait for the current OCR scan to finish.');
+                return;
+            }
+            if (documentOcrJob?.running || documentOcrSaving) return;
+            documentOcrDialogPdf = state.pdfDoc;
+            els.ocrModal.classList.add('hidden');
+            els.documentOcrModal.classList.remove('hidden');
+            if (documentOcrJob?.pdf !== state.pdfDoc) documentOcrJob = null;
+            if (!documentOcrJob) {
+                els.documentOcrFilename.textContent = state.seferTitle;
+                els.documentOcrFirst.value = '1';
+                els.documentOcrLast.value = String(state.totalPages);
+                els.documentOcrFirst.max = els.documentOcrLast.max = String(state.totalPages);
+                els.documentOcrModel.replaceChildren(new Option('Automatic model', 'otzaria_hybrid'));
+                for (const [key, config] of Object.entries(OPEN_SOURCE_OCR_MODELS)) {
+                    els.documentOcrModel.add(new Option(config.label, key));
+                }
+                if (tesseractWorkers.custom_local) els.documentOcrModel.add(new Option('Custom Hebrew model', 'custom_local'));
+                els.documentOcrModel.value = selectedOcrEngine in OPEN_SOURCE_OCR_MODELS || selectedOcrEngine === 'otzaria_hybrid' || tesseractWorkers.custom_local
+                    ? selectedOcrEngine : 'heb_best';
+                els.documentOcrProgress.value = 0;
+                els.documentOcrProgressLabel.textContent = 'Ready';
+                els.documentOcrCount.textContent = '0 pages';
+                els.documentOcrStatus.textContent = 'Large books may take a while. Stop after the current page to save completed results.';
+            }
+            updateDocumentOcrControls();
+            els.btnStartDocumentOcr.focus();
+        }
+
+        async function startDocumentOcr() {
+            if (!state.pdfDoc || pageOcrRunning || documentOcrJob?.running || documentOcrSaving) return;
+            if (documentOcrDialogPdf !== state.pdfDoc) { openDocumentOcr(); return; }
+            const first = Number(els.documentOcrFirst.value);
+            const last = Number(els.documentOcrLast.value);
+            if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last > state.totalPages) {
+                els.documentOcrStatus.textContent = 'Enter a valid range of PDF page numbers.';
+                return;
+            }
+            const job = {
+                pdf: state.pdfDoc, title: state.seferTitle, bytes: state.rawPdfBytes,
+                first, last, requestedModel: els.documentOcrModel.value,
+                profilePromise: state.pdfOcrProfilePromise, profile: state.pdfOcrProfile,
+                skipText: els.documentOcrSkipText.checked, running: true, cancelRequested: false,
+                results: [], output: null, failed: 0, blank: 0, reused: 0, current: first
+            };
+            documentOcrJob = job;
+            updateDocumentOcrControls();
+            const total = last - first + 1;
+            els.documentOcrProgress.max = total;
+            els.documentOcrProgress.value = 0;
+            els.documentOcrCount.textContent = '0 / ' + total + ' pages';
+            els.documentOcrProgressLabel.textContent = 'Preparing original PDF…';
+            els.documentOcrStatus.textContent = 'Preparing searchable copy. The original file will not change.';
+            try {
+                job.output = await PDFLib.PDFDocument.load(job.bytes.slice(), { updateMetadata: false });
+                if (job.output.getPageCount() !== job.pdf.numPages) throw new Error('PDF page count mismatch.');
+                const hybrid = job.requestedModel === 'otzaria_hybrid';
+                const profile = hybrid ? (await job.profilePromise || job.profile) : null;
+                const modelKey = hybrid ? (profile?.modelKey || 'heb_best') : job.requestedModel;
+                for (let pageNumber = first; pageNumber <= last && !job.cancelRequested; pageNumber++) {
+                    job.current = pageNumber;
+                    els.documentOcrProgressLabel.textContent = 'Page ' + pageNumber + ' of ' + last;
+                    let rendered = null;
+                    let processed = null;
+                    let pageText = '';
+                    try {
+                        const sourcePage = await job.pdf.getPage(pageNumber);
+                        if (job.skipText) {
+                            const existing = await sourcePage.getTextContent();
+                            const text = cleanHebrewSeforimText(existing.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : ' ')).join(''));
+                            if (isUsableEmbeddedPdfText(text)) {
+                                job.reused++;
+                                job.results.push({ pageNumber, text, status: 'existing' });
+                                continue;
+                            }
+                        }
+                        rendered = await renderDocumentOcrPage(job.pdf, pageNumber);
+                        const original = rendered.canvas;
+                        processed = prepareOcrInput(original, modelKey, hybrid);
+                        const regions = orderedOcrRegions(original, processed, modelKey) || [{ x: 0, y: 0, w: original.width, h: original.height, label: 'whole page' }];
+                        const parts = [];
+                        for (const region of regions) {
+                            if (!job.cancelRequested) els.documentOcrStatus.textContent = 'Recognizing ' + region.label + ' — ' + (OPEN_SOURCE_OCR_MODELS[modelKey]?.label || modelKey);
+                            const input = regions.length === 1 ? processed : cropOcrCanvas(processed, region);
+                            try {
+                                const result = await recognizeSeforimRaster(modelKey, input, regions.length > 1 ? '6' : '3', null, true);
+                                parts.push({ region: { ...region, w: input.width, h: input.height }, text: result.text, pdf: result.data.pdf, lines: result.data.lines });
+                            } finally {
+                                if (input !== processed) input.width = input.height = 0;
+                            }
+                        }
+                        pageText = parts.map(part => part.text).filter(Boolean).join('\n\n');
+                        // Finish recognition for every region before adding any layer.
+                        for (const part of parts) {
+                            if (part.text) await embedDocumentOcrLayer(job.output, pageNumber, part.pdf, rendered.viewport, part.region, part.lines);
+                        }
+                        if (!pageText) job.blank++;
+                        job.results.push({ pageNumber, text: pageText, status: pageText ? 'ocr' : 'blank' });
+                    } catch (error) {
+                        console.warn('Document OCR failed for PDF page ' + pageNumber, error);
+                        job.failed++;
+                        job.results.push({ pageNumber, text: pageText, status: 'failed' });
+                    } finally {
+                        if (processed) processed.width = processed.height = 0;
+                        if (rendered?.canvas && rendered.canvas !== processed) rendered.canvas.width = rendered.canvas.height = 0;
+                        els.documentOcrProgress.value = job.results.length;
+                        els.documentOcrCount.textContent = job.results.length + ' / ' + total + ' pages';
+                        // Yield between pages so Stop and the window remain responsive.
+                        await new Promise(resolve => setTimeout(resolve, 0));
+                    }
+                }
+                const cancelled = job.cancelRequested && job.results.length < total;
+                els.documentOcrProgressLabel.textContent = cancelled ? 'Stopped' : job.failed ? 'Completed with errors' : 'Completed';
+                els.documentOcrStatus.textContent = job.results.length + ' processed; ' + job.reused + ' reused existing text; ' + job.blank
+                    + ' had no recognized text; ' + job.failed + ' failed.' + (cancelled ? ' Unprocessed pages remain unchanged.' : '')
+                    + ' Review recognition before relying on the text.';
+            } catch (error) {
+                console.error('Could not prepare document OCR', error);
+                els.documentOcrProgressLabel.textContent = 'Could not complete OCR';
+                els.documentOcrStatus.textContent = error.message || String(error);
+            } finally {
+                job.running = false;
+                updateDocumentOcrControls();
+            }
+        }
+
+        function requestStopDocumentOcr() {
+            if (!documentOcrJob?.running) return;
+            documentOcrJob.cancelRequested = true;
+            els.documentOcrStatus.textContent = 'Stopping after the current page…';
+            updateDocumentOcrControls();
+        }
+
+        async function saveDocumentOcr(format) {
+            const job = documentOcrJob;
+            if (!job?.results.length || job.running || documentOcrSaving) return;
+            documentOcrSaving = true;
+            updateDocumentOcrControls();
+            try {
+                const incomplete = job.results.length < job.last - job.first + 1 || job.failed > 0;
+                const range = job.first === 1 && job.last === job.pdf.numPages ? '' : '_pages_' + job.first + '-' + job.last;
+                const stem = job.title + range + (incomplete ? '_partial' : '');
+                const content = format === 'pdf'
+                    ? await job.output.save()
+                    : '\uFEFF' + job.results.map(({ pageNumber, status, text }) =>
+                        '--- PDF page ' + pageNumber + ' ---\n' + (status === 'failed' ? '[OCR failed for this page]\n' : status === 'blank' ? '[No text recognized]\n' : '') + text
+                    ).join('\n\n');
+                const result = await downloadFile(stem + (format === 'pdf' ? '_searchable.pdf' : '_OCR.txt'), content,
+                    format === 'pdf' ? 'application/pdf' : 'text/plain;charset=utf-8');
+                if (!result?.canceled) showToast('Saved ' + result.filename);
+            } catch (error) {
+                console.error('Document OCR export failed', error);
+                showToast('Could not save the ' + (format === 'pdf' ? 'searchable PDF' : 'text export') + '.');
+            } finally {
+                documentOcrSaving = false;
+                updateDocumentOcrControls();
+            }
+        }
+
         async function runHebrewOcrOnCanvasRegion(sourcePdfCanvas, cropRect = null, pageNumber = null, logicalCanvas = null) {
+            if (pageOcrRunning || documentOcrJob?.running) {
+                showToast('Wait for the current OCR scan to finish.');
+                return '';
+            }
+            pageOcrRunning = true;
+            const requestedModel = selectedOcrEngine;
+            setPageOcrControlsBusy(true);
             lastOcrSourceCanvas = sourcePdfCanvas;
             lastOcrLogicalCanvas = logicalCanvas || lastOcrLogicalCanvas || document.getElementById('ocrCanvasA');
             lastOcrSelectionRect = cropRect;
@@ -2492,16 +2877,18 @@
             progressWrap.classList.remove('hidden');
             progressBar.style.width = '18%';
             ocrTextarea.value = '';
-            ocrTextarea.placeholder = 'מפענח טקסט עברי ברזולוציה גבוהה (300 DPI)...';
+            ocrTextarea.dir = requestedModel === 'eng_best' ? 'ltr' : requestedModel === 'heb_eng' ? 'auto' : 'rtl';
+            ocrTextarea.placeholder = 'Recognizing text (300 DPI)…';
 
             try {
                 const hiDpiRawCanvas = await renderHighDpiPdfCrop(lastOcrPageNumber, cropRect, sourcePdfCanvas, lastOcrLogicalCanvas);
                 if (previewBox && previewImg) {
                     previewImg.src = hiDpiRawCanvas.toDataURL('image/png');
                     previewBox.classList.remove('hidden');
+                    els.ocrPreviewTitle.textContent = 'Original scan';
                 }
 
-                if (selectedOcrEngine === 'otzaria_hybrid') {
+                if (requestedModel === 'otzaria_hybrid') {
                     statusSub.textContent = 'Checking embedded PDF text layer...';
                     const normW = (lastOcrLogicalCanvas && lastOcrLogicalCanvas.width) ? lastOcrLogicalCanvas.width : sourcePdfCanvas.width;
                     const normH = (lastOcrLogicalCanvas && lastOcrLogicalCanvas.height) ? lastOcrLogicalCanvas.height : sourcePdfCanvas.height;
@@ -2536,7 +2923,7 @@
                     }
                 }
 
-                const isHybrid = selectedOcrEngine === 'otzaria_hybrid';
+                const isHybrid = requestedModel === 'otzaria_hybrid';
                 let detectedTypography = state.pdfOcrProfile;
                 if (isHybrid && state.pdfOcrProfilePromise) {
                     statusSub.textContent = 'Checking embedded PDF font and document metadata...';
@@ -2545,24 +2932,15 @@
                 }
                 const primaryModel = isHybrid
                     ? (detectedTypography?.modelKey || 'heb_best')
-                    : selectedOcrEngine;
+                    : requestedModel;
                 const runModel = async (modelKey, inputCanvas, pageSegMode) => {
                     const meta = OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best;
                     statusSub.textContent = 'Running ' + meta.label + ' — high-resolution scan...';
-                    const worker = await getOrCreateSeforimTesseractWorker(modelKey);
-                    await worker.setParameters({
-                        tessedit_pageseg_mode: pageSegMode || (cropRect ? '6' : '3'),
-                        preserve_interword_spaces: '1',
-                        user_defined_dpi: '300'
-                    });
-                    const result = await worker.recognize(inputCanvas);
-                    const wordSpacedText = reconstructOcrTextWithWordSpacing(result.data);
-                    const text = cleanHebrewSeforimText(wordSpacedText);
-                    return { modelKey, meta, data: result.data, text, score: scoreHebrewOcrCandidate(text, result.data.confidence) };
+                    return recognizeSeforimRaster(modelKey, inputCanvas, pageSegMode, cropRect);
                 };
 
                 const runPageModel = async (modelKey, inputCanvas) => {
-                    const regions = cropRect ? null : detectHebrewOcrColumns(hiDpiRawCanvas);
+                    const regions = cropRect ? null : orderedOcrRegions(hiDpiRawCanvas, inputCanvas, modelKey);
                     if (!regions) return runModel(modelKey, inputCanvas, cropRect ? '6' : '3');
                     const parts = [];
                     for (let i = 0; i < regions.length; i++) {
@@ -2581,14 +2959,12 @@
                         meta: parts[0]?.meta || OPEN_SOURCE_OCR_MODELS[modelKey] || OPEN_SOURCE_OCR_MODELS.heb_best,
                         data: { confidence },
                         text,
-                        score: scoreHebrewOcrCandidate(text, confidence),
+                        score: scoreOcrCandidate(modelKey, text, confidence),
                         splitColumns: true
                     };
                 };
 
-                const primaryInput = ['heocr_literature', 'heocr_phist', 'heocr_pointed'].includes(primaryModel)
-                    ? hiDpiRawCanvas
-                    : preprocessSeforimCanvas(hiDpiRawCanvas, isHybrid ? 'soft' : selectedOcrFilter);
+                const primaryInput = prepareOcrInput(hiDpiRawCanvas, primaryModel, isHybrid);
                 if (isHybrid && detectedTypography?.reason) statusSub.textContent = 'Using ' + (OPEN_SOURCE_OCR_MODELS[primaryModel]?.label || primaryModel) + ' — ' + detectedTypography.reason;
                 let best = await runPageModel(primaryModel, primaryInput);
 
@@ -2599,7 +2975,7 @@
                 const qualityNote = best.score < 62
                     ? ' — low-confidence scan; try a tighter crop or another model'
                     : best.score < 78 ? ' — review the result carefully' : '';
-                statusSub.textContent = `Completed — ${best.meta.label}${best.splitColumns ? ' (two columns, right then left)' : ''}${conf}${qualityNote}`;
+                statusSub.textContent = `Completed — ${best.meta.label}${best.splitColumns ? (primaryModel === 'eng_best' ? ' (two columns, left then right)' : ' (two columns, right then left)') : ''}${conf}${qualityNote}`;
                 ocrTextarea.value = best.text || 'לא זוהה טקסט באזור שנבחר. נסה לסמן אזור רחב יותר או להחליף מנוע.';
                 setTimeout(() => progressWrap.classList.add('hidden'), 500);
                 return best.text;
@@ -2609,6 +2985,9 @@
                 ocrTextarea.value = window.desktopAPI ? 'שגיאה בטעינת מנוע OCR הכלול באפליקציה. נסה לבחור מנוע OCR אחר.' : 'שגיאה בטעינת מנוע ה-OCR. בדוק את החיבור או טען קובץ .traineddata מקומי.';
                 progressWrap.classList.add('hidden');
                 return '';
+            } finally {
+                pageOcrRunning = false;
+                setPageOcrControlsBusy(false);
             }
         }
 
@@ -2793,50 +3172,104 @@
 
             window.addEventListener('wheel', handleWheelPinch, { passive: false, capture: true });
 
-            // Page mode still supports native scrolling inside a zoomed page. Only
-            // turn a page when a vertical wheel/trackpad gesture reaches an edge.
+            // Page mode uses native scroll positions. A gesture that starts
+            // inside a page cannot turn it on momentum alone: stop and scroll
+            // again at the edge. Fit-page mode still advances with a normal notch.
+            const viewport = els.bookViewport;
             let edgeDelta = 0;
-            let lastEdgeWheel = 0;
+            let lastWheelAt = -Infinity;
+            let gestureDirection = 0;
+            let gestureBlocked = false;
             let lastTurn = -Infinity;
-            let lastWheelDocument = null;
-            els.bookViewport.addEventListener('wheel', (e) => {
+            let wheelContext = null;
+            let draggingScrollbar = false;
+
+            function blockEdgeGesture() {
+                edgeDelta = 0;
+                gestureBlocked = true;
+                lastWheelAt = performance.now();
+            }
+
+            function overScrollbar(event) {
+                const rect = viewport.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX >= rect.right ||
+                    event.clientY < rect.top || event.clientY >= rect.bottom) return false;
+                const x = event.clientX - rect.left, y = event.clientY - rect.top;
+                return x < viewport.clientLeft || x >= viewport.clientLeft + viewport.clientWidth ||
+                    y < viewport.clientTop || y >= viewport.clientTop + viewport.clientHeight;
+            }
+
+            viewport.addEventListener('pointerdown', event => {
+                if (state.readingMode === 'pages' && overScrollbar(event)) {
+                    draggingScrollbar = true;
+                    blockEdgeGesture();
+                }
+            }, true);
+            function releaseScrollbar() {
+                if (draggingScrollbar) blockEdgeGesture();
+                draggingScrollbar = false;
+            }
+            window.addEventListener('pointerup', releaseScrollbar, true);
+            window.addEventListener('pointercancel', releaseScrollbar, true);
+            window.addEventListener('blur', releaseScrollbar);
+
+            viewport.addEventListener('wheel', (e) => {
                 if (!state.pdfDoc || state.readingMode !== 'pages' || e.defaultPrevented
                     || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !e.deltaY
                     || Math.abs(e.deltaX) > Math.abs(e.deltaY)
-                    || e.target.closest('button, input, select, textarea, [contenteditable]')
-                    || state.isPanning || state.isPinching) return;
-                const viewport = els.bookViewport;
+                    || e.target.closest('button, input, select, textarea, [contenteditable]')) return;
                 const now = performance.now();
-                if (lastWheelDocument !== state.pdfDoc) {
+                const context = [state.pdfDoc, state.currentPage, state.zoom, state.spreadMode];
+                if (!wheelContext || context.some((value, i) => value !== wheelContext[i])) {
+                    // Preserve the momentum lock across an automatic page turn.
+                    if (!wheelContext || wheelContext[0] !== state.pdfDoc) {
+                        lastWheelAt = lastTurn = -Infinity;
+                    }
                     edgeDelta = 0;
-                    lastEdgeWheel = 0;
-                    lastTurn = -Infinity;
-                    lastWheelDocument = state.pdfDoc;
+                    gestureDirection = 0;
+                    gestureBlocked = now - lastWheelAt <= 240;
+                    wheelContext = context;
                 }
-                if (state.isRendering) {
-                    e.preventDefault();
-                    edgeDelta = 0;
-                    return;
+                if (draggingScrollbar || e.buttons || state.isPanning || state.isPinching || overScrollbar(e)) {
+                    blockEdgeGesture();
+                    return; // native scrollbar/hand drag, never a page-turn command
                 }
                 const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1);
                 const direction = Math.sign(delta);
+                const gap = now - lastWheelAt;
+                if (gap > 240) {
+                    edgeDelta = 0;
+                    gestureBlocked = false;
+                } else if (direction !== gestureDirection) {
+                    edgeDelta = 0;
+                    // Direction changes inside the same gesture do not unlock momentum.
+                }
+                gestureDirection = direction;
+                lastWheelAt = now;
+                if (state.isRendering) {
+                    e.preventDefault();
+                    blockEdgeGesture();
+                    return;
+                }
                 const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
                 const atEdge = direction > 0 ? viewport.scrollTop >= maxScroll - 2 : viewport.scrollTop <= 2;
                 if (!atEdge) {
-                    edgeDelta = 0;
-                    return; // let Chromium scroll the current page normally
+                    blockEdgeGesture();
+                    return; // Chromium scrolls the current page at its normal precision
                 }
                 e.preventDefault();
-                if (now - lastEdgeWheel > 180 || direction !== Math.sign(edgeDelta)) edgeDelta = 0;
-                lastEdgeWheel = now;
-                if (now - lastTurn < 300) return; // suppress trackpad momentum during a page turn
-                edgeDelta += delta;
-                if (Math.abs(edgeDelta) < 48) return;
-                edgeDelta = 0;
+                if (gestureBlocked || now - lastTurn < 320) {
+                    gestureBlocked = true;
+                    return;
+                }
+                // A single fling cannot turn a zoomed page. At a real edge,
+                // two deliberate mouse notches or a sustained touchpad swipe can.
+                edgeDelta += Math.min(120, Math.abs(delta));
+                if (edgeDelta < (maxScroll > 4 ? 144 : 100)) return;
                 const step = state.spreadMode === 2 ? 2 : 1;
                 const target = state.currentPage + direction * step;
-                // The final visible spread already includes its second page.
-                if (direction > 0 && target > state.totalPages || direction < 0 && state.currentPage === 1) return;
+                blockEdgeGesture();
+                if ((direction > 0 && target > state.totalPages) || (direction < 0 && state.currentPage === 1)) return;
                 lastTurn = now;
                 goToPage(target, false, direction > 0 ? 'top' : 'bottom');
             }, { passive: false });
@@ -2886,33 +3319,36 @@
                 }
             });
 
-            let panStartX = 0;
-            let panStartY = 0;
+            let panStartX = 0, panStartY = 0;
+            let panScrollLeft = 0, panScrollTop = 0;
 
-            els.bookViewport.addEventListener('mousedown', (e) => {
-                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || e.button !== 0) return;
-                if (e.target.closest('.haarah-pin')) return;
+            viewport.addEventListener('mousedown', (e) => {
+                if (!state.pdfDoc || state.readingMode === 'scroll' || state.activeTool !== 'read' || e.button !== 0
+                    || overScrollbar(e) || e.target.closest('.haarah-pin, button, input, select, textarea, [contenteditable]')) return;
+                if (viewport.scrollHeight <= viewport.clientHeight && viewport.scrollWidth <= viewport.clientWidth) return;
                 state.isPanning = true;
-                panStartX = e.clientX - state.panX;
-                panStartY = e.clientY - state.panY;
-                els.bookViewport.style.cursor = 'grabbing';
+                panStartX = e.clientX;
+                panStartY = e.clientY;
+                panScrollLeft = viewport.scrollLeft;
+                panScrollTop = viewport.scrollTop;
+                blockEdgeGesture();
+                viewport.style.cursor = 'grabbing';
             });
 
+            function endPan() {
+                if (!state.isPanning) return;
+                state.isPanning = false;
+                blockEdgeGesture();
+                viewport.style.cursor = state.readingMode === 'pages' && state.activeTool === 'read' ? 'grab' : 'default';
+            }
             window.addEventListener('mousemove', (e) => {
                 if (!state.isPanning) return;
-                if (!(e.buttons & 1) || state.readingMode === 'scroll' || state.activeTool !== 'read') { state.isPanning = false; els.bookViewport.style.cursor = 'default'; return; }
-                state.panX = e.clientX - panStartX;
-                state.panY = e.clientY - panStartY;
-                updateSpreadTransform();
+                if (!(e.buttons & 1) || state.readingMode === 'scroll' || state.activeTool !== 'read') { endPan(); return; }
+                viewport.scrollLeft = panScrollLeft - (e.clientX - panStartX);
+                viewport.scrollTop = panScrollTop - (e.clientY - panStartY);
             });
-
-            window.addEventListener('mouseup', () => {
-                if (state.isPanning) {
-                    state.isPanning = false;
-                    els.bookViewport.style.cursor = state.readingMode === 'pages' && state.activeTool === 'read' ? 'grab' : 'default';
-                }
-            });
-            window.addEventListener('blur', () => { state.isPanning = false; els.bookViewport.style.cursor = 'default'; });
+            window.addEventListener('mouseup', endPan);
+            window.addEventListener('blur', endPan);
 
             // Optical Rashi Magnifier Loupe (Hold Alt while hovering over a Daf)
             const loupeCanvas = document.getElementById('opticalLoupe');
@@ -3210,7 +3646,7 @@
             if (printStaging) printStaging.innerHTML = '';
 
             // Ensure modals and popovers are closed in the exported snapshot
-            ['pinNoteModal', 'dafJumperModal', 'windowsDefaultModal', 'ocrModal', 'printExportModal', 'dafGridModal', 'ocrFloatingBar', 'hlPalettePopover', 'opticalLoupe'].forEach(id => {
+            ['pinNoteModal', 'dafJumperModal', 'windowsDefaultModal', 'ocrModal', 'documentOcrModal', 'printExportModal', 'dafGridModal', 'ocrFloatingBar', 'hlPalettePopover', 'opticalLoupe'].forEach(id => {
                 const m = clone.querySelector(`#${id}`);
                 if (m) {
                     m.classList.add('hidden');
@@ -3595,7 +4031,7 @@
                 b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
             });
             const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-            if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+            if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
 
             attachHighlighterEvents(els.hlCanvasA);
             attachHighlighterEvents(els.hlCanvasB);
@@ -3775,13 +4211,24 @@
                 goToPage(parseInt(e.target.value, 10) || 1);
             });
             initPageScrubberPreview();
+            els.pageScrubber.addEventListener('pointerdown', () => { pageScrubberDragging = true; });
+            window.addEventListener('pointerup', () => { pageScrubberDragging = false; });
+            const cancelScrubber = () => {
+                if (!pageScrubberDragging) return;
+                pageScrubberDragging = false;
+                syncPageScrubber(state.currentPage);
+            };
+            els.pageScrubber.addEventListener('pointercancel', cancelScrubber);
+            window.addEventListener('blur', cancelScrubber);
             els.pageScrubber.addEventListener('input', (e) => {
                 const previewPage = Math.min(state.totalPages, Math.max(1, parseInt(e.target.value, 10) || 1));
                 const label = document.getElementById('pageScrubberLabel');
                 if (label) label.textContent = `${previewPage} / ${state.totalPages}`;
             });
             els.pageScrubber.addEventListener('change', (e) => {
-                goToPage(parseInt(e.target.value, 10) || 1, false);
+                const page = parseInt(e.target.value, 10) || 1;
+                pageScrubberDragging = false;
+                goToPage(page, false);
             });
 
             els.btnToggleDirection.addEventListener('click', () => {
@@ -3859,6 +4306,15 @@
                 await runHebrewOcrOnCanvasRegion(els.pdfCanvasA, null, state.currentPage, document.getElementById('ocrCanvasA'));
             });
 
+            els.btnDocumentOcr.addEventListener('click', openDocumentOcr);
+            els.btnStartDocumentOcr.addEventListener('click', () => void startDocumentOcr());
+            els.btnStopDocumentOcr.addEventListener('click', requestStopDocumentOcr);
+            els.btnSaveDocumentOcrPdf.addEventListener('click', () => void saveDocumentOcr('pdf'));
+            els.btnSaveDocumentOcrText.addEventListener('click', () => void saveDocumentOcr('text'));
+            els.btnCloseDocumentOcr.addEventListener('click', () => {
+                if (!documentOcrJob?.running && !documentOcrSaving) els.documentOcrModal.classList.add('hidden');
+            });
+
             document.getElementById('btnCloseOcrModal').addEventListener('click', () => {
                 document.getElementById('ocrModal').classList.add('hidden');
             });
@@ -3872,7 +4328,7 @@
                         b.classList.toggle('active', b.dataset.engine === selectedOcrEngine);
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
-                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'heocr_phist'].includes(selectedOcrEngine);
+                    if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
                     if (lastOcrSourceCanvas) {
                         await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
                     }
@@ -3885,23 +4341,11 @@
                 }
             });
 
-            document.querySelectorAll('.ocr-filter-btn').forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    selectedOcrFilter = btn.dataset.filter;
-                    document.querySelectorAll('.ocr-filter-btn').forEach(b => {
-                        b.classList.toggle('active', b.dataset.filter === selectedOcrFilter);
-                    });
-                    if (lastOcrSourceCanvas) {
-                        await runHebrewOcrOnCanvasRegion(lastOcrSourceCanvas, lastOcrSelectionRect, lastOcrPageNumber, lastOcrLogicalCanvas);
-                    }
-                });
-            });
-
             const customTrainedInput = document.getElementById('customTrainedDataInput');
             if (customTrainedInput) {
                 customTrainedInput.addEventListener('change', async (e) => {
                     const file = e.target.files?.[0];
-                    if (!file) return;
+                    if (!file || pageOcrRunning || documentOcrJob?.running) return;
                     try {
                         const buf = await file.arrayBuffer();
                         customTrainedDataBytes = new Uint8Array(buf);
@@ -4297,6 +4741,12 @@
                 }
             });
 
+            els.readingContrast.addEventListener('input', () => applyReadingContrast(els.readingContrast.value));
+            els.readingContrast.addEventListener('change', () => void saveSeferMetadata());
+            els.btnResetReadingContrast.addEventListener('click', () => {
+                applyReadingContrast(100);
+                void saveSeferMetadata();
+            });
             document.querySelectorAll('.paper-tone-card').forEach(btn => {
                 btn.addEventListener('click', () => applyPaperTone(btn.dataset.paperTone));
             });
@@ -4425,6 +4875,14 @@
 
             window.addEventListener('keydown', (e) => {
                 if (e.defaultPrevented) return;
+                if (!els.documentOcrModal.classList.contains('hidden')) {
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        if (documentOcrJob?.running) requestStopDocumentOcr();
+                        else if (!documentOcrSaving) els.documentOcrModal.classList.add('hidden');
+                    }
+                    return;
+                }
                 const tag = (e.target.tagName || '').toLowerCase();
                 if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
                     if (e.key === 'Escape') {

@@ -119,9 +119,10 @@
             border: 2px solid transparent;
             background-clip: padding-box;
         }
-        #continuousScrollContainer::-webkit-scrollbar { width: 12px; }
-        #continuousScrollContainer::-webkit-scrollbar-thumb { background: rgba(28, 25, 23, 0.38); border: 2px solid #f1efe9; }
-        #continuousScrollContainer::-webkit-scrollbar-thumb:hover { background: rgba(28, 25, 23, 0.58); }
+        #bookViewport::-webkit-scrollbar { width: 14px; height: 14px; }
+        #continuousScrollContainer::-webkit-scrollbar { width: 14px; height: 14px; }
+        #bookViewport::-webkit-scrollbar-thumb, #continuousScrollContainer::-webkit-scrollbar-thumb { background: rgba(28, 25, 23, 0.38); border: 2px solid #f1efe9; }
+        #bookViewport::-webkit-scrollbar-thumb:hover, #continuousScrollContainer::-webkit-scrollbar-thumb:hover { background: rgba(28, 25, 23, 0.58); }
 
         /* Reading Desk Canvas */
         .reading-desk {
@@ -160,7 +161,7 @@
             max-width: calc(100vw - 2rem);
         }
 
-        #bookViewport { position: relative; }
+        #bookViewport { position: relative; overscroll-behavior: contain; }
         #bookViewport:not(.hidden) { display: flex; align-items: safe center; justify-content: safe center; }
         #continuousScrollContainer { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #f1efe9; padding: 22px 0 84px; }
         #continuousPdfViewer { direction: ltr; min-width: 100%; width: max-content; }
@@ -220,6 +221,10 @@
             animation: turnBackwardRTL 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
+        /* Reading contrast affects only the painted page, not annotation layers or PDF data. */
+        #pdfCanvasA, #pdfCanvasB, #continuousPdfViewer .canvasWrapper canvas {
+            filter: var(--reading-contrast, none);
+        }
         /* Page Tint Modes (2026 Paper Tone Engine) */
         .page-tint-sepia {
             filter: sepia(0.24) contrast(1.03) brightness(0.98);
@@ -510,7 +515,7 @@
             background-color: #fffdf9;
         }
 
-    
+
         /* Ktav parity pass 2: make the reader chrome use the same compact,
            layered workspace language—not just the same color palette. */
         :root {
@@ -853,6 +858,7 @@
                     <button type="button" data-command="btnToolHighlight" data-needs-pdf disabled>Highlight<kbd>H</kbd></button>
                     <button type="button" data-command="btnToolNote" data-needs-pdf disabled>Add note<kbd>N</kbd></button>
                     <button type="button" data-command="btnToolOcr" data-needs-pdf disabled>Copy text<kbd>O</kbd></button>
+                    <button type="button" data-command="btnDocumentOcr" data-needs-pdf disabled>OCR entire document…</button>
                     <button type="button" data-command="btnQuickAddBookmark" data-needs-pdf disabled>Bookmark page<kbd>Ctrl+D</kbd></button>
                     <button type="button" data-command="btnUndoHighlight" data-needs-pdf disabled>Undo highlight<kbd>Ctrl+Z</kbd></button>
                 </div>
@@ -868,6 +874,11 @@
                     <button type="button" data-command="btnFitPage" data-needs-pdf disabled>Fit height</button>
                     <button type="button" data-command="btnFitWidth" data-needs-pdf disabled>Fit width</button>
                     <button type="button" data-command="btnFullscreen" data-needs-pdf disabled>Full screen</button>
+                    <div class="border-t border-stone-200 mt-1 pt-2 px-2 pb-1">
+                        <label for="readingContrast" class="flex justify-between text-xs text-stone-700">Page contrast <span id="readingContrastValue">100%</span></label>
+                        <input id="readingContrast" type="range" min="100" max="300" step="5" value="100" class="block w-full mt-2 accent-stone-800" />
+                        <button id="btnResetReadingContrast" type="button" disabled>Reset contrast</button>
+                    </div>
                 </div>
             </details>
             <details class="workspace-menu">
@@ -1229,7 +1240,7 @@
             </button>
         </div>
         <div class="flex items-center gap-2 w-36 sm:w-52">
-                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-2 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" />
+                    <input id="pageScrubber" type="range" min="1" max="1" value="1" class="w-full accent-stone-800 cursor-pointer h-4 bg-stone-200 rounded-lg" aria-label="Navigate through the sefer" />
                     <span id="pageScrubberLabel" class="status-value text-stone-600 tabular-nums whitespace-nowrap">1 / 1</span>
                 </div>
         <div class="status-zoom flex items-center gap-1">
@@ -1444,9 +1455,11 @@
 
             <!-- Keep everyday choices visible; specialist OCR engines stay tucked away. -->
             <div class="px-4 py-2 bg-stone-50 border-b border-stone-100 flex flex-col items-stretch gap-2">
-                <div class="seg-pill-group ocr-engine-group">
-                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn active">אוטומטי</button>
-                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn">דפוס רגיל (סגנון שנות ה־70)</button>
+                <div class="seg-pill-group ocr-engine-group" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+                    <button data-engine="otzaria_hybrid" class="ocr-engine-btn seg-pill-btn">אוטומטי</button>
+                    <button data-engine="heb_best" class="ocr-engine-btn seg-pill-btn active">דפוס רגיל (סגנון שנות ה־70)</button>
+                    <button data-engine="eng_best" class="ocr-engine-btn seg-pill-btn">English</button>
+                    <button data-engine="heb_eng" class="ocr-engine-btn seg-pill-btn">Hebrew + English</button>
                 </div>
                 <details class="ocr-advanced-models">
                     <summary>אפשרויות OCR נוספות</summary>
@@ -1460,15 +1473,19 @@
                     </div>
                 </details>
 
+                <div class="flex justify-end gap-2">
+                <button id="btnRerunOcr" class="px-2.5 py-1 rounded border border-stone-300 bg-white text-xs font-medium text-stone-700">Rescan</button>
+                <button id="btnDocumentOcr" class="px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700">OCR entire document…</button>
                 <button id="btnOcrFullPage" class="self-end px-2.5 py-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-100 text-xs font-medium text-stone-700 transition cursor-pointer">
                     סרוק עמוד שלם
                 </button>
+                </div>
 
                 <!-- Hidden advanced controls -->
                 <div class="hidden">
                     <input id="customTrainedDataInput" type="file" accept=".traineddata" />
-                    <button id="btnRerunOcr"></button>
-                    
+
+
                 </div>
             </div>
 
@@ -1480,7 +1497,7 @@
 
                 <div class="ocr-review-grid">
                     <section class="ocr-review-source" aria-label="Original scanned area">
-                        <div class="ocr-review-pane-title">המקור (Original scan)</div>
+                        <div id="ocrPreviewTitle" class="ocr-review-pane-title">Original scan</div>
                         <div id="ocrCropPreviewBox" class="ocr-preview-frame hidden">
                             <img id="ocrCropPreviewImg" class="ocr-preview-image" alt="Original scanned page or selected region" />
                         </div>
@@ -1500,6 +1517,50 @@
                     <i class="ph ph-copy"></i>
                     <span>העתק (Copy)</span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="documentOcrModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="documentOcrTitle" class="w-full max-w-lg max-h-full overflow-y-auto bg-white border border-stone-200 rounded-lg shadow-xl">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-stone-200">
+                <div class="min-w-0">
+                    <h3 id="documentOcrTitle" class="text-base font-semibold text-stone-900">OCR entire document</h3>
+                    <p id="documentOcrFilename" dir="auto" class="text-xs text-stone-500 truncate"></p>
+                </div>
+                <button id="btnCloseDocumentOcr" aria-label="Close OCR dialog" class="p-2 rounded hover:bg-stone-100 text-stone-500"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <p class="text-sm text-stone-600">Add searchable text to a copy of the original PDF. The source file stays unchanged. All recognition runs offline in the desktop app.</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="text-xs font-medium text-stone-600">First PDF page
+                        <input id="documentOcrFirst" type="number" min="1" step="1" class="block w-full mt-1 border border-stone-300 rounded p-2 text-sm text-stone-900" />
+                    </label>
+                    <label class="text-xs font-medium text-stone-600">Last PDF page
+                        <input id="documentOcrLast" type="number" min="1" step="1" class="block w-full mt-1 border border-stone-300 rounded p-2 text-sm text-stone-900" />
+                    </label>
+                </div>
+                <label class="block text-xs font-medium text-stone-600">Recognition model
+                    <select id="documentOcrModel" class="block w-full mt-1 rounded border border-stone-300 p-2 text-sm text-stone-900 bg-white"></select>
+                </label>
+                <label class="flex items-start gap-2 text-sm text-stone-700">
+                    <input id="documentOcrSkipText" type="checkbox" checked class="mt-1" />
+                    <span>Reuse existing usable PDF text instead of adding a duplicate text layer.</span>
+                </label>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-xs text-stone-600">
+                        <span id="documentOcrProgressLabel">Ready</span>
+                        <span id="documentOcrCount">0 pages</span>
+                    </div>
+                    <progress id="documentOcrProgress" max="1" value="0" class="block w-full h-2 accent-stone-800" aria-label="OCR document progress"></progress>
+                    <p id="documentOcrStatus" role="status" class="text-xs text-stone-600">Large books may take a while. You can stop after the current page and save completed results.</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-4 border-t border-stone-200">
+                <button id="btnStopDocumentOcr" disabled class="px-3 py-2 text-xs font-medium border rounded disabled:opacity-40">Stop</button>
+                <button id="btnSaveDocumentOcrText" disabled class="px-3 py-2 text-xs font-medium border rounded disabled:opacity-40">Export text</button>
+                <button id="btnSaveDocumentOcrPdf" disabled class="px-3 py-2 text-xs font-medium border rounded disabled:opacity-40">Save searchable PDF</button>
+                <button id="btnStartDocumentOcr" class="px-3 py-2 text-xs font-medium rounded bg-stone-900 text-white disabled:opacity-40">Start OCR</button>
             </div>
         </div>
     </div>

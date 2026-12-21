@@ -23,6 +23,7 @@ const exportFileTypes = {
   '.html': { name: 'HTML document', extensions: ['html', 'htm'] },
   '.json': { name: 'JSON file', extensions: ['json'] },
   '.md': { name: 'Markdown document', extensions: ['md'] },
+  '.txt': { name: 'Text document', extensions: ['txt'] },
   '.pdf': { name: 'PDF document', extensions: ['pdf'] },
   '.png': { name: 'PNG image', extensions: ['png'] }
 };
@@ -117,7 +118,7 @@ function registerExportHandler() {
       } finally {
         await fs.rm(smokePath, { force: true });
       }
-      lastSmokeExport = { filename, byteLength: expected.length };
+      lastSmokeExport = { filename, byteLength: expected.length, bytes: expected };
       return { canceled: false, filename };
     }
 
@@ -551,21 +552,35 @@ function createWindow() {
           viewport.scrollTop = 0;
           if (wheel(120) || overlay.dataset.pageNumber !== '1') return 'wheel intercepted scrolling within a page';
           viewport.scrollTop = viewport.scrollHeight;
-          if (!wheel(120) || !await waitFor(() => overlay.dataset.pageNumber === '2')) return 'wheel did not advance';
+          for (let i = 0; i < 8; i++) wheel(120);
+          if (overlay.dataset.pageNumber !== '1') return 'in-page momentum turned the page';
+          await wait(350);
+          wheel(120, { buttons: 1 });
+          wheel(120, { buttons: 1 });
+          if (overlay.dataset.pageNumber !== '1') return 'wheel during scrollbar drag turned page';
+          await wait(350);
+          if (!wheel(120) || overlay.dataset.pageNumber !== '1') return 'single edge notch turned zoomed page';
+          wheel(120);
+          // Keep sending momentum without a pause; no extra turn may start.
+          for (let i = 0; i < 8; i++) wheel(-120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'deliberate edge wheel did not advance or momentum reversed it';
           if (viewport.scrollTop > 2) return 'next page did not start at the top';
           await wait(350);
-          for (let i = 0; i < 4; i++) wheel(-12);
-          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'trackpad deltas did not go back';
+          for (let i = 0; i < 12; i++) wheel(-12);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'deliberate trackpad deltas did not go back';
           if (viewport.scrollTop < viewport.scrollHeight - viewport.clientHeight - 2) return 'previous page did not start at the bottom';
           await wait(350);
           viewport.scrollTop = 0;
           wheel(-120);
+          wheel(-120);
           if (overlay.dataset.pageNumber !== '1') return 'wheel went before first page';
           byId('btnFitPage').click();
           if (!await waitFor(() => viewport.scrollHeight <= viewport.clientHeight + 4)) return 'fit-page did not restore layout';
+          await wait(350);
           viewport.scrollTop = viewport.scrollHeight;
           wheel(120);
-          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'fit-page wheel did not advance';
+          for (let i = 0; i < 8; i++) wheel(120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'fit-page wheel failed or momentum skipped a page';
           await wait(350);
           viewport.scrollTop = 0;
           wheel(-120);
@@ -591,6 +606,13 @@ function createWindow() {
           check();
         })`);
         if (!continuousOpened) throw new Error('Continuous scroll mode did not render the PDF and its selectable text layer.');
+        const continuousWheel = await mainWindow.webContents.executeJavaScript(`(() => {
+          const container = document.getElementById('continuousScrollContainer');
+          const wheel = new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
+          container.dispatchEvent(wheel);
+          return !wheel.defaultPrevented;
+        })()`);
+        if (!continuousWheel) throw new Error('Continuous mode incorrectly intercepts native wheel scrolling.');
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
 
         const zoomResult = await mainWindow.webContents.executeJavaScript(`(async () => {
@@ -673,6 +695,197 @@ function createWindow() {
         if (!readerExport || readerExport.byteLength === 0) {
           throw new Error('The reader Study Data export did not reach the native Save As bridge');
         }
+
+        // End-to-end document OCR: create image-only Hebrew pages (including a
+        // rotated source page), preserve an existing text page, export both formats,
+        // and check the real PDF.js text extraction and rendered pixels.
+        const scannedBook = await mainWindow.webContents.executeJavaScript(`(async () => {
+          await document.fonts.load('48px "Frank Ruhl Libre"');
+          const canvas = document.createElement('canvas');
+          canvas.width = 900;
+          canvas.height = 600;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = 'white'; ctx.fillRect(0, 0, 900, 600);
+          ctx.fillStyle = 'black'; ctx.font = '48px "Frank Ruhl Libre"';
+          ctx.direction = 'rtl'; ctx.textAlign = 'right';
+          ['בראשית ברא אלהים את השמים ואת הארץ', 'והארץ היתה תהו ובהו וחשך על פני תהום',
+            'ויאמר אלהים יהי אור ויהי אור', 'וירא אלהים את האור כי טוב']
+            .forEach((line, i) => ctx.fillText(line, 870, 100 + i * 110));
+          const doc = await PDFLib.PDFDocument.create();
+          const image = await doc.embedPng(canvas.toDataURL());
+          doc.addPage([432, 288]).drawImage(image, { x: 0, y: 0, width: 432, height: 288 });
+          const rotated = doc.addPage([288, 432]);
+          rotated.drawImage(image, { x: 288, y: 0, width: 432, height: 288, rotate: PDFLib.degrees(90) });
+          rotated.setRotation(PDFLib.degrees(90));
+          doc.addPage([432, 288]).drawText('Existing digital text is already searchable.', { x: 16, y: 160, size: 13 });
+          const bytes = await doc.save();
+          window.__documentOcrSmokeSource = bytes;
+          return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+        })()`);
+        mainWindow.webContents.send('desktop:open-pdf', {
+          name: 'Document OCR Smoke Test.pdf', bytes: new Uint8Array(Buffer.from(scannedBook, 'base64')), forcePageMode: true
+        });
+        const batchCompleted = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          const waitFor = async (predicate, timeout = 20000) => {
+            const deadline = Date.now() + timeout;
+            while (Date.now() < deadline) {
+              if (predicate()) return true;
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            return false;
+          };
+          if (!await waitFor(() => byId('activeSeferTitle').textContent.trim() === 'Document OCR Smoke Test'
+            && byId('ocrCanvasA').dataset.pageNumber === '1')) return 'Could not open scanned book';
+          byId('btnDocumentOcr').click();
+          if (byId('documentOcrLast').value !== '3') return 'Incorrect default OCR range';
+          byId('documentOcrModel').value = 'heb_best';
+          byId('documentOcrSkipText').checked = true;
+          byId('btnStartDocumentOcr').click();
+          if (!await waitFor(() => !byId('btnSaveDocumentOcrPdf').disabled, 120000)) return byId('documentOcrStatus').textContent;
+          const status = byId('documentOcrStatus').textContent;
+          return status.includes('3 processed; 1 reused existing text; 0 had no recognized text; 0 failed.') ? true : status;
+        })()`);
+        if (batchCompleted !== true) throw new Error('Document OCR failed: ' + batchCompleted);
+        async function waitForOcrExport(buttonId, filename) {
+          lastSmokeExport = null;
+          const clicked = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const button = document.getElementById(${JSON.stringify(buttonId)});
+            const deadline = Date.now() + 10000;
+            while (button.disabled && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+            if (button.disabled) return false;
+            button.click();
+            return true;
+          })()`);
+          if (!clicked) throw new Error('OCR export button did not become available.');
+          const deadline = Date.now() + 20000;
+          while (Date.now() < deadline) {
+            if (lastSmokeExport?.filename === filename) return lastSmokeExport.bytes;
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          throw new Error('Document OCR did not export ' + filename);
+        }
+        const ocrText = await waitForOcrExport('btnSaveDocumentOcrText', 'Document OCR Smoke Test_OCR.txt');
+        const text = ocrText.toString('utf8');
+        if (!text.includes('בראשית ברא אלהים') || !text.includes('--- PDF page 2 ---') || !text.includes('Existing digital text')) {
+          throw new Error('Document OCR did not export ordered Hebrew text and page boundaries.');
+        }
+        const ocrPdf = await waitForOcrExport('btnSaveDocumentOcrPdf', 'Document OCR Smoke Test_searchable.pdf');
+        const verified = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const options = { isEvalSupported: false, cMapUrl: new URL('../node_modules/pdfjs-dist/cmaps/', location.href).href,
+            cMapPacked: true, standardFontDataUrl: new URL('../node_modules/pdfjs-dist/standard_fonts/', location.href).href,
+            wasmUrl: new URL('../node_modules/pdfjs-dist/wasm/', location.href).href };
+          const originalTask = pdfjsLib.getDocument({ ...options, data: window.__documentOcrSmokeSource.slice() });
+          const searchableTask = pdfjsLib.getDocument({ ...options, data: Uint8Array.from(atob(${JSON.stringify(ocrPdf.toString('base64'))}), c => c.charCodeAt(0)) });
+          const [original, searchable] = await Promise.all([originalTask.promise, searchableTask.promise]);
+          if (searchable.numPages !== original.numPages) return 'Page count changed';
+          for (let i = 1; i <= original.numPages; i++) {
+            const [a, b] = await Promise.all([original.getPage(i), searchable.getPage(i)]);
+            const render = async page => {
+              const viewport = page.getViewport({ scale: 1.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+              await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+              return canvas.toDataURL();
+            };
+            if (await render(a) !== await render(b)) return 'Page artwork changed on page ' + i;
+            const recognized = (await b.getTextContent()).items.map(item => item.str).join(' ').replace(/\\s+/g, ' ');
+            if (i < 3 && !recognized.includes('בראשית ברא אלהים')) return 'Hebrew phrase is not searchable on page ' + i + ': ' + recognized;
+            if (i === 3 && recognized !== 'Existing digital text is already searchable.') return 'Existing text duplicated or changed';
+          }
+          await Promise.all([originalTask.destroy(), searchableTask.destroy()]);
+          delete window.__documentOcrSmokeSource;
+          return true;
+        })()`);
+        if (verified !== true) throw new Error('Searchable PDF verification failed: ' + verified);
+        await mainWindow.webContents.executeJavaScript(`document.getElementById('btnCloseDocumentOcr').click()`);
+        process.stdout.write('Whole-document OCR exports passed: Hebrew phrases, rotated pages, original artwork, existing text.\\n');
+
+        // Faded English page: the same image enhancement and model selection
+        // must work for single-page recognition and searchable document export.
+        const englishScan = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 900; canvas.height = 600;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#dedede'; ctx.fillRect(0, 0, 900, 600);
+          ctx.fillStyle = '#a9a9a9'; ctx.font = '46px Arial';
+          ['Searchable English document', 'The quick brown fox jumps',
+           'Over the lazy sleeping dog', 'This is a faded printed page']
+            .forEach((line, i) => ctx.fillText(line, 40, 100 + 110 * i));
+          const enhanced = window.__desktopTestHooks.prepareOcrInput(canvas, 'eng_best');
+          const oldPixels = ctx.getImageData(0, 0, 900, 600).data;
+          const newPixels = enhanced.getContext('2d').getImageData(0, 0, 900, 600).data;
+          if (oldPixels[0] === newPixels[0] || newPixels[0] !== 255 || oldPixels[0] !== 222)
+            throw new Error('Contrast did not enhance a faded scan without altering its source.');
+          const doc = await PDFLib.PDFDocument.create();
+          const image = await doc.embedPng(canvas.toDataURL());
+          doc.addPage([432, 288]).drawImage(image, { x: 0, y: 0, width: 432, height: 288 });
+          const bytes = await doc.save();
+          window.__englishOcrSource = bytes;
+          return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
+        })()`);
+        mainWindow.webContents.send('desktop:open-pdf', {
+          name: 'English OCR Smoke Test.pdf', bytes: new Uint8Array(Buffer.from(englishScan, 'base64')), forcePageMode: true
+        });
+        const englishCompleted = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          const waitFor = async (predicate, timeout = 20000) => {
+            const deadline = Date.now() + timeout;
+            while (Date.now() < deadline) {
+              if (predicate()) return true;
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            return false;
+          };
+          if (!await waitFor(() => byId('activeSeferTitle').textContent.trim() === 'English OCR Smoke Test'
+            && byId('ocrCanvasA').dataset.pageNumber === '1')) return 'Could not open English scan';
+          // The reader contrast belongs to the current document only. It
+          // must leave raw page pixels and annotation canvas styling untouched.
+          const pageCanvas = byId('pdfCanvasA');
+          const originalPixels = pageCanvas.toDataURL();
+          const readerContrast = byId('readingContrast');
+          readerContrast.value = '250';
+          readerContrast.dispatchEvent(new Event('input'));
+          readerContrast.dispatchEvent(new Event('change'));
+          if (getComputedStyle(pageCanvas).filter === 'none' || getComputedStyle(byId('hlCanvasA')).filter !== 'none'
+            || pageCanvas.toDataURL() !== originalPixels) return 'Reader contrast changed raw pixels or failed to apply';
+          byId('btnDocumentOcr').click();
+          byId('documentOcrModel').value = 'eng_best';
+          byId('btnStartDocumentOcr').click();
+          if (!await waitFor(() => !byId('btnSaveDocumentOcrPdf').disabled, 120000)) return byId('documentOcrStatus').textContent;
+          const status = byId('documentOcrStatus').textContent;
+          return status.includes('1 processed; 0 reused existing text; 0 had no recognized text; 0 failed.') ? true : status;
+        })()`);
+        if (englishCompleted !== true) throw new Error('English document OCR failed: ' + englishCompleted);
+        const englishText = await waitForOcrExport('btnSaveDocumentOcrText', 'English OCR Smoke Test_OCR.txt');
+        if (!englishText.toString('utf8').includes('Searchable English document')) throw new Error('English text export did not recognize the faded scan.');
+        const englishPdf = await waitForOcrExport('btnSaveDocumentOcrPdf', 'English OCR Smoke Test_searchable.pdf');
+        const englishVerified = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const original = pdfjsLib.getDocument({ data: window.__englishOcrSource.slice(), isEvalSupported: false });
+          const searchable = pdfjsLib.getDocument({ data: Uint8Array.from(atob(${JSON.stringify(englishPdf.toString('base64'))}), c => c.charCodeAt(0)), isEvalSupported: false });
+          const [a,b] = await Promise.all([original.promise, searchable.promise]);
+          const p1 = await a.getPage(1), p2 = await b.getPage(1);
+          const render = async p => {
+            const viewport = p.getViewport({ scale: 1.5 });
+            const c = document.createElement('canvas');
+            c.width = Math.ceil(viewport.width); c.height = Math.ceil(viewport.height);
+            await p.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+            return c.toDataURL();
+          };
+          const text = (await p2.getTextContent()).items.map(item => item.str).join(' ');
+          const equal = (await render(p1)) === (await render(p2));
+          await Promise.all([original.destroy(), searchable.destroy()]);
+          delete window.__englishOcrSource;
+          return equal && text.includes('Searchable English document');
+        })()`);
+        if (!englishVerified) throw new Error('English searchable PDF lost recognized text or original artwork.');
+        const contrastReset = await mainWindow.webContents.executeJavaScript(`(() => {
+          document.getElementById('btnCloseDocumentOcr').click();
+          document.getElementById('btnResetReadingContrast').click();
+          return getComputedStyle(document.getElementById('pdfCanvasA')).filter === 'none';
+        })()`);
+        if (!contrastReset) throw new Error('Reader contrast did not reset.');
+        process.stdout.write('English OCR and contrast enhancement passed: searchable text and original artwork.\n');
 
         await mainWindow.webContents.executeJavaScript(`new Promise((resolve, reject) => {
           const request = indexedDB.open('OtzarSeforimOfflineDB');

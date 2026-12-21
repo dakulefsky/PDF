@@ -27,6 +27,11 @@ async function main() {
   await fs.writeFile(path.join(tessdataDir, 'heb.traineddata'), heb);
   process.stdout.write(`Prepared heb.traineddata (${(heb.length / 1024 / 1024).toFixed(1)} MB) from @tesseract.js-data/heb\n`);
 
+  const engGzip = path.join(root, 'node_modules', '@tesseract.js-data', 'eng', '4.0.0_best_int', 'eng.traineddata.gz');
+  const eng = zlib.gunzipSync(await fs.readFile(engGzip));
+  await fs.writeFile(path.join(tessdataDir, 'eng.traineddata'), eng);
+  process.stdout.write('Prepared eng.traineddata from @tesseract.js-data/eng\n');
+
   // Rivok Labs v2.0 model: Apache-2.0, pinned by its published SHA-256.
   await download(
     'https://raw.githubusercontent.com/RivoksLab/tesseract-heb-rivok/v2.0/tessdata/heb_rivok.traineddata',
