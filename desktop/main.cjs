@@ -375,6 +375,9 @@ function createWindow() {
             };
           })`);
           if (!persisted) throw new Error('IndexedDB study metadata did not persist across app launches');
+          const sidebarsRestored = await mainWindow.webContents.executeJavaScript(`['left', 'right'].every(side =>
+            getComputedStyle(document.getElementById(side + 'Sidebar')).display === 'none')`);
+          if (!sidebarsRestored) throw new Error('Closed sidebar preferences did not persist across app launches');
           assertNoExternalRequests();
           process.stdout.write('Desktop storage persistence smoke test passed.\\n');
           app.quit();
@@ -400,6 +403,8 @@ function createWindow() {
           const sourcePdf = await PDFLib.PDFDocument.create();
           const sourcePage = sourcePdf.addPage([320, 420]);
           sourcePage.drawText('Selectable PDF text test', { x: 24, y: 380, size: 12 });
+          sourcePdf.addPage([320, 420]).drawText('Second page', { x: 24, y: 380, size: 12 });
+          sourcePdf.addPage([320, 420]).drawText('Third page', { x: 24, y: 380, size: 12 });
           const sourceBytes = await sourcePdf.save();
           const exportResult = await window.desktopAPI.saveFile(
             'Offline Smoke Test.json',
@@ -459,6 +464,27 @@ function createWindow() {
           return { ok: true, pdfPages: pdf.numPages, font: uiFonts.some(face => face.status === 'loaded'), ocr: ['heb_rivok', 'phist_v2', 'heocr_literature', 'heocr_pointed', 'DictaRashi'], pdfBase64 };
         })()`);
         if (!result?.ok || !result.pdfBase64) throw new Error('Desktop smoke test returned an invalid result');
+        const sidebarLayouts = await mainWindow.webContents.executeJavaScript(`(() => {
+          const set = (side, open) => {
+            const sidebar = document.getElementById(side.toLowerCase() + 'Sidebar');
+            const button = document.getElementById('btnToggle' + side + 'Sidebar');
+            if (sidebar.classList.contains('collapsed') === open) button.click();
+            return (getComputedStyle(sidebar).display !== 'none') === open &&
+              button.getAttribute('aria-expanded') === String(open);
+          };
+          const width = () => document.getElementById('readingStage').clientWidth;
+          if (!set('Left', true) || !set('Right', true)) return false;
+          const bothOpen = width();
+          if (!set('Left', false)) return false;
+          const onlyRight = width();
+          if (!set('Right', false) || !set('Left', true)) return false;
+          const onlyLeft = width();
+          if (!set('Left', false)) return false;
+          const bothClosed = width();
+          return bothClosed > onlyLeft && bothClosed > onlyRight &&
+            onlyLeft > bothOpen && onlyRight > bothOpen;
+        })()`);
+        if (!sidebarLayouts) throw new Error('Independent sidebar toggles did not resize the reading area correctly.');
         mainWindow.webContents.send('desktop:open-pdf', {
           name: 'Offline Smoke Test.pdf',
           bytes: new Uint8Array(Buffer.from(result.pdfBase64, 'base64')),
@@ -488,6 +514,59 @@ function createWindow() {
           const diagnostics = smokeDiagnostics.length ? '\\nDiagnostics: ' + smokeDiagnostics.join(' | ') : '';
           throw new Error('The native Open Sefer bridge did not render its test PDF. Snapshot: ' + JSON.stringify(snapshot) + diagnostics);
         }
+
+        const wheelNavigation = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          if (['left', 'right'].some(side => getComputedStyle(byId(side + 'Sidebar')).display !== 'none')) {
+            return 'opening a PDF reopened a sidebar';
+          }
+          if (byId('spreadText').textContent.trim() !== '1-Page') byId('btnToggleSpread').click();
+          const viewport = byId('bookViewport');
+          const overlay = byId('ocrCanvasA');
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          const waitFor = async predicate => {
+            const deadline = Date.now() + 8000;
+            while (Date.now() < deadline) {
+              if (predicate()) return true;
+              await wait(25);
+            }
+            return false;
+          };
+          const wheel = (deltaY, extra = {}) => {
+            const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true, ...extra });
+            viewport.dispatchEvent(event);
+            return event.defaultPrevented;
+          };
+          const zoom = byId('zoomSlider');
+          zoom.value = '300';
+          zoom.dispatchEvent(new Event('input'));
+          if (!await waitFor(() => viewport.scrollHeight > viewport.clientHeight + 100 &&
+            overlay.width === parseInt(byId('pdfCanvasA').style.width, 10))) return 'zoomed page did not overflow';
+          viewport.scrollTop = 0;
+          if (wheel(120) || overlay.dataset.pageNumber !== '1') return 'wheel intercepted scrolling within a page';
+          viewport.scrollTop = viewport.scrollHeight;
+          if (!wheel(120) || !await waitFor(() => overlay.dataset.pageNumber === '2')) return 'wheel did not advance';
+          if (viewport.scrollTop > 2) return 'next page did not start at the top';
+          await wait(350);
+          for (let i = 0; i < 4; i++) wheel(-12);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'trackpad deltas did not go back';
+          if (viewport.scrollTop < viewport.scrollHeight - viewport.clientHeight - 2) return 'previous page did not start at the bottom';
+          await wait(350);
+          viewport.scrollTop = 0;
+          wheel(-120);
+          if (overlay.dataset.pageNumber !== '1') return 'wheel went before first page';
+          byId('btnFitPage').click();
+          if (!await waitFor(() => viewport.scrollHeight <= viewport.clientHeight + 4)) return 'fit-page did not restore layout';
+          viewport.scrollTop = viewport.scrollHeight;
+          wheel(120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'fit-page wheel did not advance';
+          await wait(350);
+          viewport.scrollTop = 0;
+          wheel(-120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'fit-page wheel did not go back';
+          return true;
+        })()`);
+        if (wheelNavigation !== true) throw new Error('Page-mode wheel regression: ' + wheelNavigation);
 
         const continuousOpened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
           const button = document.getElementById('btnToggleScroll');

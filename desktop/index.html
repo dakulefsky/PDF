@@ -340,11 +340,7 @@
             transition: width 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
         }
         .sidebar-drawer.collapsed {
-            width: 0 !important;
-            min-width: 0 !important;
-            opacity: 0;
-            overflow: hidden;
-            border-width: 0 !important;
+            display: none !important;
         }
 
         /* Modal Backdrop */
@@ -865,7 +861,7 @@
                 <summary>View</summary>
                 <div class="workspace-menu-list">
                     <button type="button" data-command="btnToggleLeftSidebar">Library</button>
-                    <button type="button" data-command="btnToggleRightSidebar" data-needs-pdf disabled>Notes</button>
+                    <button type="button" data-command="btnToggleRightSidebar">Notes</button>
                     <button type="button" data-command="dafBadgeHebrew" data-needs-pdf disabled>Go to page…<kbd>Ctrl+K</kbd></button>
                     <button type="button" data-command="btnToggleSpread" data-needs-pdf disabled>Toggle page spread<kbd>S</kbd></button>
                     <button type="button" data-command="btnToggleScroll" data-needs-pdf disabled>Continuous scrolling</button>
@@ -950,11 +946,6 @@
 
             <div class="h-4 w-px bg-stone-200 mx-0.5"></div>
 
-            <!-- Right Drawer Toggle (Notes) -->
-            <button id="btnToggleRightSidebar" class="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition text-xs font-medium" title="Open Notes">
-                <span class="hebrew-ui text-sm font-semibold">הערות</span>
-                <span id="notesCountBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-stone-200/80 text-stone-700 font-mono">0</span>
-            </button>
             <!-- OCR commands -->
             <div id="ocrFloatingBar" class="hidden items-center gap-2 pl-2 text-xs text-stone-500 whitespace-nowrap">
                 <span>Drag to select text</span>
@@ -975,6 +966,11 @@
             </div>
 
         </div>
+            <!-- Right Drawer Toggle (Notes) -->
+            <button id="btnToggleRightSidebar" class="h-8 px-2.5 rounded-lg flex items-center gap-1.5 text-stone-600 hover:text-stone-900 hover:bg-stone-100 transition text-xs font-medium" title="Open Notes">
+                <span class="hebrew-ui text-sm font-semibold">הערות</span>
+                <span id="notesCountBadge" class="text-[11px] px-1.5 py-0.2 rounded-full bg-stone-200/80 text-stone-700 font-mono">0</span>
+            </button>
     </div>
 
     <!-- ==========================================================================
@@ -1056,7 +1052,7 @@
         <!-- ======================================================================
              CENTER READING DESK
              ====================================================================== -->
-        <main id="readingStage" class="reading-desk flex-1 relative flex flex-col items-center justify-center overflow-hidden">
+        <main id="readingStage" class="reading-desk flex-1 min-w-0 relative flex flex-col items-center justify-center overflow-hidden">
 
             <!-- Drag & Drop Overlay -->
             <div id="dropZoneOverlay" class="pointer-events-none opacity-0 transition-opacity duration-150 absolute inset-4 rounded-xl border-2 border-dashed border-stone-400 bg-white/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center">

@@ -106,6 +106,8 @@
             trimMargins: false,
             paperTone: savedPrefs.paperTone || 'none',
             autoHideSidebar: Boolean(savedPrefs.autoHideSidebar),
+            leftSidebarOpen: savedPrefs.leftSidebarOpen !== false,
+            rightSidebarOpen: savedPrefs.rightSidebarOpen === true,
             notesFilter: 'page',
             pendingPinCoords: null,
             editingNoteId: null,
@@ -126,6 +128,8 @@
                     isRTL: state.isRTL,
                     paperTone: state.paperTone,
                     autoHideSidebar: state.autoHideSidebar,
+                    leftSidebarOpen: state.leftSidebarOpen,
+                    rightSidebarOpen: state.rightSidebarOpen,
                     defaultOcrEngine: 'heb_best'
                 }));
             } catch (e) {}
@@ -139,6 +143,25 @@
                 return document.getElementById(String(prop));
             }
         });
+
+        function updateSidebarUI() {
+            for (const side of ['left', 'right']) {
+                const open = state[side + 'SidebarOpen'];
+                const sidebar = els[side + 'Sidebar'];
+                const button = els['btnToggle' + (side === 'left' ? 'Left' : 'Right') + 'Sidebar'];
+                sidebar.classList.toggle('collapsed', !open);
+                button.setAttribute('aria-expanded', String(open));
+                button.setAttribute('aria-controls', sidebar.id);
+                button.title = (open ? 'Hide ' : 'Show ') + (side === 'left' ? 'Library' : 'Notes');
+            }
+            if (state.readingMode === 'scroll') requestAnimationFrame(() => continuousPdfViewer?.update());
+        }
+
+        function setSidebarOpen(side, open) {
+            state[side + 'SidebarOpen'] = open;
+            updateSidebarUI();
+            savePreferences();
+        }
 
         function escapeHtml(str) {
             return String(str || '')
@@ -604,9 +627,9 @@
                 els.edgeFlipRight.classList.remove('hidden');
                 els.edgeFlipRight.classList.add('flex');
 
-                if (state.autoHideSidebar && !els.leftSidebar.classList.contains('collapsed')) {
-                    els.leftSidebar.classList.add('collapsed');
-                }
+                if (state.autoHideSidebar) setSidebarOpen('left', false);
+                updateSidebarUI();
+                pendingPageScroll = { pdf: state.pdfDoc, page: state.currentPage, edge: 'top' };
 
                 if (savedMeta && Number.isFinite(Number(savedMeta.zoom)) && Number(savedMeta.zoom) > 0) {
                     // A saved reading zoom is intentional; don't overwrite it with Fit Page on reopen.
@@ -640,6 +663,7 @@
         }
 
         let pendingSpreadTurnDirection = undefined;
+        let pendingPageScroll = null;
         let companionRenderRequest = 0;
         let continuousPdfViewer = null;
         let continuousPdfEventBus = null;
@@ -901,6 +925,11 @@
                 commitPageSlot(first, pageA, 'A', hasPageB);
                 if (second) commitPageSlot(second, pageB, 'B', true);
                 els.pageSlotB.classList.toggle('hidden', !second);
+                if (pendingPageScroll?.pdf === renderDocument && pendingPageScroll.page === pageA) {
+                    const viewport = els.bookViewport;
+                    viewport.scrollTop = pendingPageScroll.edge === 'bottom' ? viewport.scrollHeight - viewport.clientHeight : 0;
+                    pendingPageScroll = null;
+                }
 
                 renderHaarosList();
                 saveSeferMetadata();
@@ -1002,33 +1031,13 @@
         // 6. PAGE NAVIGATION & DIRECTION CONTROLS
         // =========================================================================
         function stepForward() {
-            if (!state.pdfDoc) return;
-            if (state.readingMode === 'scroll') { goToPage(state.currentPage + 1); return; }
-            const step = state.spreadMode === 2 ? 2 : 1;
-            if (state.currentPage + step <= state.totalPages) {
-                state.currentPage += step;
-            } else if (state.currentPage < state.totalPages) {
-                state.currentPage = state.totalPages;
-            } else {
-                return;
-            }
-            resetPanOffset();
-            renderSpread(state.isRTL ? 'left' : 'right');
+            const step = state.readingMode === 'pages' && state.spreadMode === 2 ? 2 : 1;
+            goToPage(state.currentPage + step, false);
         }
 
         function stepBackward() {
-            if (!state.pdfDoc) return;
-            if (state.readingMode === 'scroll') { goToPage(state.currentPage - 1); return; }
-            const step = state.spreadMode === 2 ? 2 : 1;
-            if (state.currentPage - step >= 1) {
-                state.currentPage -= step;
-            } else if (state.currentPage > 1) {
-                state.currentPage = 1;
-            } else {
-                return;
-            }
-            resetPanOffset();
-            renderSpread(state.isRTL ? 'right' : 'left');
+            const step = state.readingMode === 'pages' && state.spreadMode === 2 ? 2 : 1;
+            goToPage(state.currentPage - step, false);
         }
 
         function handleLeftArrowAction() {
@@ -1041,7 +1050,7 @@
             else stepForward();
         }
 
-        function goToPage(pageNum, recordJumpHistory = true) {
+        function goToPage(pageNum, recordJumpHistory = true, scrollEdge = 'top') {
             if (!state.pdfDoc) return;
             const target = Math.min(Math.max(1, Math.floor(pageNum)), state.totalPages);
             if (target === state.currentPage) {
@@ -1068,6 +1077,7 @@
                 return;
             }
             resetPanOffset();
+            pendingPageScroll = { pdf: state.pdfDoc, page: target, edge: scrollEdge };
             renderSpread(dir);
         }
 
@@ -2783,6 +2793,54 @@
 
             window.addEventListener('wheel', handleWheelPinch, { passive: false, capture: true });
 
+            // Page mode still supports native scrolling inside a zoomed page. Only
+            // turn a page when a vertical wheel/trackpad gesture reaches an edge.
+            let edgeDelta = 0;
+            let lastEdgeWheel = 0;
+            let lastTurn = -Infinity;
+            let lastWheelDocument = null;
+            els.bookViewport.addEventListener('wheel', (e) => {
+                if (!state.pdfDoc || state.readingMode !== 'pages' || e.defaultPrevented
+                    || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !e.deltaY
+                    || Math.abs(e.deltaX) > Math.abs(e.deltaY)
+                    || e.target.closest('button, input, select, textarea, [contenteditable]')
+                    || state.isPanning || state.isPinching) return;
+                const viewport = els.bookViewport;
+                const now = performance.now();
+                if (lastWheelDocument !== state.pdfDoc) {
+                    edgeDelta = 0;
+                    lastEdgeWheel = 0;
+                    lastTurn = -Infinity;
+                    lastWheelDocument = state.pdfDoc;
+                }
+                if (state.isRendering) {
+                    e.preventDefault();
+                    edgeDelta = 0;
+                    return;
+                }
+                const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1);
+                const direction = Math.sign(delta);
+                const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+                const atEdge = direction > 0 ? viewport.scrollTop >= maxScroll - 2 : viewport.scrollTop <= 2;
+                if (!atEdge) {
+                    edgeDelta = 0;
+                    return; // let Chromium scroll the current page normally
+                }
+                e.preventDefault();
+                if (now - lastEdgeWheel > 180 || direction !== Math.sign(edgeDelta)) edgeDelta = 0;
+                lastEdgeWheel = now;
+                if (now - lastTurn < 300) return; // suppress trackpad momentum during a page turn
+                edgeDelta += delta;
+                if (Math.abs(edgeDelta) < 48) return;
+                edgeDelta = 0;
+                const step = state.spreadMode === 2 ? 2 : 1;
+                const target = state.currentPage + direction * step;
+                // The final visible spread already includes its second page.
+                if (direction > 0 && target > state.totalPages || direction < 0 && state.currentPage === 1) return;
+                lastTurn = now;
+                goToPage(target, false, direction > 0 ? 'top' : 'bottom');
+            }, { passive: false });
+
             let initialPinchDist = null;
             let startTouchZoom = 1;
 
@@ -3524,6 +3582,7 @@
             window.__readerInitStage = 'recents-rendered';
 
             // Sync saved preferences to UI
+            updateSidebarUI();
             updateDirectionUI();
             updateSpreadUI();
             applyPaperTone(state.paperTone);
@@ -3547,10 +3606,10 @@
             initPinchAndPanGestures();
 
             els.btnToggleLeftSidebar.addEventListener('click', () => {
-                els.leftSidebar.classList.toggle('collapsed');
+                setSidebarOpen('left', !state.leftSidebarOpen);
             });
             els.btnToggleRightSidebar.addEventListener('click', () => {
-                els.rightSidebar.classList.toggle('collapsed');
+                setSidebarOpen('right', !state.rightSidebarOpen);
             });
 
             document.querySelectorAll('.left-tab-btn').forEach(btn => {
@@ -3894,7 +3953,7 @@
                     createdAt: Date.now()
                 });
                 document.getElementById('ocrModal').classList.add('hidden');
-                els.rightSidebar.classList.remove('collapsed');
+                setSidebarOpen('right', true);
                 void persistAnnotationEdit([], 'נוסף להערות על הדף');
             });
 
