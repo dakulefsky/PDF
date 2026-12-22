@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$previousVersion = '1.3.8'
+$previousVersion = '1.3.9'
 $version = node -p "require('./package.json').version"
 $previousInstaller = Join-Path $env:RUNNER_TEMP "Otzar-Seforim-Setup-$previousVersion.exe"
 $upgradeInstaller = (Resolve-Path "dist/Otzar-Seforim-Setup-$version.exe").Path
@@ -37,7 +37,7 @@ if (Test-Path -LiteralPath $smokeProfile) {
 $url = "https://github.com/dakulefsky/PDF/releases/download/v$previousVersion/Otzar-Seforim-Setup-$previousVersion.exe"
 curl.exe --fail --silent --show-error --location --retry 3 $url --output $previousInstaller
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$requiredHash = 'bxjR9XRlSp362YsybQtRGtxnZyxXbYXSJvpxmMoxnZQ4lEzRMs7dFlAapW1tGXSnViVLhpbOSCgwDeMIMv5r6A=='
+$requiredHash = '/J11v2dp5iQvAnJ9sWBLgQaYLBoriNP9N/UssgG+AYGKO5TNBNvbx6aSGzBeJ+ja8WfKUZzHKD+8Wc9fV9/lSw=='
 $actualHash = [Convert]::ToBase64String([Convert]::FromHexString((Get-FileHash $previousInstaller -Algorithm SHA512).Hash))
 if ($actualHash -ne $requiredHash) { throw 'The public baseline installer failed SHA-512 verification.' }
 

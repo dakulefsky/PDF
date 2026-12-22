@@ -549,6 +549,16 @@ function createWindow() {
           zoom.dispatchEvent(new Event('input'));
           if (!await waitFor(() => viewport.scrollHeight > viewport.clientHeight + 100 &&
             overlay.width === parseInt(byId('pdfCanvasA').style.width, 10))) return 'zoomed page did not overflow';
+          const key = (key, code = key, extra = {}) => {
+            const event = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...extra });
+            document.body.dispatchEvent(event);
+            return event.defaultPrevented;
+          };
+          viewport.scrollTop = 100;
+          key('ArrowDown');
+          if (viewport.scrollTop !== 140 || overlay.dataset.pageNumber !== '1') return 'down arrow did not scroll gradually';
+          key('ArrowUp');
+          if (viewport.scrollTop !== 100 || overlay.dataset.pageNumber !== '1') return 'up arrow did not scroll gradually';
           viewport.scrollTop = 0;
           if (wheel(120) || overlay.dataset.pageNumber !== '1') return 'wheel intercepted scrolling within a page';
           viewport.scrollTop = viewport.scrollHeight;
@@ -559,14 +569,13 @@ function createWindow() {
           wheel(120, { buttons: 1 });
           if (overlay.dataset.pageNumber !== '1') return 'wheel during scrollbar drag turned page';
           await wait(350);
-          if (!wheel(120) || overlay.dataset.pageNumber !== '1') return 'single edge notch turned zoomed page';
-          wheel(120);
+          if (!wheel(120)) return 'responsive edge notch did not trigger page navigation';
           // Keep sending momentum without a pause; no extra turn may start.
           for (let i = 0; i < 8; i++) wheel(-120);
           if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'deliberate edge wheel did not advance or momentum reversed it';
           if (viewport.scrollTop > 2) return 'next page did not start at the top';
           await wait(350);
-          for (let i = 0; i < 12; i++) wheel(-12);
+          for (let i = 0; i < 7; i++) wheel(-12);
           if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'deliberate trackpad deltas did not go back';
           if (viewport.scrollTop < viewport.scrollHeight - viewport.clientHeight - 2) return 'previous page did not start at the bottom';
           await wait(350);
@@ -574,6 +583,24 @@ function createWindow() {
           wheel(-120);
           wheel(-120);
           if (overlay.dataset.pageNumber !== '1') return 'wheel went before first page';
+          // Careful mode still requires two wheel notches at zoom.
+          const sensitivity = byId('pageTurnSensitivity');
+          sensitivity.value = 'careful'; sensitivity.dispatchEvent(new Event('change'));
+          viewport.scrollTop = viewport.scrollHeight;
+          await wait(350);
+          wheel(120);
+          if (overlay.dataset.pageNumber !== '1' || byId('pageNumberInput').value !== '1') return 'careful mode turned too soon';
+          wheel(120);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'careful mode did not advance';
+          const forward = byId('pageScrubber').style.direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+          const backward = forward === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+          key(backward);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'horizontal arrow did not turn backwards';
+          key(forward);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '2')) return 'horizontal arrow did not turn forwards';
+          key(backward);
+          if (!await waitFor(() => overlay.dataset.pageNumber === '1')) return 'horizontal arrow did not return to page one';
+          sensitivity.value = 'responsive'; sensitivity.dispatchEvent(new Event('change'));
           byId('btnFitPage').click();
           if (!await waitFor(() => viewport.scrollHeight <= viewport.clientHeight + 4)) return 'fit-page did not restore layout';
           await wait(350);
@@ -588,6 +615,37 @@ function createWindow() {
           return true;
         })()`);
         if (wheelNavigation !== true) throw new Error('Page-mode wheel regression: ' + wheelNavigation);
+
+        const highlightCheck = await mainWindow.webContents.executeJavaScript(`(async () => {
+          const byId = id => document.getElementById(id);
+          const canvas = byId('hlCanvasA');
+          const density = byId('highlightDensity');
+          byId('btnToolHighlight').click();
+          const rect = canvas.getBoundingClientRect();
+          const x = rect.left + rect.width * .3, y = rect.top + rect.height * .3;
+          const draw = () => {
+            canvas.dispatchEvent(new MouseEvent('mousedown', {button: 0, buttons: 1, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+            window.dispatchEvent(new MouseEvent('mousemove', {buttons: 1, clientX: x + 60, clientY: y, cancelable: true}));
+            window.dispatchEvent(new MouseEvent('mouseup', {button: 0, clientX: x + 60, clientY: y}));
+          };
+          const alpha = () => canvas.getContext('2d').getImageData(Math.round((x + 30 - rect.left) / rect.width * canvas.width),
+            Math.round((y - rect.top) / rect.height * canvas.height), 1, 1).data[3];
+          density.value = '25'; density.dispatchEvent(new Event('input'));
+          draw();
+          const light = alpha();
+          density.value = '75'; density.dispatchEvent(new Event('input'));
+          draw();
+          if (!(light > 40 && light < 90 && alpha() > 180)) return 'density did not change stroke opacity';
+          density.focus();
+          density.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
+          if (alpha() !== light) return 'Ctrl+Z failed with the density slider focused';
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ז', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
+          if (alpha() !== 0) return 'Ctrl+Z failed for the Hebrew keyboard or repeated undo';
+          density.value = '38'; density.dispatchEvent(new Event('input')); density.blur();
+          byId('btnToolRead').click();
+          return true;
+        })()`);
+        if (highlightCheck !== true) throw new Error('Highlight density/undo regression: ' + highlightCheck);
 
         const continuousOpened = await mainWindow.webContents.executeJavaScript(`new Promise((resolve) => {
           const button = document.getElementById('btnToggleScroll');
@@ -610,7 +668,9 @@ function createWindow() {
           const container = document.getElementById('continuousScrollContainer');
           const wheel = new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
           container.dispatchEvent(wheel);
-          return !wheel.defaultPrevented;
+          const before = container.scrollTop;
+          document.body.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown', code:'ArrowDown', bubbles:true, cancelable:true}));
+          return !wheel.defaultPrevented && container.scrollTop > before;
         })()`);
         if (!continuousWheel) throw new Error('Continuous mode incorrectly intercepts native wheel scrolling.');
         await mainWindow.webContents.executeJavaScript(`document.getElementById('btnToggleScroll')?.click()`);
