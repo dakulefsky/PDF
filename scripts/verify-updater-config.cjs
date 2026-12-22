@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '..');
 async function main() {
   const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
   const main = await fs.readFile(path.join(root, 'desktop', 'main.cjs'), 'utf8');
+  const controller = await fs.readFile(path.join(root, 'desktop', 'updater.cjs'), 'utf8');
   const workflow = await fs.readFile(path.join(root, '.github', 'workflows', 'build-windows.yml'), 'utf8');
   const updaterWorkflow = await fs.readFile(path.join(root, '.github/workflows/verify-live-update.yml'), 'utf8');
   const updaterMetadata = await fs.readFile(path.join(root, 'desktop', 'app-update.yml'), 'utf8');
@@ -23,18 +24,18 @@ async function main() {
   for (const expected of ['provider: github', 'owner: dakulefsky', 'repo: PDF', 'releaseType: release']) {
     assert.ok(updaterMetadata.includes(expected), 'packaged updater metadata missing: ' + expected);
   }
-  assert.match(main, /autoUpdater\.checkForUpdates/);
+  assert.match(controller, /autoUpdater\.checkForUpdates/);
   assert.match(main, /Menu\.setApplicationMenu\(null\)/, 'Windows native File/Edit/View/Help menu must not appear');
   assert.doesNotMatch(main, /Menu\.buildFromTemplate/);
   assert.match(main, /ipcMain\.handle\('desktop:check-for-updates'/);
-  assert.match(main, /status: 'up-to-date'/);
+  assert.match(controller, /status: 'up-to-date'/);
   assert.match(main, /return \{ status: 'error' \}/);
   assert.doesNotMatch(main, /dialog\.showErrorBox\('Update check failed'/);
-  assert.match(main, /autoUpdater\.checkForUpdates/);
+  assert.match(controller, /autoUpdater\.checkForUpdates/);
   assert.doesNotMatch(main, /process\.env\.(?:GH_TOKEN|GITHUB_TOKEN)/, 'installed app must not depend on a developer-only GitHub token');
   assert.match(main, /error\?\.code === 'EADDRINUSE'/, 'startup errors must distinguish port conflicts from other failures');
-  assert.match(main, /autoUpdater\.quitAndInstall/);
-  assert.match(main, /update-downloaded/);
+  assert.match(controller, /autoUpdater\.quitAndInstall\(true, true\)/);
+  assert.match(controller, /update-downloaded/);
   assert.match(workflow, /publish_release/);
   assert.match(workflow, /gh release create/);
   assert.match(updaterWorkflow, /verify-installed-update\.cjs/);

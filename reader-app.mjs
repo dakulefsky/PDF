@@ -3978,8 +3978,8 @@
                             const result = await window.desktopAPI.checkForUpdates();
                             if (result?.status === 'up-to-date') {
                                 showToast("You're using the latest version.");
-                            } else if (result?.status === 'available') {
-                                showToast('An update is available. Downloading it now…');
+                            } else if (['available', 'downloading', 'ready'].includes(result?.status)) {
+                                // The updater event owns the download notification and restart prompt.
                             } else if (result?.status === 'checking') {
                                 showToast('An update check is already running.');
                             } else if (result?.status === 'not-installed') {
@@ -3998,6 +3998,8 @@
                 window.desktopAPI.onUpdateStatus((status) => {
                     if (status?.status === 'downloading') {
                         showToast('An update is available. Downloading it now…');
+                    } else if (status?.status === 'error') {
+                        showToast("Couldn't download or install the update. Please try again.");
                     }
                 });
                 window.desktopAPI.onOpenPdf(({ name, bytes, forcePageMode }) => {
