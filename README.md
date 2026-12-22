@@ -109,3 +109,7 @@ Choose **Study → OCR entire document…** or open the command from the Copy Te
 In page mode, the mouse wheel and touchpad scroll normally within the current page. At the top or bottom of an enlarged page, pause briefly and scroll again to turn it; the same gesture's momentum cannot jump ahead. The default Responsive sensitivity accepts a normal wheel notch at the edge after a brief pause. View → Wheel page turns → Careful restores the stronger edge threshold. Up/Down arrows move 40 pixels within the page (or through a continuous document); Left/Right turn pages according to reading direction. Dragging the native scrollbar or grabbing the page in Read mode changes only its scroll position. Continuous Scroll mode remains normal uninterrupted document scrolling. The bottom page scrubber previews a destination and navigates on release.
 
 Highlight density (10–90%) sets opacity for new strokes without affecting existing highlights. Ctrl+Z undoes recent strokes in reverse creation order, even across pages; older highlights without order metadata can be undone on the current page. Normal undo in text-editing fields remains unchanged.
+
+### In-app Windows updates
+
+The reader announces a download once. When the update is ready, choose Restart and Update to install silently and reopen, or Later to continue reading. A normal exit installs a downloaded update without reopening. The standalone installer keeps its normal first-install wizard; updater invocations use silent installation.

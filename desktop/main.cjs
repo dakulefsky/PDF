@@ -3,6 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
 const { autoUpdater } = require('electron-updater');
+const { createUpdater } = require('./updater.cjs');
 
 const APP_ID = 'com.dakulefsky.otzarseforim';
 const ASSET_SERVER_PORT = 49173;
@@ -993,63 +994,22 @@ function createWindow() {
 }
 
 
-let updateCheckRunning = false;
+const updater = createUpdater({ autoUpdater, app, dialog, getWindow: () => mainWindow });
 
 function configureAutoUpdates() {
   if (!app.isPackaged || smokeTest) return;
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.allowDowngrade = false;
-  autoUpdater.allowPrerelease = false;
-  autoUpdater.on('update-available', (info) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('desktop:update-status', {
-        status: 'downloading',
-        version: info.version
-      });
-    }
-  });
-  // Keep technical updater diagnostics in the log, never in the user-facing UI.
-  autoUpdater.on('error', (error) => {
-    console.warn('Otzar Seforim updater:', error?.message || 'unknown update error');
-  });
-  autoUpdater.on('update-downloaded', async (info) => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    const choice = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Update ready',
-      message: `Otzar Seforim ${info.version} is ready to install.`,
-      detail: 'Restart the app now to install the update. Your study data and PDFs will be kept.',
-      buttons: ['Restart and Install', 'Later'],
-      defaultId: 0,
-      cancelId: 1
-    });
-    if (choice.response === 0) autoUpdater.quitAndInstall();
-  });
+  updater.configure();
 }
 
-async function checkForAppUpdates() {
-  if (!app.isPackaged) return { status: 'not-installed' };
-  if (updateCheckRunning) return { status: 'checking' };
-  updateCheckRunning = true;
-  try {
-    const result = await autoUpdater.checkForUpdates();
-    return result?.isUpdateAvailable
-      ? { status: 'available', version: result.updateInfo?.version || '' }
-      : { status: 'up-to-date', version: app.getVersion() };
-  } catch (error) {
-    console.warn('Otzar Seforim update check failed:', error?.message || error);
-    return { status: 'error' };
-  } finally {
-    updateCheckRunning = false;
-  }
+function checkForAppUpdates(options) {
+  return updater.check(options);
 }
 
 ipcMain.handle('desktop:check-for-updates', async (event) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) {
     return { status: 'error' };
   }
-  return checkForAppUpdates();
+  return checkForAppUpdates({ manual: true });
 });
 
 
