@@ -875,6 +875,12 @@
                     <button type="button" data-command="btnFitWidth" data-needs-pdf disabled>Fit width</button>
                     <button type="button" data-command="btnFullscreen" data-needs-pdf disabled>Full screen</button>
                     <div class="border-t border-stone-200 mt-1 pt-2 px-2 pb-1">
+                        <label for="pageTurnSensitivity" class="block text-xs text-stone-700">Wheel page turns</label>
+                        <select id="pageTurnSensitivity" class="block w-full mt-1 rounded border border-stone-300 p-1 text-xs text-stone-800 bg-white">
+                            <option value="responsive">Responsive</option><option value="careful">Careful</option>
+                        </select>
+                    </div>
+                    <div class="border-t border-stone-200 mt-1 pt-2 px-2 pb-1">
                         <label for="readingContrast" class="flex justify-between text-xs text-stone-700">Page contrast <span id="readingContrastValue">100%</span></label>
                         <input id="readingContrast" type="range" min="100" max="300" step="5" value="100" class="block w-full mt-2 accent-stone-800" />
                         <button id="btnResetReadingContrast" type="button" disabled>Reset contrast</button>
@@ -972,6 +978,10 @@
                 <button data-hl-color="rgba(96, 165, 250, 0.35)" data-dot="#60a5fa" style="--swatch: #60a5fa" aria-label="Blue" class="hl-swatch w-4 h-4 rounded-full bg-blue-400 opacity-60 hover:opacity-100"></button>
                 <button data-hl-color="rgba(244, 114, 182, 0.35)" data-dot="#f472b6" style="--swatch: #f472b6" aria-label="Pink" class="hl-swatch w-4 h-4 rounded-full bg-pink-400 opacity-60 hover:opacity-100"></button>
                 <div class="w-px h-3.5 bg-stone-200 mx-0.5"></div>
+                <label class="flex items-center gap-1 text-[11px] text-stone-600" title="Highlight opacity for new strokes">
+                    Density <input id="highlightDensity" aria-label="Highlight density" type="range" min="10" max="90" step="1" value="38" class="w-20 accent-stone-800" />
+                    <span id="highlightDensityValue" class="tabular-nums w-8">38%</span>
+                </label>
                 <button id="btnUndoHighlight" class="text-[11px] font-medium text-stone-600 hover:text-stone-900 px-1">Undo</button>
                 <button id="btnEraseHighlights" class="text-[11px] font-medium text-stone-400 hover:text-red-600 px-1">Clear</button>
             </div>

@@ -98,7 +98,10 @@
             isRendering: false,
             activeTool: 'read',
             highlightColor: 'rgba(251, 191, 36, 0.38)',
-            lastHighlightedPage: null,
+            highlightTint: ['#fbbf24', '#34d399', '#60a5fa', '#f472b6'].includes(savedPrefs.highlightTint) ? savedPrefs.highlightTint : '#fbbf24',
+            highlightDensity: Math.max(10, Math.min(90, Number(savedPrefs.highlightDensity) || 38)),
+            highlightSequence: 0,
+            pageTurnSensitivity: savedPrefs.pageTurnSensitivity === 'careful' ? 'careful' : 'responsive',
             bookmarks: [],
             haaros: [],
             highlights: {},
@@ -131,6 +134,9 @@
                     autoHideSidebar: state.autoHideSidebar,
                     leftSidebarOpen: state.leftSidebarOpen,
                     rightSidebarOpen: state.rightSidebarOpen,
+                    highlightTint: state.highlightTint,
+                    highlightDensity: state.highlightDensity,
+                    pageTurnSensitivity: state.pageTurnSensitivity,
                     defaultOcrEngine: 'heb_best'
                 }));
             } catch (e) {}
@@ -569,7 +575,7 @@
                 state.totalPages = pdfDoc.numPages;
                 state.pdfOcrProfile = null;
                 state.pdfOcrProfilePromise = detectPdfTypographyProfile(pdfDoc);
-                state.lastHighlightedPage = null;
+                activeHighlightDrawing = null;
 
                 if (savedMeta) {
                     state.currentPage = Math.min(Math.max(1, savedMeta.currentPage || 1), state.totalPages);
@@ -605,6 +611,10 @@
                     });
                     const advancedOcrOptions = document.querySelector('.ocr-advanced-models');
                     if (advancedOcrOptions) advancedOcrOptions.open = !['otzaria_hybrid', 'heb_best', 'eng_best', 'heb_eng', 'heocr_phist'].includes(selectedOcrEngine);
+                }
+                state.highlightSequence = 0;
+                for (const strokes of Object.values(state.highlights)) {
+                    for (const stroke of strokes || []) state.highlightSequence = Math.max(state.highlightSequence, Number(stroke.order) || 0);
                 }
                 applyReadingContrast(savedMeta?.readingContrast ?? 100);
                 state.chapterIndexPromise = null;
@@ -1502,6 +1512,62 @@
             els.pageSlotB.style.cursor = pinCursor;
         }
 
+        function updateHighlightStyle() {
+            const rgb = state.highlightTint.slice(1).match(/../g).map(part => parseInt(part, 16));
+            state.highlightColor = `rgba(${rgb.join(', ')}, ${state.highlightDensity / 100})`;
+            els.highlightDensity.value = String(state.highlightDensity);
+            els.highlightDensityValue.textContent = state.highlightDensity + '%';
+            els.activeHlDot.style.backgroundColor = state.highlightColor;
+            document.querySelectorAll('.hl-swatch').forEach(sw => {
+                const selected = sw.dataset.dot === state.highlightTint;
+                sw.classList.toggle('ring-2', selected);
+                sw.classList.toggle('ring-stone-800', selected);
+                sw.classList.toggle('opacity-60', !selected);
+                sw.setAttribute('aria-pressed', String(selected));
+            });
+        }
+
+        function redrawHighlightPage(page) {
+            for (const canvas of document.querySelectorAll('#hlCanvasA, #hlCanvasB, .otzar-scroll-highlight-layer')) {
+                if (Number(canvas.dataset.pageNumber) === page) drawHighlightsForSlot(page, canvas);
+            }
+        }
+
+        async function undoLastHighlight() {
+            if (!state.pdfDoc) return;
+            if (activeHighlightDrawing) {
+                const page = activeHighlightDrawing.pageNum;
+                activeHighlightDrawing = null;
+                redrawHighlightPage(page);
+                return;
+            }
+            // Find the most recent surviving stroke, including strokes on a
+            // different page. Old saves without order still undo on the visible page.
+            let target = null;
+            for (const [page, strokes] of Object.entries(state.highlights)) {
+                if (!strokes?.length) continue;
+                const index = strokes.length - 1;
+                const order = Number(strokes[index].order) || 0;
+                if (order > (target?.order || 0)) target = { page: Number(page), index, order };
+            }
+            if (!target) {
+                const visible = [state.currentPage];
+                if (state.readingMode === 'pages' && state.spreadMode === 2) visible.push(state.currentPage + 1);
+                for (const page of visible) {
+                    const strokes = state.highlights[page];
+                    if (strokes?.length) { target = { page, index: strokes.length - 1 }; break; }
+                }
+            }
+            if (!target) return;
+            const strokes = state.highlights[target.page];
+            strokes.splice(target.index, 1);
+            if (!strokes.length) delete state.highlights[target.page];
+            redrawHighlightPage(target.page);
+            renderHaarosList();
+            if (!await saveSeferMetadata()) showToast('Could not save study data. Export a backup before closing.');
+            else showToast('Undid last highlight');
+        }
+
         let activeHighlightDrawing = null;
         let highlightGlobalListenersAttached = false;
 
@@ -1517,8 +1583,9 @@
             };
 
             const startDraw = (e) => {
-                if (state.activeTool !== 'highlight') return;
+                if (state.activeTool !== 'highlight' || (e.type === 'mousedown' && e.button !== 0)) return;
                 e.preventDefault();
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
                 const pt = getNormCoords(e, hlCanvas);
                 activeHighlightDrawing = {
                     canvas: hlCanvas,
@@ -1551,11 +1618,11 @@
                     const drawing = activeHighlightDrawing;
                     if (!drawing || !drawing.currentStroke) return;
                     activeHighlightDrawing = null;
-                    state.lastHighlightedPage = drawing.pageNum;
+                    drawing.currentStroke.order = ++state.highlightSequence;
                     if (!state.highlights[drawing.pageNum]) state.highlights[drawing.pageNum] = [];
                     state.highlights[drawing.pageNum].push(drawing.currentStroke);
                     drawHighlightsForSlot(drawing.pageNum, drawing.canvas);
-                    saveSeferMetadata();
+                    void saveSeferMetadata();
                 };
 
                 window.addEventListener('mousemove', moveDrawing);
@@ -3183,6 +3250,9 @@
             let lastTurn = -Infinity;
             let wheelContext = null;
             let draggingScrollbar = false;
+            const pageTurnConfig = () => state.pageTurnSensitivity === 'careful'
+                ? { pause: 240, cooldown: 320, zoomed: 144, fitted: 100 }
+                : { pause: 150, cooldown: 200, zoomed: 80, fitted: 64 };
 
             function blockEdgeGesture() {
                 edgeDelta = 0;
@@ -3219,7 +3289,8 @@
                     || Math.abs(e.deltaX) > Math.abs(e.deltaY)
                     || e.target.closest('button, input, select, textarea, [contenteditable]')) return;
                 const now = performance.now();
-                const context = [state.pdfDoc, state.currentPage, state.zoom, state.spreadMode];
+                const config = pageTurnConfig();
+                const context = [state.pdfDoc, state.currentPage, state.zoom, state.spreadMode, state.pageTurnSensitivity];
                 if (!wheelContext || context.some((value, i) => value !== wheelContext[i])) {
                     // Preserve the momentum lock across an automatic page turn.
                     if (!wheelContext || wheelContext[0] !== state.pdfDoc) {
@@ -3227,7 +3298,7 @@
                     }
                     edgeDelta = 0;
                     gestureDirection = 0;
-                    gestureBlocked = now - lastWheelAt <= 240;
+                    gestureBlocked = now - lastWheelAt <= config.pause;
                     wheelContext = context;
                 }
                 if (draggingScrollbar || e.buttons || state.isPanning || state.isPinching || overScrollbar(e)) {
@@ -3237,7 +3308,7 @@
                 const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1);
                 const direction = Math.sign(delta);
                 const gap = now - lastWheelAt;
-                if (gap > 240) {
+                if (gap > config.pause) {
                     edgeDelta = 0;
                     gestureBlocked = false;
                 } else if (direction !== gestureDirection) {
@@ -3258,14 +3329,14 @@
                     return; // Chromium scrolls the current page at its normal precision
                 }
                 e.preventDefault();
-                if (gestureBlocked || now - lastTurn < 320) {
+                if (gestureBlocked || now - lastTurn < config.cooldown) {
                     gestureBlocked = true;
                     return;
                 }
-                // A single fling cannot turn a zoomed page. At a real edge,
-                // two deliberate mouse notches or a sustained touchpad swipe can.
+                // The responsive setting accepts a normal wheel notch after
+                // a brief pause; careful mode retains the stronger threshold.
                 edgeDelta += Math.min(120, Math.abs(delta));
-                if (edgeDelta < (maxScroll > 4 ? 144 : 100)) return;
+                if (edgeDelta < (maxScroll > 4 ? config.zoomed : config.fitted)) return;
                 const step = state.spreadMode === 2 ? 2 : 1;
                 const target = state.currentPage + direction * step;
                 blockEdgeGesture();
@@ -4022,6 +4093,12 @@
             updateDirectionUI();
             updateSpreadUI();
             applyPaperTone(state.paperTone);
+            updateHighlightStyle();
+            els.pageTurnSensitivity.value = state.pageTurnSensitivity;
+            els.pageTurnSensitivity.addEventListener('change', () => {
+                state.pageTurnSensitivity = els.pageTurnSensitivity.value === 'careful' ? 'careful' : 'responsive';
+                savePreferences();
+            });
             const autoHideBtn = document.getElementById('prefToggleAutoHideSidebar');
             if (autoHideBtn) {
                 autoHideBtn.classList.toggle('active', state.autoHideSidebar);
@@ -4404,30 +4481,18 @@
 
             document.querySelectorAll('.hl-swatch').forEach(sw => {
                 sw.addEventListener('click', () => {
-                    document.querySelectorAll('.hl-swatch').forEach(s => {
-                        s.classList.remove('ring-2', 'ring-stone-800');
-                        s.classList.add('opacity-60');
-                    });
-                    sw.classList.add('ring-2', 'ring-stone-800');
-                    sw.classList.remove('opacity-60');
-                    state.highlightColor = sw.dataset.hlColor;
-                    els.activeHlDot.style.backgroundColor = sw.dataset.dot;
+                    state.highlightTint = sw.dataset.dot;
+                    updateHighlightStyle();
+                    savePreferences();
                     setTool('highlight');
                 });
             });
-
-            document.getElementById('btnUndoHighlight').addEventListener('click', () => {
-                if (!state.pdfDoc) return;
-                let targetPage = state.lastHighlightedPage || state.currentPage;
-                if (!state.highlights[targetPage] || state.highlights[targetPage].length === 0) {
-                    targetPage = state.currentPage;
-                }
-                const pageStrokes = state.highlights[targetPage];
-                if (pageStrokes && pageStrokes.length > 0) {
-                    pageStrokes.pop();
-                    void persistAnnotationEdit([targetPage], 'Undid last highlight');
-                }
+            els.highlightDensity.addEventListener('input', () => {
+                state.highlightDensity = Number(els.highlightDensity.value);
+                updateHighlightStyle();
+                savePreferences();
             });
+            els.btnUndoHighlight.addEventListener('click', () => void undoLastHighlight());
 
             els.btnEraseHighlights.addEventListener('click', () => {
                 if (!state.pdfDoc) return;
@@ -4884,6 +4949,15 @@
                     return;
                 }
                 const tag = (e.target.tagName || '').toLowerCase();
+                const textEditing = e.target.isContentEditable || tag === 'textarea' ||
+                    (tag === 'input' && !['range', 'checkbox', 'radio', 'button'].includes(e.target.type));
+                const modalOpen = Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
+                if (state.pdfDoc && !textEditing && !modalOpen && (e.ctrlKey || e.metaKey)
+                    && !e.shiftKey && !e.altKey && (e.code === 'KeyZ' || e.key.toLowerCase() === 'z')) {
+                    e.preventDefault();
+                    void undoLastHighlight();
+                    return;
+                }
                 if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) {
                     if (e.key === 'Escape') {
                         e.target.blur();
@@ -4923,32 +4997,21 @@
                     }
                 }
 
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-                    e.preventDefault();
-                    document.getElementById('btnUndoHighlight').click();
-                    return;
-                }
-
                 if (!state.pdfDoc) return;
 
                 if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey && !e.ctrlKey && !e.metaKey) {
                     if (document.querySelector('.modal-backdrop:not(.hidden), #workspaceMenus details[open]')) return;
                     e.preventDefault();
                     const down = e.key === 'ArrowDown';
-                    if (state.readingMode === 'scroll') {
-                        els.continuousScrollContainer.scrollBy(0, down ? 55 : -55);
-                    } else if (down) {
-                        stepForward();
-                    } else {
-                        stepBackward();
-                    }
+                    const viewport = state.readingMode === 'scroll' ? els.continuousScrollContainer : els.bookViewport;
+                    viewport.scrollBy({ top: down ? 40 : -40, behavior: 'instant' });
                 } else if (e.altKey && e.key === 'Backspace') {
                     e.preventDefault();
                     document.getElementById('btnReturnJump')?.click();
-                } else if (e.key === 'ArrowLeft') {
+                } else if (e.key === 'ArrowLeft' && !modalOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
                     e.preventDefault();
                     handleLeftArrowAction();
-                } else if (e.key === 'ArrowRight') {
+                } else if (e.key === 'ArrowRight' && !modalOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
                     e.preventDefault();
                     handleRightArrowAction();
                 } else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) {
